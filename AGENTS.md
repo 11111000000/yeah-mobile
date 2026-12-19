@@ -1,3 +1,42 @@
+# AGENTS.md — yeah-mobile
+
+Yeah Mobile: a private Android distribution of Emacs 31.1 (busybox,
+TLS, the Yeah agent preinstalled) in one signed APK.  The parent
+project is [11111000000/yeah](https://github.com/11111000000/yeah);
+the build method is math-coding: the goal and the claims live in
+`spec.json`, the waves in `waves/`, the plan in [PLAN.md](PLAN.md).
+
+## The release of a build
+
+A build goes out only as a GitHub Release.  GitHub counts downloads of
+a release asset and never counts a raw file, so the site links to
+`releases/download/…`, and `raw/main/artifacts/…` remains only as
+history.  The procedure, one step per line:
+
+1. Build: `YEAH_MOBILE_VERSION=vX.Y nix develop -c ./scripts/build-yeah-mobile.sh`
+   — the splash gate is the last step; a wrong splash breaks the build.
+2. Commit the artifact with a `build(vX.Y): <what changed>` message
+   and push `origin/main`.
+3. Publish: `./scripts/publish-release.sh vX.Y`.  It refuses to run
+   when the artifacts commit is not on `origin/main`, rides the tag on
+   that exact commit, uploads the APK and the `.idsig`, and writes the
+   sha256 and the size into the notes.
+4. Carry the release to the site: in the parent repository update
+   `site/mobile/index.html` — the version in the header line, the hero
+   and the button (the button points at `releases/download/vX.Y/…`,
+   never `raw/`), the sha256, the size and a line in the journal of
+   builds.  That change passes the usual merge gate of the parent.
+5. Weekly: `./scripts/download-stats.sh` — the release download counts
+   and the 14-day window of clones and views, appended to the evidence
+   journal with its date and command.  A number without them is a
+   memory, and the window is unforgiving: a missed week is a hole.
+
+## The version
+
+`YEAH_MOBILE_VERSION` is the one source of the version at build time;
+the filename, the splash and the release tag carry the same value, and
+a version moves only forward.
+
 <!-- math-coding:begin -->
 ## math-coding in this project
 
