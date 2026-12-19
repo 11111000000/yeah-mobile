@@ -91,6 +91,23 @@ index d5d3b01..8a88c5d 100644
 +	/* Fonts ride in the assets too: the port scans the fonts
 +	   directory of the application files for TrueType faces.  */
 +	copyAssetTree (am, "fonts", new java.io.File (home, "fonts"));
++
++	/* The tools ride as libtool-*.so in the APK's lib directory (the
++	   one location Android allows exec from); short-name wrappers in
++	   files/bin put them on the agent's PATH.  */
++	String libDir = getApplicationInfo ().nativeLibraryDir;
++	java.io.File binDir = new java.io.File (home, "bin");
++	binDir.mkdirs ();
++	String[] toolWrappers = { "git", "ssh", "scp", "ssh-keygen", "curl" };
++	for (String tool : toolWrappers)
++	  {
++	    java.io.File wf = new java.io.File (binDir, tool);
++	    java.io.PrintWriter wp = new java.io.PrintWriter (wf);
++	    wp.println ("#!/system/bin/sh");
++	    wp.println ("exec " + libDir + "/libtool-" + tool + ".so \"$@\"");
++	    wp.close ();
++	    wf.setExecutable (true, false);
++	  }
 +	java.io.File init = new java.io.File (home, ".emacs.d/init.el");
 +	{
 +	  java.io.PrintWriter w = new java.io.PrintWriter (init, "UTF-8");
@@ -178,6 +195,7 @@ index d5d3b01..8a88c5d 100644
 +	    w.println ("(set-face-attribute 'default nil :font \"Fira Code-16\")");
 +	    w.println ("(pixel-scroll-precision-mode 1)");
 +	    w.println ("(set-face-attribute 'variable-pitch nil :family \"Fira Sans\")");
++	    w.println ("(setenv \"PATH\" (concat (expand-file-name \"bin\" yeah-mobile-home) \":\" (getenv \"PATH\")))");
 +	    w.println ("(yeah-splash-run)");
 +	    w.close ();
 +	}

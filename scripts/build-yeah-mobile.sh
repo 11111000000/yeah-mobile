@@ -76,9 +76,6 @@ grep -q POST_NOTIFICATIONS "$SRC/java/AndroidManifest.xml.in" || \
   sed -i 's|android:targetSdkVersion="36"/>|android:targetSdkVersion="36"/>\n  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>|' \
     "$SRC/java/AndroidManifest.xml.in"
 
-# The Yeah Mobile tool bar icons join the stock image set.
-mkdir -p "$STAGE/etc/images/yeah"
-cp "$HERE"/branding/icons/yeah-*.png "$STAGE/etc/images/yeah/"
 grep -q custom-package "$SRC/java/Makefile.in" || \
   sed -i 's|$(AAPT) p -I "$(ANDROID_JAR)" -F $@|$(AAPT) p -I "$(ANDROID_JAR)" -F $@ --custom-package org.gnu.emacs|; s|-J $(dir $@) -M AndroidManifest.xml|--custom-package org.gnu.emacs -J $(dir $@) -M AndroidManifest.xml|' \
   "$SRC/java/Makefile.in"
@@ -114,6 +111,22 @@ nix-shell -p unzip --run "unzip -qo $SRC/java/emacs-31.1-22-arm64-v8a.apk" >/dev
 cp -r "$PAYLOAD" assets/yeah-mobile
 mkdir -p assets/fonts
 cp "$HERE"/branding/fonts/*.ttf assets/fonts/
+
+# CA bundle for the bundled curl (compile-time baked path)
+mkdir -p assets/yeah-mobile/etc
+curl -sLf https://curl.se/ca/cacert.pem -o assets/yeah-mobile/etc/cacert.pem
+
+# The phone tools ride in lib/ as executables (the only exec-allowed
+# location); the bootstrap wraps them onto the agent's PATH.
+mkdir -p lib/arm64-v8a
+for t in git ssh scp ssh-keygen curl; do
+  cp "$HERE/build/tools/bin/$t" "lib/arm64-v8a/libtool-$t.so"
+done
+
+# The Yeah Mobile tool bar icons join the stock image set: the tool
+# bar looks them up by name under etc/images of the data directory.
+mkdir -p assets/etc/images/yeah
+cp "$HERE"/branding/icons/yeah-*.png assets/etc/images/yeah/
 printf '(defconst yeah-mobile-version "%s" "Yeah Mobile release version.")\n(provide (quote yeah-mobile-version))\n' \
   "$VER" > assets/yeah-mobile/yeah/version.el
 nix-shell -p zip --run "zip -qr $OUT/yeah-mobile-$VER-arm64.apk . -x resources.arsc && zip -q0 $OUT/yeah-mobile-$VER-arm64.apk resources.arsc" >/dev/null
