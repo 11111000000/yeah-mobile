@@ -1,0 +1,63 @@
+# Changelog
+
+What changed for the person who holds the phone.  Newest first; ISO
+dates; one section per release; one bullet per user-visible change,
+written as what changed and why in one breath.  The release notes and
+the `*mobile*` page of the parent site quote this file verbatim: a
+fact is said once at the source and copied elsewhere.
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## v0.29 — 2026-12-19
+
+- A quiet startup: the obsolete-macro warnings from the vendored transient are gone (migrated to the starred names), the nerd-icons glyph tables load from their data directory, and the latest session resumes without the y-or-n question.
+- Installs as a regular update over v0.28 — the key and the sessions stay.
+
+## v0.28 — 2026-12-19
+
+- The key is entered through a form with the input method — no lisp editing; the settings file remains for advanced edits.
+- Per-buffer text zoom rides in every tool bar (A+ / A−), next to the doctor, the backup and the theme buttons with their own drawn icons.
+
+## v0.27 — 2026-12-19
+
+- Signed with a private key: the shared development keystore of the port is retired.
+- The splash gains «Резервная копия»: the settings file copies into a folder of your choice and comes back on a fresh install — the key now survives uninstall forever.
+
+## v0.26 — 2026-12-19
+
+- The agent key rides on the backend: the trimmed key is written through the accessor setf — the request carries a clean Bearer header, no username prompts.
+
+## v0.25 — 2026-12-19
+
+- The first screen is a touch dashboard: large buttons for the agent, the key and the diagnostics; no timer jumps anywhere.
+- The settings file survives the restart — the paste of the key is trimmed and wired into the backend, so the API stops answering 401 with a username prompt.
+- Fira Code-16 is the default face and Fira Sans the interface one; JetBrains Mono and Inter remain bundled.
+
+## v0.23 — 2026-12-19
+
+- Pixel-precision scrolling: the transcript and every buffer glide under the finger instead of jumping line by line.
+- The faces ship wired in the generated init: JetBrains Mono for buffers, Inter for the interface, the text shaped through HarfBuzz.
+
+## v0.22 — 2026-12-19
+
+- Full TLS inside Emacs: GnuTLS 3.8.5 with gmp, nettle, tasn1 and p11-kit is built into the package through ndk-build — https requests to the API now arrive.
+- HarfBuzz 7.1 — proper text shaping; libpng, libjpeg-turbo, giflib and libxml2 join the build for images and html.
+- Fonts: JetBrains Mono (buffers) and Inter (interface) ship in the package under the OFL, with full Cyrillic.
+
+## v0.21 — 2026-12-19
+
+- The splash carries the logo again: the image path missed the `lib/` of the payload layout, and the Y rendered as blank.
+- The turn rule of the transcript is ASCII on Android: the system font lacks the box-drawing glyph, and a line of tofu is not a rule.
+- The doctor is honest on the phone: the artifacts directory is created at start (was UNAVAILABLE), the service Emacs and the memory cgroup are N/A on Android.
+
+## v0.20 — 2026-12-19
+
+- The first start no longer dies with «End of file during parsing»: four lost closing parens restored in `yeah-product.el`, and the generated `init.el` is balanced again.
+
+## v0.16 — 2026-12-18
+
+- The splash gate: every build carries the splash screen, and the check breaks the pipeline when it is lost.
+
+## v0.14 — 2026-12-17
+
+- The touch UI layer in the package; v0.15–0.16 carried the splash through to the signed APK.
