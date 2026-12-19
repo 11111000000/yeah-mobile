@@ -27,7 +27,7 @@ unpack () { # unpack ARCHIVE SUBDIR
 
 # ---------------------------------------------------------------- zlib
 ZLIB_V=1.3.1
-fetch https://zlib.net/zlib-$ZLIB_V.tar.gz zlib-$ZLIB_V.tar.gz
+fetch https://github.com/madler/zlib/releases/download/v$ZLIB_V/zlib-$ZLIB_V.tar.gz zlib-$ZLIB_V.tar.gz
 unpack zlib-$ZLIB_V.tar.gz zlib-$ZLIB_V
 if [ ! -f "$TOOLS/lib/libz.a" ]; then
   (cd "$SRC/zlib-$ZLIB_V" &&
@@ -48,6 +48,7 @@ if [ ! -x "$TOOLS/bin/git" ]; then
      ZLIB_PATH="$TOOLS/include" \
      NO_PERL=YesPlease NO_PYTHON=YesPlease NO_GETTEXT=YesPlease \
      NO_TCLTK=YesPlease NO_CURL=YesPlease NO_EXPAT=YesPlease \
+     NO_OPENSSL=YesPlease NO_PTHREADS=YesPlease HAVE_SYNC_FILE_RANGE= NEEDS_LIBRT= \
      NO_ICONV=YesPlease NO_INSTALL_HARDLINKS=YesPlease \
      NO_POSIX_SPAWN=YesPlease NO_REGEX=YesPlease \
      uname_S=Linux uname_M=aarch64 \
@@ -67,8 +68,8 @@ if [ ! -f "$TOOLS/lib/libcrypto.a" ]; then
    ANDROID_NDK_ROOT="$NDK" PATH="$TC:$PATH" \
    ./Configure android-arm64 no-shared no-tests no-docs no-apps \
      --prefix="$TOOLS" -D__ANDROID_API__=$API >/dev/null &&
-   make -j4 build_libs >/dev/null 2>&1 || make -j4 build_sw >/dev/null 2>&1 || make -j4 libcrypto.a libssl.a >/dev/null &&
-   make install_sw >/dev/null)
+   PATH="$TC:$PATH" make -j4 build_sw 2>&1 | tail -5 &&
+   PATH="$TC:$PATH" make install_sw >/dev/null)
   echo "tools: openssl built"
 fi
 
@@ -96,16 +97,18 @@ fetch https://curl.se/download/curl-$CURL_V.tar.xz curl-$CURL_V.tar.xz
 unpack curl-$CURL_V.tar.xz curl-$CURL_V
 if [ ! -x "$SRC/curl-$CURL_V/curl" ]; then
   (cd "$SRC/curl-$CURL_V" &&
+   CC="$CC" AR="$AR" RANLIB="$RANLIB" \
+   CFLAGS="-O2 -I$TOOLS/include" LDFLAGS="-L$TOOLS/lib" \
    ./configure --host=$HOST --prefix="$TOOLS" \
      --with-openssl="$TOOLS" \
      --with-ca-bundle=/data/data/org.yeah.mobile/files/yeah-mobile/etc/cacert.pem \
      --without-libpsl --without-libidn2 --without-brotli --without-zstd \
      --disable-ldap --disable-ldaps --disable-manual \
      --disable-dependency-tracking
-   make -j4 curl >/dev/null)
-  test -x "$SRC/curl-$CURL_V/curl" || exit 1
-  "$STRIP" "$SRC/curl-$CURL_V/curl"
-  cp "$SRC/curl-$CURL_V/curl" "$TOOLS/bin/curl"
+   make -j4 >/dev/null)
+  test -x "$SRC/curl-$CURL_V/src/.libs/curl" || exit 1
+  "$STRIP" "$SRC/curl-$CURL_V/src/.libs/curl"
+  cp "$SRC/curl-$CURL_V/src/.libs/curl" "$TOOLS/bin/curl"
   echo "tools: curl built"
 fi
 
