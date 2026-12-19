@@ -48,7 +48,12 @@ NOTE
 ASSETS=("$APK")
 [ -f "$IDSIG" ] && ASSETS+=("$IDSIG")
 
-gh release create "$VER" "${ASSETS[@]}" --target "$COMMIT" \
+if ! git rev-parse -q --verify "refs/tags/$VER" >/dev/null; then
+  git tag -a "$VER" -m "Yeah Mobile $VER" "$COMMIT"
+  git push origin "$VER" -q
+fi
+
+gh release create "$VER" "${ASSETS[@]}" --verify-tag \
   --title "Yeah Mobile $VER" --notes "$NOTES"
 
 echo "published: https://github.com/11111000000/yeah-mobile/releases/tag/$VER"
