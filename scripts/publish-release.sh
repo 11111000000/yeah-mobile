@@ -16,8 +16,13 @@ IDSIG="$APK.idsig"
 [ -f "$APK" ] || { echo "ERROR: $APK not found — build first" >&2; exit 2; }
 
 git fetch origin main -q
-git merge-base --is-ancestor HEAD origin/main || {
-  echo "ERROR: HEAD is not on origin/main — commit and push the artifacts commit first" >&2
+# The tag rides the artifacts commit that built this exact APK, so the
+# release points at the source state the build came from — not at
+# whatever HEAD happens to be today.
+COMMIT=$(git log -1 --format=%H -- "artifacts/yeah-mobile-$VER-arm64.apk")
+[ -n "$COMMIT" ] || { echo "ERROR: no commit carries $APK" >&2; exit 2; }
+git merge-base --is-ancestor "$COMMIT" origin/main || {
+  echo "ERROR: the artifacts commit $COMMIT is not on origin/main — commit and push it first" >&2
   exit 2
 }
 
@@ -28,14 +33,14 @@ fi
 
 SHA=$(sha256sum "$APK" | cut -d' ' -f1)
 SIZE_MIB=$(awk "BEGIN{printf \"%.0f\", $(stat -c%s "$APK")/1048576}")
-COMMIT=$(git rev-parse --short HEAD)
+SHORT=$(git rev-parse --short "$COMMIT")
 
 NOTES=$(cat <<NOTE
 Yeah Mobile $VER — arm64, signed APK.
 
 - sha256: \`$SHA\`
 - size: ${SIZE_MIB} MiB
-- source: the artifacts commit $COMMIT
+- source: the artifacts commit $SHORT
 - build: \`YEAH_MOBILE_VERSION=$VER nix develop -c ./scripts/build-yeah-mobile.sh\`
 NOTE
 )
@@ -43,7 +48,7 @@ NOTE
 ASSETS=("$APK")
 [ -f "$IDSIG" ] && ASSETS+=("$IDSIG")
 
-gh release create "$VER" "${ASSETS[@]}" --target "$(git rev-parse HEAD)" \
+gh release create "$VER" "${ASSETS[@]}" --target "$COMMIT" \
   --title "Yeah Mobile $VER" --notes "$NOTES"
 
 echo "published: https://github.com/11111000000/yeah-mobile/releases/tag/$VER"
