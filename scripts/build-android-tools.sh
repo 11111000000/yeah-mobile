@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Cross-build of the phone tools for Yeah Mobile: zlib, git (local
+# operations), openssl, openssh (ssh client) and curl (TLS) for
+# aarch64 Android.  Everything lands in build/tools/bin, stripped,
+# ready to ride inside the APK as lib/<abi> entries.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+TOOLS="$HERE/build/tools"
+SRC="$HERE/build/tools/src"
+NDK="${YEAH_MOBILE_NDK:-$HOME/android-toolchain/android-ndk-r27c}"
+API="${YEAH_MOBILE_API:-22}"
+TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+CC="$TC/aarch64-linux-android$API-clang"
+CXX="$TC/aarch64-linux-android$API-clang++"
+AR="$TC/llvm-ar"
+RANLIB="$TC/llvm-ranlib"
+STRIP="$TC/llvm-strip"
+HOST="aarch64-linux-android"
+mkdir -p "$TOOLS/bin" "$TOOLS/lib" "$TOOLS/include" "$SRC"
+
+fetch () { # fetch URL FILE
+  [ -f "$SRC/$2" ] || { echo "tools: downloading $2"; curl -sLf "$1" -o "$SRC/$2"; }
+}
+unpack () { # unpack ARCHIVE SUBDIR
+  [ -d "$SRC/$2" ] || { echo "tools: unpacking $2"; tar -xf "$SRC/$1" -C "$SRC"; [ -d "$SRC/$2" ] || mv "$SRC"/"${2%-*}"* "$SRC/$2"; }
+}
+
+# ---------------------------------------------------------------- zlib
+ZLIB_V=1.3.1
+fetch https://zlib.net/zlib-$ZLIB_V.tar.gz zlib-$ZLIB_V.tar.gz
+unpack zlib-$ZLIB_V.tar.gz zlib-$ZLIB_V
+if [ ! -f "$TOOLS/lib/libz.a" ]; then
+  (cd "$SRC/zlib-$ZLIB_V" &&
+   CHOST=$HOST ./configure --static --prefix="$TOOLS" >/dev/null &&
+   make -j4 CC="$CC" AR="$AR" RANLIB="$RANLIB" >/dev/null &&
+   make install >/dev/null)
+  echo "tools: zlib built"
+fi
+
+# --------------------------------------------------------------- git
+GIT_V=2.47.2
+fetch https://www.kernel.org/pub/software/scm/git/git-$GIT_V.tar.xz git-$GIT_V.tar.xz
+unpack git-$GIT_V.tar.xz git-$GIT_V
+if [ ! -x "$TOOLS/bin/git" ]; then
+  (cd "$SRC/git-$GIT_V" &&
+   make -j4 git CC="$CC" CFLAGS="-O2 -I$TOOLS/include" \
+     LDFLAGS="-L$TOOLS/lib" \
+     ZLIB_PATH="$TOOLS/include" \
+     NO_PERL=YesPlease NO_PYTHON=YesPlease NO_GETTEXT=YesPlease \
+     NO_TCLTK=YesPlease NO_CURL=YesPlease NO_EXPAT=YesPlease \
+     NO_ICONV=YesPlease NO_INSTALL_HARDLINKS=YesPlease \
+     NO_POSIX_SPAWN=YesPlease NO_REGEX=YesPlease \
+     uname_S=Linux uname_M=aarch64 \
+     2>&1 | tail -20
+   test -x git)
+  "$STRIP" git
+  cp git "$TOOLS/bin/git"
+  echo "tools: git built"
+fi
+
+# ------------------------------------------------------------ openssl
+OSSL_V=3.3.2
+fetch https://github.com/openssl/openssl/releases/download/openssl-$OSSL_V/openssl-$OSSL_V.tar.gz openssl-$OSSL_V.tar.gz
+unpack openssl-$OSSL_V.tar.gz openssl-$OSSL_V
+if [ ! -f "$TOOLS/lib/libcrypto.a" ]; then
+  (cd "$SRC/openssl-$OSSL_V" &&
+   ANDROID_NDK_ROOT="$NDK" PATH="$TC:$PATH" \
+   ./Configure android-arm64 no-shared no-tests no-docs no-apps \
+     --prefix="$TOOLS" -D__ANDROID_API__=$API >/dev/null &&
+   make -j4 build_libs >/dev/null 2>&1 || make -j4 build_sw >/dev/null 2>&1 || make -j4 libcrypto.a libssl.a >/dev/null &&
+   make install_sw >/dev/null)
+  echo "tools: openssl built"
+fi
+
+# ------------------------------------------------------------ openssh
+SSH_V=10.0p1
+fetch https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-$SSH_V.tar.gz openssh-$SSH_V.tar.gz
+unpack openssh-$SSH_V.tar.gz openssh-$SSH_V
+if [ ! -x "$SRC/openssh-$SSH_V/ssh" ]; then
+  (cd "$SRC/openssh-$SSH_V" &&
+   ./configure --host=$HOST --prefix="$TOOLS" \
+     --with-cflags="-I$TOOLS/include" \
+     --with-ldflags="-L$TOOLS/lib" \
+     --with-ssl-dir="$TOOLS" \
+     --with-zlib="$TOOLS" \
+     --without-pam --without-libedit --without-openssl-header-check \
+     --disable-strip >/dev/null &&
+   make -j4 ssh scp ssh-keygen >/dev/null)
+  for b in ssh scp ssh-keygen; do "$STRIP" "$SRC/openssh-$SSH_V/$b"; cp "$SRC/openssh-$SSH_V/$b" "$TOOLS/bin/"; done
+  echo "tools: openssh built"
+fi
+
+# --------------------------------------------------------------- curl
+CURL_V=8.13.0
+fetch https://curl.se/download/curl-$CURL_V.tar.xz curl-$CURL_V.tar.xz
+unpack curl-$CURL_V.tar.xz curl-$CURL_V
+if [ ! -x "$SRC/curl-$CURL_V/curl" ]; then
+  (cd "$SRC/curl-$CURL_V" &&
+   ./configure --host=$HOST --prefix="$TOOLS" \
+     --with-openssl="$TOOLS" \
+     --with-ca-bundle=/data/data/org.yeah.mobile/files/yeah-mobile/etc/cacert.pem \
+     --without-libpsl --without-libidn2 --without-brotli --without-zstd \
+     --disable-ldap --disable-ldaps --disable-manual \
+     --disable-dependency-tracking
+   make -j4 curl >/dev/null)
+  test -x "$SRC/curl-$CURL_V/curl" || exit 1
+  "$STRIP" "$SRC/curl-$CURL_V/curl"
+  cp "$SRC/curl-$CURL_V/curl" "$TOOLS/bin/curl"
+  echo "tools: curl built"
+fi
+
+echo "tools bin:"
+ls -la "$TOOLS/bin"
