@@ -8,6 +8,11 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.30 — 2026-12-19
+
+- The package now carries the Linux tools the agent needs on the phone: git (local operations), the openssh client (ssh/scp/ssh-keygen) and curl with TLS — installed in the package itself, on the PATH from the first start, no separate installer.
+- The shell tooling of the agent works against these: project git operations, ssh to servers, page fetches.
+
 ## v0.29 — 2026-12-19
 
 - A quiet startup: the obsolete-macro warnings from the vendored transient are gone (migrated to the starred names), the nerd-icons glyph tables load from their data directory, and the latest session resumes without the y-or-n question.
