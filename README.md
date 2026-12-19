@@ -11,6 +11,12 @@
   шагом идёт splash-гейт `scripts/check-splash.py`: логотип, описание и
   версия обязаны быть в APK, иначе сборка падает. Требование зафиксировано
   утверждением `splash-gate-bites` в `spec.json` (math-coding, `mathc run`).
+- **Релизы:** каждый билд выходит как GitHub Release — сырые ссылки
+  `raw/main/artifacts` GitHub не считает, а у релизного ассета живёт
+  `download_count`. Поток: собрать → закоммитить артефакт и запушить →
+  `./scripts/publish-release.sh vX` (тег встанет на коммит артефакта,
+  APK и `.idsig` лягут ассетами). Статистика: `./scripts/download-stats.sh`
+  — раз в неделю, числа с датой и командой; окно traffic API — 14 дней.
 - **Родительский проект:** [11111000000/yeah](https://github.com/11111000000/yeah)
 - **Дисциплина:** при появлении в APK кода третьих сторон (busybox, git) —
   GPL-дисциплина (NOTICE, исходники).
