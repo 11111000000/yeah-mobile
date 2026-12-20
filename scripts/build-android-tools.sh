@@ -71,7 +71,7 @@ static inline int pthread_cancel(pthread_t thread) { return 0; }
 #endif
 PH
   (cd "$SRC/git-$GIT_V" &&
-   make -j4 git CC="$CC" CFLAGS="-O2 -I$TOOLS/include -include $SRC/git-pthread-compat.h" \
+   make -j4 git PTHREAD_LIBS= CC="$CC" CFLAGS="-O2 -I$TOOLS/include -include $SRC/git-pthread-compat.h" \
      LDFLAGS="-L$TOOLS/lib" \
      ZLIB_PATH="$TOOLS/include" \
      NO_PERL=YesPlease NO_PYTHON=YesPlease NO_GETTEXT=YesPlease \
