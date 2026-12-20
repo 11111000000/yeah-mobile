@@ -20,6 +20,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'yeah-update)
 
 (defvar yeah-splash--done nil)
 
@@ -79,7 +80,7 @@ visible."
 
 (defun yeah-splash--version-line ()
   "One line of reference: the build, its date, Emacs and the machine."
-  (format "Сборка %s%s · Emacs %s · %s"
+  (format "Сборка %s%s · Emacs %s · %s%s"
           (if (boundp 'yeah-mobile-version)
               yeah-mobile-version
             "dev")
@@ -87,7 +88,16 @@ visible."
               (format " от %s" yeah-mobile-built)
             "")
           emacs-version
-          (nth 0 (split-string system-configuration "-"))))
+          (nth 0 (split-string system-configuration "-"))
+          (let* ((id (and (fboundp 'yeah-update--installed-id)
+                          (ignore-errors
+                            (yeah-update--installed-id))))
+                 (parts (and id (split-string id))))
+            (if (and parts (>= (length (car parts)) 7))
+                (format " · payload %s от %s"
+                        (substring (car parts) 0 7)
+                        (mapconcat #'identity (cdr parts) " "))
+              ""))))
 
 (defconst yeah-splash--project-url "https://github.com/11111000000/yeah"
   "Where the project lives; the splash button opens it.")
@@ -348,6 +358,9 @@ under /content/storage."
     (insert "\n\n")
     (yeah-splash--insert-button "  Проект  "
                                 #'yeah-splash--open-project)
+    (insert "\n\n")
+    (yeah-splash--insert-button "  Обновить  "
+                                #'yeah-update-run)
     (insert "\n\n")
     (insert (propertize "Ключ хранится в settings.el и никуда не отправляется."
 			'face '(:height 0.9)) "\n")
