@@ -17,6 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - «Отправить» sends the draft from any screen and opens the composer first when there is none; C-c C-c from the journal rides to the composer too.
 - «Обновить» on the splash updates the agent over the air from GitHub — no reinstall for Elisp changes; settings.el and the sessions stay.
 - The profile question is three tappable buttons («Билд», «План», «Авто») — nothing to type; the profile in the header carries its capital letter.
+- The bundled tools really reach the PATH now: git, ssh, scp, ssh-keygen and curl land in the application's bin directory under their real names on first start, and eshell and the shell tooling see them — v0.30–v0.32 carried the binaries but never wired them, because the bootstrap patch failed to apply on rebuilds and was corrupt on a fresh clone.
 - Installs as a regular update over v0.32 — the key and the sessions stay.
 
 ## v0.32 — 2026-12-20
