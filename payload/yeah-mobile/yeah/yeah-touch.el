@@ -23,7 +23,10 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'easymenu)
 (require 'subr-x)
+
+(declare-function yeah-journal-cancel-command "yeah-journal" ())
 
 (defun yeah-mobile--journal-buffer ()
   "Return a live Yeah journal buffer, the selected one first."
