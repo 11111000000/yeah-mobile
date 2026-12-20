@@ -96,6 +96,43 @@ from any other buffer it first brings the composer up."
       (yeah-compose-send)
     (yeah-mobile-input-command)))
 
+(defun yeah-touch--choose-profile ()
+  "The profile question of the phone: buttons instead of a keyboard.
+A minibuffer question on a phone means typing a word into a field the
+system keyboard fights for; the same three variants as buttons answer
+with one tap.  The question blocks the session start, so it runs
+inside a recursive edit, and the buttons leave it."
+  (let* ((choices (and (boundp 'yeah-product--profile-choices)
+                       yeah-product--profile-choices))
+         (choices (or choices
+                      '(("Билд — спрашивать перед изменениями" . "build")
+                        ("План — только чтение" . "plan")
+                        ("Авто — никто не отвечает" . "auto"))))
+         (answer nil)
+         (config (current-window-configuration))
+         (buffer (get-buffer-create "*Yeah профиль*")))
+    (with-current-buffer buffer
+      (erase-buffer)
+      (setq buffer-read-only nil)
+      (insert "Выберите профиль сессии:\n\n")
+      (dolist (choice choices)
+        (insert-button
+         (concat "  " (car choice) "  ")
+         'face '(:height 1.3 :box (:line-width 1 :color "#3D3D6B"))
+         'action (lambda (_button)
+                   (setq answer (cdr choice))
+                   (kill-buffer buffer)
+                   (exit-recursive-edit)))
+        (insert "\n\n"))
+      (insert (propertize "Печатать ничего не нужно — нажмите вариант."
+                          'face 'shadow))
+      (goto-char (point-min))
+      (setq buffer-read-only t))
+    (switch-to-buffer buffer)
+    (recursive-edit)
+    (set-window-configuration config)
+    (or answer "build")))
+
 (defvar yeah-touch--tool-bar-map
   (let ((map (make-sparse-keymap))
         (agent (yeah-touch--icon "yeah-agent"))
@@ -180,6 +217,10 @@ layer -- that was the no-tool-bar session of v0.32."
 
   ;; Key hints for chords assembled through the modifier bar.
   (which-key-mode 1)
+
+  ;; The profile question as buttons: a completing-read on a phone
+  ;; means typing a word into a field the system keyboard fights for.
+  (setq yeah-product-profile-asker #'yeah-touch--choose-profile)
 
   ;; Finger selection: whole words, resumable, with an echo-area
   ;; preview of the line around point.
