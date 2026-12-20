@@ -8,6 +8,14 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.34 — 2026-12-20
+
+- The provider wizard offers nine dialects out of the box: Z.ai (chat completions and Responses), OpenAI, Anthropic, Google Gemini, DeepSeek, Qwen — DashScope, MiniMax and local Ollama — with hosts, endpoints and starter models prefilled.
+- Ollama is configured without an API key; every cloud dialect still refuses an empty key.
+- Picking a dialect in the wizard opens its form again: the button actions stopped swallowing the callback's argument, so «Wrong number of arguments» is gone.
+- The tool bar icons really reach the Android filesystem: the build rebuilds the APK's `assets/directory-tree` after the icons are staged and packs it uncompressed — v0.30–v0.33 carried the files, but the Android VFS could not see them.
+- Installs as a regular update over v0.33 — the key and the sessions stay.
+
 ## v0.33 — 2026-12-20
 
 - «Провайдер и модели» on the splash: a wizard picks the API dialect, the host, the endpoint, the models and the key, and writes them into settings.el as readable code — the key stays out of the wizard's block on every rerun.

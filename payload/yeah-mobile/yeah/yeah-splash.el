@@ -338,20 +338,70 @@ the wizard replaces it whole.")
   "The closing marker of the wizard block in settings.el.")
 
 (defconst yeah-splash--wizard-presets
-  '((openai
+  '((zai-chat
      :label "Z.ai — chat completions"
      :feature gptel-openai
      :constructor gptel-make-openai
      :host "api.z.ai"
      :endpoint "/api/paas/v4/chat/completions"
      :models "glm-5.3-flash,glm-5.3")
-    (openai-responses
+    (zai-responses
      :label "Z.ai — Responses API"
      :feature gptel-openai-responses
      :constructor gptel-make-openai-responses
      :host "api.z.ai"
      :endpoint "/api/v1/responses"
-     :models "glm-5.3-flash,glm-5.3"))
+     :models "glm-5.3-flash,glm-5.3")
+    (openai
+     :label "OpenAI"
+     :feature gptel-openai
+     :constructor gptel-make-openai
+     :host "api.openai.com"
+     :endpoint "/v1/chat/completions"
+     :models "gpt-6.2,gpt-6")
+    (anthropic
+     :label "Anthropic"
+     :feature gptel-anthropic
+     :constructor gptel-make-anthropic
+     :host "api.anthropic.com"
+     :endpoint "/v1/messages"
+     :models "claude-sonnet-5-5,claude-opus-5-5,claude-haiku-5-5")
+    (gemini
+     :label "Google Gemini"
+     :feature gptel-gemini
+     :constructor gptel-make-gemini
+     :host "generativelanguage.googleapis.com"
+     :endpoint "/v1beta/models"
+     :models "gemini-4-flash,gemini-4-argon")
+    (deepseek
+     :label "DeepSeek"
+     :feature gptel-openai
+     :constructor gptel-make-openai
+     :host "api.deepseek.com"
+     :endpoint "/chat/completions"
+     :models "deepseek-chat,deepseek-reasoner")
+    (qwen
+     :label "Qwen — DashScope"
+     :feature gptel-openai
+     :constructor gptel-make-openai
+     :host "dashscope-intl.aliyuncs.com"
+     :endpoint "/compatible-mode/v1/chat/completions"
+     :models "qwen-max,qwen-plus")
+    (minimax
+     :label "MiniMax"
+     :feature gptel-openai
+     :constructor gptel-make-openai
+     :host "api.minimax.io"
+     :endpoint "/v1/chat/completions"
+     :models "MiniMax-M2.5,MiniMax-M2")
+    (ollama
+     :label "Ollama (локально)"
+     :feature gptel-ollama
+     :constructor gptel-make-ollama
+     :host "localhost:11434"
+     :endpoint "/api/chat"
+     :models "llama3.2,qwen2.5"
+     :key-required nil))
   "The dialects the wizard offers, with their defaults.
 The kinds are the ones the pinned gptel constructs; the defaults are
 the host, endpoint and models of the account the app ships for.")
@@ -385,7 +435,7 @@ between them.")
     (dolist (preset yeah-splash--wizard-presets)
       (yeah-splash--insert-button
        (format "  %s  " (plist-get (cdr preset) :label))
-       (lambda (_) (yeah-splash--wizard-form (car preset)))
+       (lambda () (yeah-splash--wizard-form (car preset)))
        t)
       (insert "\n\n"))
     (insert "Мастер напишет выбор в settings.el: хост, эндпоинт,\n")
@@ -490,12 +540,14 @@ the backend and the model, and the file must read back as valid
 Elisp before the wizard calls it done -- a settings file that does
 not load is an error named, never a pretend success."
   (interactive)
-  (let* ((key (yeah-splash--wizard-read :key))
+  (let* ((preset (cdr (yeah-splash--wizard-preset)))
+         (key-required (plist-get preset :key-required t))
+         (key (yeah-splash--wizard-read :key))
          (host (yeah-splash--wizard-read :host))
          (endpoint (yeah-splash--wizard-read :endpoint))
          (models (yeah-splash--wizard-read :models)))
     (cond
-     ((string-empty-p key)
+     ((and key-required (string-empty-p key))
       (message "Ключ пустой"))
      ((or (string-empty-p host) (string-empty-p endpoint))
       (message "Хост и эндпоинт обязательны"))
@@ -503,7 +555,6 @@ not load is an error named, never a pretend success."
       (message "Назовите хотя бы одну модель"))
      (t
       (let* ((settings (expand-file-name "settings.el" yeah-mobile-home))
-             (preset (cdr (yeah-splash--wizard-preset)))
              (content (if (file-exists-p settings)
                           (with-temp-buffer
                             (insert-file-contents settings)
