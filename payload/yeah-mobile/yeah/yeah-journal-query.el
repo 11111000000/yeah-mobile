@@ -263,7 +263,13 @@ paid twenty-one python heredocs for."
                                        :terminal
                                        (or (plist-get record :state) "ended"))))
                ("service-exit"
-                (setq entry (plist-put entry :terminal "the service ended"))))
+                (setq entry (plist-put entry :terminal "the service ended")))
+               ("turn-orphaned"
+                (setq entry
+                      (plist-put entry
+                                 :terminal
+                                 (or (plist-get record :reason)
+                                     "the turn was orphaned")))))
              (when (and service-ended
                         (null (plist-get entry :terminal)))
                (setq entry (plist-put entry :terminal "the service ended")))
@@ -274,9 +280,19 @@ paid twenty-one python heredocs for."
       (lambda (turn-id)
         (let ((entry (gethash turn-id table)))
           ;; The exit of the service does not name a turn: every turn
-          ;; the journal holds open died with it.
-          (when (and service-ended (null (plist-get entry :terminal)))
-            (setq entry (plist-put entry :terminal "the service ended"))
+          ;; the journal holds open died with it.  A turn without a
+          ;; terminal and without the exit is not a missing record:
+          ;; it is still open -- the live session of 2026-12-19
+          ;; (session-2-4c26fe) read its own second turn as "no
+          ;; terminal record" while the turn was merely running, an
+          ;; attached-editor turn the person interrupted leaves no
+          ;; turn-end by design.
+          (when (null (plist-get entry :terminal))
+            (setq entry (plist-put entry
+                                   :terminal
+                                   (if service-ended
+                                       "the service ended"
+                                     "running (the turn is still open)")))
             (puthash turn-id entry table))
           entry))
       order))))

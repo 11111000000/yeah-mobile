@@ -11,6 +11,11 @@
 ;; This module provides a small Emacs-native composer: a real text buffer,
 ;; explicit file and buffer context, bounded in-memory history, and the
 ;; familiar C-c C-c / C-c C-k send and cancel keys.
+;; A composer that belongs to a session keeps its buffer while its draft
+;; is unsent: opening the composer of the same session again shows the
+;; draft, and the geometry is decided by `yeah-layout', which shows it
+;; in the narrow bottom window of the frame.  The header carries a Send
+;; button beside the C-c C-c key, because a phone has no keyboard.
 
 ;;; Code:
 
@@ -20,6 +25,7 @@
 (require 'text-mode)
 (require 'project)
 (require 'yeah-faces)
+(require 'yeah-layout)
 (require 'yeah-mode-line)
 
 (defgroup yeah-compose nil
@@ -78,12 +84,35 @@ called again (wave i104)."
 (defvar-local yeah-compose--sent nil
   "Non-nil after this composer has sent its prompt.")
 
+(defvar yeah-compose--send-keymap
+  (let ((map (make-sparse-keymap)))
+    (define-key map [header-line mouse-1] #'yeah-compose-send)
+    map)
+  "Keymap of the Send button in the composer's header line.")
+
+(defun yeah-compose--buffer-name (session kind)
+  "Return the buffer name of the SESSION composer of KIND."
+  (let ((stem (if (eq kind :steering) "*Yeah Steering*" "*Yeah Compose*")))
+    (if (and (stringp session) (not (string-empty-p session)))
+        (format "%s: %s*" (substring stem 0 -1) session)
+      stem)))
+
+(defun yeah-compose--send-button ()
+  "Return the Send button of the composer's header line.
+The button does what C-c C-c does; its label stays readable text
+when the icon package is absent, and the key hint stays beside it."
+  (propertize (yeah-faces-label 'success "Send")
+              'keymap yeah-compose--send-keymap
+              'mouse-face 'highlight
+              'help-echo "Send the prompt (C-c C-c)"))
+
 (defun yeah-compose--header ()
   "Return the header line for the current composer."
   (let ((kind (if (eq yeah-compose--kind :steering) "Steering" "New prompt"))
         (file (plist-get yeah-compose--context :file))
         (buffer (plist-get yeah-compose--context :buffer)))
     (list
+     (yeah-compose--send-button)
      (propertize (format "Yeah %s" kind) 'face 'mode-line-emphasis)
      (when file
        (concat "  " (yeah-compose--pill 'file "file" file)))
@@ -226,7 +255,11 @@ only what follows it and the mention keeps its marker."
   yeah-compose--context)
 
 (defun yeah-compose-send ()
-  "Send the current prompt through its target."
+  "Send the current prompt through its target.
+A target that refuses the send leaves the draft: the prompt never
+left, the window is not locked as if it had, and the person can edit
+the text and send it again.  The window dies only after the target
+took the prompt."
   (interactive)
   (unless (derived-mode-p 'yeah-compose-mode)
     (user-error "Not in a Yeah composer"))
@@ -241,8 +274,14 @@ only what follows it and the mention keeps its marker."
           (context (yeah-compose-context)))
       (setf yeah-compose--sent t)
       (yeah-compose-history-add text)
-      (funcall target text context))
-    (kill-buffer (current-buffer))))
+      (condition-case send-error
+          (funcall target text context)
+        (error
+         ;; The prompt never left: the draft stays a draft, editable
+         ;; and resendable, and the cancel asks before discarding it.
+         (setf yeah-compose--sent nil)
+         (signal (car send-error) (cdr send-error))))
+      (kill-buffer (current-buffer)))))
 
 (defun yeah-compose-cancel ()
   "Cancel the current prompt, preserving an unsent draft after confirmation."
@@ -284,25 +323,47 @@ only what follows it and the mention keeps its marker."
             nil t))
 
 ;;;###autoload
-(defun yeah-compose-open (target &optional kind initial)
+(defun yeah-compose-open (target &optional kind initial session)
   "Open a composer that sends its prompt to TARGET.
 TARGET is called with TEXT and the explicit context plist.  KIND is
-`:ask' or `:steering'.  INITIAL is optional initial text."
+`:ask' or `:steering'.  INITIAL is optional initial text.  SESSION,
+when non-nil, names the composer of one session: an unsent draft of
+that session stays -- the words the person typed are not clobbered,
+and INITIAL is ignored -- while a composer that already sent is
+replaced.  The composer shows in the bottom window of the layout."
   (unless (functionp target)
     (signal 'user-error (list "yeah-compose-open: TARGET must be a function")))
   (setq kind (or kind :ask))
   (unless (memq kind '(:ask :steering))
     (signal 'user-error (list "yeah-compose-open: KIND must be :ask or :steering")))
-  (let ((buffer (generate-new-buffer "*Yeah Compose*")))
-    (with-current-buffer buffer
-      (yeah-compose-mode)
-      (setq yeah-compose--target target
-            yeah-compose--kind kind
-            yeah-compose--context nil
-            yeah-compose--sent nil)
-      (when initial (insert initial))
-      (yeah-compose--refresh-header))
-    (pop-to-buffer buffer)
+  (let* ((name (yeah-compose--buffer-name session kind))
+         (existing (get-buffer name))
+         (draft-p (and (buffer-live-p existing)
+                       (with-current-buffer existing
+                         (and (derived-mode-p 'yeah-compose-mode)
+                              (not yeah-compose--sent)))))
+         (buffer (cond
+                  (draft-p
+                   (with-current-buffer existing
+                     ;; The draft keeps its words and its context pills;
+                     ;; only the target follows the journal that asked.
+                     (setq yeah-compose--target target)
+                     (yeah-compose--refresh-header)
+                     existing))
+                  ((buffer-live-p existing)
+                   (kill-buffer existing)
+                   (generate-new-buffer name))
+                  (t (generate-new-buffer name)))))
+    (unless draft-p
+      (with-current-buffer buffer
+        (yeah-compose-mode)
+        (setq yeah-compose--target target
+              yeah-compose--kind kind
+              yeah-compose--context nil
+              yeah-compose--sent nil)
+        (when initial (insert initial))
+        (yeah-compose--refresh-header)))
+    (yeah-layout-show-composer buffer t)
     buffer))
 
 (provide 'yeah-compose)

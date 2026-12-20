@@ -16,8 +16,10 @@
 (require 'yeah-faces)
 (require 'yeah-gptel)
 (require 'yeah-input)
+(require 'yeah-layout)
 (require 'yeah-result)
 (require 'yeah-service)
+(require 'yeah-service-ui)
 
 (defgroup yeah-doctor-ui nil
   "The Yeah diagnostic interface."
@@ -164,13 +166,22 @@ Each check has `:name', `:status', `:detail' and optional `:action'."
            (if (and (boundp 'gptel-backend) gptel-backend)
                "A backend is configured"
              "No backend is configured")
-           "Configure gptel-backend in your init file")
+           "This Emacs serves the attached placement; M-x yeah runs the agent in a clean service Emacs whose model comes from yeah-service-init-file (M-x yeah-configure-model creates one)")
       (add "Model"
            (if (and (boundp 'gptel-model) gptel-model) :ok :action)
            (if (and (boundp 'gptel-model) gptel-model)
                "A model is configured"
              "No model is configured")
-           "Configure gptel-model in your init file")
+           "M-x yeah takes the model from the service init file, not from this Emacs")
+      (let* ((file (bound-and-true-p yeah-service-init-file))
+             (ok (and (stringp file) (file-exists-p file))))
+        (add "Service model init"
+             (if ok :ok :action)
+             (if ok
+                 (format "Service init file: %s" file)
+               "No service init file is set: the service starts clean with no model")
+             (and (not ok)
+                  "Run M-x yeah-configure-model to create one; it sets yeah-service-init-file")))
       (dolist (item
                (list (list "Session data" (yeah-doctor-ui--data-home))
                      (list "Pending input" yeah-input-directory)
@@ -227,7 +238,6 @@ Each check has `:name', `:status', `:detail' and optional `:action'."
     (:action (cons "ACTION NEEDED" 'yeah-faces-warning))
     (:unavailable (cons "UNAVAILABLE" 'yeah-faces-metadata))
     (:warning (cons "WARNING" 'yeah-faces-warning))
-    (:na (cons "N/A" 'yeah-faces-metadata))
     (:error (cons "ERROR" 'yeah-faces-error))
     (_ (cons "UNKNOWN" 'yeah-faces-metadata))))
 
@@ -236,6 +246,7 @@ Each check has `:name', `:status', `:detail' and optional `:action'."
 CHECKS are the diagnostics that were run."
   (concat
    (propertize "Yeah Doctor\n\n" 'face 'yeah-faces-user-heading)
+   "No API keys or secrets are printed.\n\n"
    (mapconcat
     (lambda (check)
       (let* ((status (plist-get check :status))
@@ -249,7 +260,7 @@ CHECKS are the diagnostics that were run."
            (format "  Next: %s\n" action))
          "\n")))
     checks
-    "\nNo API keys or secrets are printed.\n")))
+    "\n")))
 
 (defvar yeah-doctor-ui-mode-map
   (make-sparse-keymap)
@@ -271,7 +282,10 @@ CHECKS are the diagnostics that were run."
         (erase-buffer)
         (insert (yeah-doctor-ui--render checks)))
       (goto-char (point-min)))
-    (pop-to-buffer buffer)
+    ;; the report is read whole: it takes the main window instead of
+    ;; sharing it with scratch -- on a 24-row terminal the bottom
+    ;; window showed three checks of eleven
+    (yeah-layout-show buffer t)
     buffer))
 
 (provide 'yeah-doctor-ui)

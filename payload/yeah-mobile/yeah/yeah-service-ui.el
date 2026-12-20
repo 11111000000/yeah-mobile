@@ -26,6 +26,7 @@
 (require 'yeah-client)
 (require 'yeah-compose)
 (require 'yeah-journal)
+(require 'yeah-layout)
 (require 'yeah-org)
 (require 'yeah-ui)
 
@@ -73,7 +74,7 @@ model.  The buffer carries the record at the open, and it names the
 road to a model instead of leaving a red service nobody can read."
   (list :type "error"
         :id (yeah-service-ui--next-id "error")
-        :payload "The service is clean and has no model: set yeah-service-init-file to the file that configures gptel."))
+        :payload "The service is clean and has no model: set yeah-service-init-file to the file that configures gptel (M-x yeah-configure-model creates one)."))
 
 (defcustom yeah-service-ui-export-directory
   (expand-file-name
@@ -121,26 +122,30 @@ grants everything: there is nobody to ask."
 (defvar yeah-service-ui-permission-prompter
   #'yeah-service-ui--approval-prompter
   "Function answering a permission request of the service.
-Called with (TITLE RAW-INPUT) and returns the option id of the answer;
-the converter of the kernel spells it the way the wire wants it.  The
-default asks the person in the shared approval view; a check binds its
-own.")
+Called with (TITLE RAW-INPUT CONTINUE) and returns at once; CONTINUE is
+called with the option id of the answer, spelled the way the wire wants
+it.  The asking must never block the editor's event loop: the default
+opens the shared approval view and answers from the person's decision;
+a check binds its own.")
 
-(defun yeah-service-ui--approval-prompter (title raw-input)
-  "Ask the person about TITLE with RAW-INPUT in the shared approval view.
-Returns the option id of the answer, spelled by the converter of the
-kernel.  The answer is spelled the way the person gave it, so that the
-legacy name `always' travels as `allow-always' and is read as the answer
-`session'."
-  (let* ((decision (yeah-approval-answer
-                    (list :action (yeah-service-ui--permission-action title)
-                          :resource (yeah-service-ui--permission-resource title)
-                          :arguments raw-input)))
-         (effect (plist-get decision :effect))
-         (reply (plist-get decision :reply)))
-    (if (and (eq effect :allow) (yeah-approval-reply-p reply))
-        (yeah-approval-reply-on-wire effect reply)
-      "reject-once")))
+(defun yeah-service-ui--approval-prompter (title raw-input continue)
+  "Ask the person about TITLE with RAW-INPUT; CONTINUE gets the wire answer.
+The asking never blocks: the view opens at once and CONTINUE runs when
+the person answers or when the deadline passes.  CONTINUE receives the
+option id of the answer, spelled by the converter of the kernel; the
+answer is spelled the way the person gave it, so that the legacy name
+`always' travels as `allow-always' and is read as the answer `session'."
+  (yeah-approval-answer-async
+   (list :action (yeah-service-ui--permission-action title)
+         :resource (yeah-service-ui--permission-resource title)
+         :arguments raw-input)
+   (lambda (decision)
+     (let ((effect (plist-get decision :effect))
+           (reply (plist-get decision :reply)))
+       (funcall continue
+                (if (and (eq effect :allow) (yeah-approval-reply-p reply))
+                    (yeah-approval-reply-on-wire effect reply)
+                  "reject-once"))))))
 
 (defun yeah-service-ui--answer-effect (answer)
   "Return the effect the wire answer ANSWER has: \"allow\" or \"deny\".
@@ -195,7 +200,9 @@ session."
   (let* ((view (yeah-ui-view yeah-service-ui--records))
          (session (plist-put (copy-sequence (plist-get view :session))
                              :placement "service"))
-         (state (if yeah-service-ui--busy "running" "idle")))
+         (state (pcase yeah-service-ui--busy
+                  (:cancelling "cancelling")
+                  (_ (if yeah-service-ui--busy "running" "idle")))))
     (plist-put session :title "Yeah service")
     (plist-put view :session session)
     (plist-put view :status (list :state state :active-tool-count 0 :error nil))
@@ -321,12 +328,34 @@ UPDATE carries the event payload and PARAMS the notification envelope."
            (let* ((text (yeah-service-ui--content-text content))
                   (last (car (last yeah-service-ui--records))))
              (if (and last (equal (plist-get last :type) "assistant-message"))
-                 (plist-put last :payload
-                            (concat (or (plist-get last :payload) "") text))
+                 (let ((accumulated (or (plist-get last :payload) "")))
+                   ;; A chunk that carries everything shown so far and
+                   ;; more is the writer replacing its own text: the
+                   ;; person reads one copy, never the settled record
+                   ;; repeating what the stream carried twice (the walk
+                   ;; of 2026-12-18 read the answer three times).  A
+                   ;; plain delta appends as it always did.
+                   (if (string-prefix-p accumulated text)
+                       (plist-put last :payload text)
+                     (plist-put last :payload (concat accumulated text))))
                (yeah-service-ui--append-record
                 (list :type "assistant-message"
                       :id (yeah-service-ui--next-id "assistant")
                       :payload text)))))
+          ("permission_auto"
+           (yeah-service-ui--append-record
+            (list :type "permission-auto"
+                  :id (yeah-service-ui--next-id "permission")
+                  :action (plist-get update :action)
+                  :resource (plist-get update :resource)
+                  :effect (plist-get update :effect))))
+          ("usage"
+           (yeah-service-ui--append-record
+            (list :type "usage-summary"
+                  :id (yeah-service-ui--next-id "usage")
+                  :input (plist-get update :input)
+                  :output (plist-get update :output)
+                  :model (plist-get update :model))))
           ("tool_call"
            (yeah-service-ui--append-record
             (list :type "tool-request"
@@ -391,25 +420,26 @@ running while the person decides."
               (let ((journal (yeah-service-ui--update-journal)))
                 (when journal
                   (yeah-journal--flush-pending journal)))))
-          (let ((answer (funcall yeah-service-ui-permission-prompter
-                                       title raw-input)))
-            (when (buffer-live-p buffer)
-              (with-current-buffer buffer
-                (let ((record
-                       (list :type "permission-decision"
-                             :id (yeah-service-ui--next-id "permission")
-                             :action (yeah-service-ui--permission-action title)
-                             :resource (yeah-service-ui--permission-resource title)
-                             :tool_call_id tool-call-id
-                             :effect (yeah-service-ui--answer-effect answer))))
-                  (when-let* ((scope (yeah-service-ui--answer-scope answer)))
-                    (plist-put record :scope scope))
-                  (yeah-service-ui--append-record record)
-                  (yeah-service-ui--update-journal))))
-            (funcall respond
-                     (if (equal answer "cancelled")
-                         (list :outcome "cancelled")
-                       (list :outcome (list :optionId answer)))))))))
+          (funcall yeah-service-ui-permission-prompter
+                   title raw-input
+                   (lambda (answer)
+                     (when (buffer-live-p buffer)
+                       (with-current-buffer buffer
+                         (let ((record
+                                (list :type "permission-decision"
+                                      :id (yeah-service-ui--next-id "permission")
+                                      :action (yeah-service-ui--permission-action title)
+                                      :resource (yeah-service-ui--permission-resource title)
+                                      :tool_call_id tool-call-id
+                                      :effect (yeah-service-ui--answer-effect answer))))
+                           (when-let* ((scope (yeah-service-ui--answer-scope answer)))
+                             (plist-put record :scope scope))
+                           (yeah-service-ui--append-record record)
+                           (yeah-service-ui--update-journal))))
+                     (funcall respond
+                              (if (equal answer "cancelled")
+                                  (list :outcome "cancelled")
+                               (list :outcome (list :optionId answer))))))))))
     (_
      (funcall respond nil))))
 
@@ -464,13 +494,22 @@ the difference, or the person reads a refusal as a success."
   (yeah-service-ui--send-prompt prompt nil))
 
 (defun yeah-service-ui--cancel ()
-  "Cancel the prompt this buffer's service is answering."
+  "Ask the service to cancel the prompt this buffer is answering.
+The status stays `cancelling' until the service confirms: the prompt
+completion names the stop reason, and only then does the run leave the
+status line.  A cancel the service never confirms is a cancel that did
+not happen -- showing idle here would lie about a run that keeps
+working (the walk of 2026-12-18)."
   (interactive)
   (unless (and yeah-service-ui--client yeah-service-ui--session-id)
     (user-error "No service session in this buffer"))
   (yeah-client-notify yeah-service-ui--client "session/cancel"
                       (list :sessionId yeah-service-ui--session-id))
-  (setq yeah-service-ui--busy nil)
+  (setq yeah-service-ui--busy :cancelling)
+  (yeah-service-ui--append-record
+   (list :type "cancel-requested"
+         :id (yeah-service-ui--next-id "cancel")
+         :payload "cancel requested; waiting for the service to confirm"))
   (yeah-service-ui--update-journal))
 
 (defun yeah-service-ui--request-control (method params &optional callback)
@@ -637,6 +676,11 @@ the agent look but not touch, `build' asks the person for every effect
          (client nil)
          (journal nil))
     (unless (and existing (process-live-p existing))
+      ;; RULES travels as a function: yeah-service-start asks the
+      ;; person only when a start is real.  The default rides in the
+      ;; DEF position, so RET accepts "Build" outright -- an initial
+      ;; input that matches no candidate once stranded the first
+      ;; launch in [No match] (the walk of 2026-12-18).
       (yeah-service-start
        name
        (when yeah-service-init-file
@@ -647,13 +691,14 @@ the agent look but not touch, `build' asks the person for every effect
        ;; file that EXTRA-EVAL below loads, or the environment of the
        ;; plugin that raised the service.
        t
-       (yeah-service-ui--rules
-        (completing-read
-         "Yeah service permissions: "
-         '(("Build — ask before changing the world" . "build")
-           ("Plan — read only" . "plan")
-           ("Auto — unattended, nobody answers" . "auto"))
-         nil t "build"))))
+       (lambda ()
+         (yeah-service-ui--rules
+          (completing-read
+           "Yeah service permissions: "
+           '(("Build — ask before changing the world" . "build")
+             ("Plan — read only" . "plan")
+             ("Auto — unattended, nobody answers" . "auto"))
+           nil t nil nil "build")))))
     (setq client
           (yeah-client-connect
            (yeah-service-socket-path name)
@@ -725,7 +770,7 @@ the agent look but not touch, `build' asks the person for every effect
                (yeah-service-ui--append-record
                 (yeah-service-ui--record-model model)))
              (yeah-service-ui--update-journal))))))
-    (pop-to-buffer buffer)
+    (yeah-layout-show buffer t)
     buffer))
 
 (provide 'yeah-service-ui)

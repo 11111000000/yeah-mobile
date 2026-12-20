@@ -19,10 +19,12 @@
 (require 'yeah-delegate)
 (require 'yeah-digest)
 (require 'yeah-disciplines)
+(require 'yeah-model)
 (require 'yeah-doctor-ui)
 (require 'yeah-events)
 (require 'yeah-input)
 (require 'yeah-journal)
+(require 'yeah-layout)
 (require 'yeah-skill)
 (require 'yeah-org)
 (require 'yeah-result)
@@ -48,13 +50,13 @@
                     (or (getenv "XDG_DATA_HOME")
                         (expand-file-name ".local/share/" (getenv "HOME"))))
   "Directory containing durable Yeah data."
-  :type 'directory)
-
+  :type 'directory
+  :group 'yeah-product)
 
 (defcustom yeah-product-refresh-interval 0.5
   "Seconds between journal refreshes in interactive session buffers."
-  :type 'number)
-
+  :type 'number
+  :group 'yeah-product)
 
 (defcustom yeah-product-stall-threshold 2.0
   "Seconds of silence that name a stall of the main thread.
@@ -62,16 +64,16 @@ The measure is the gap between two fires of the refresh timer: it
 fires every half second, a gap four times that long means the thread
 was frozen, and the fire that follows the thaw writes the duration
 into the journal."
-  :type 'number)
-
+  :type 'number
+  :group 'yeah-product)
 
 (defcustom yeah-product-compose-on-open t
   "Open the prompt composer when a fresh session opens.
 A session with no person message yet has nothing to read: the composer
 is the first thing the person needs, not something to guess at.  A
 resumed session opens the transcript instead."
-  :type 'boolean)
-
+  :type 'boolean
+  :group 'yeah-product)
 
 (defconst yeah-product--safe-tools
   (append yeah-approval-safe-read-actions yeah-approval-journal-actions)
@@ -166,6 +168,23 @@ safe read needs no question at all."
        (list :action action
              :resource (or (plist-get request :resource) "")
              :arguments (plist-get request :args))))))
+
+(defun yeah-product--person-answerer-async (request done)
+  "Answer REQUEST as the person of the attached placement without blocking.
+DONE carries the decision whenever it exists.  A safe read answers at
+once; everything else opens the approval view, and DONE runs from the
+person's answer -- the editor's event loop never waits (the synchronous
+predecessor of this function froze the person's own Emacs for the whole
+deadline; the walk of 2026-12-18).  A question nobody answers is
+refused by the deadline of the view, and the refusal names the silence."
+  (let ((action (plist-get request :action)))
+    (if (member action yeah-product--safe-tools)
+        (funcall done (list :effect :allow :reply :once))
+      (yeah-approval-answer-async
+       (list :action action
+             :resource (or (plist-get request :resource) "")
+             :arguments (plist-get request :args))
+       (lambda (decision) (funcall done decision))))))
 
 ;;;###autoload
 (defun yeah-product-human-answerer (request)
@@ -321,31 +340,19 @@ the journal of the session -- the number the next freeze report owes."
     (cancel-timer timer)
     (setq yeah-product--refresh-timer nil)))
 
-(defcustom yeah-product-profile-default nil
-  "The permission profile used without asking: `build', `plan' or
-`auto'.  Nil means ask every session start.  Yeah Mobile sets this to
-`build'."
-  :type 'string)
-
-
 (defun yeah-product--choose-profile ()
-  "Return the permission profile of the session.
+  "Ask the person for the permission profile of the session.
 The answer is `plan', `build' or `auto'; `build' is the default, and it
 is the behaviour of the harness without a profile: the person is asked
 for every tool that changes the world.  `auto' is for a session that
 runs with nobody at the keyboard: nothing is asked, because nobody
-would answer.  When `yeah-product-profile-default' names a profile, it
-is used without asking; otherwise the person is asked once, with RET
-accepting `build' regardless of case."
-  (if yeah-product-profile-default
-      yeah-product-profile-default
-    (let ((completion-ignore-case t))
-      (completing-read
-       "Yeah profile (RET = Build): "
-       '(("Build — ask before changing the world" . "build")
-         ("Plan — read only" . "plan")
-         ("Auto — nobody answers, nothing is asked" . "auto"))
-       nil t nil nil "build"))))
+would answer."
+  (completing-read
+   "Yeah profile: "
+   '(("Build — ask before changing the world" . "build")
+     ("Plan — read only" . "plan")
+     ("Auto — nobody answers, nothing is asked" . "auto"))
+   nil t "build"))
 
 (defun yeah-product--system-prompt (root)
   "Return the system prompt of a session in the project ROOT.
@@ -355,8 +362,12 @@ the project, because a model that does not know the tree walks it: the live
 run of 2026-12-01 read the project with the shell, and two hundred and
 eighty-two of its four hundred and eighty-one calls were reads and searches
 that the tree answers."
-  (concat yeah-gptel-prelude
-          ;; The disciplines stand before the conventions of the
+  (concat yeah-discipline-delivery-opening
+          yeah-gptel-prelude
+          (let ((model-line (yeah-disciplines-model-line
+                             (yeah-model-default))))
+            (if model-line (format "%s\n" model-line) ""))
+	  ;; The disciplines stand before the conventions of the
           ;; project: the rules of the road the session travels come
           ;; before the map of the ground -- the check of wave i129
           ;; holds the order, and a discipline that follows the
@@ -404,6 +415,7 @@ resumes an existing session of the project instead of starting a new one."
                                      session-root
                                      root))
          (profile (or profile "build"))
+         (person (or answerer #'yeah-product--human-answerer))
          (control
           (yeah-control-new
            session
@@ -412,9 +424,18 @@ resumes an existing session of the project instead of starting a new one."
                  (yeah-gptel-request
                   prompt callback
                   :system (yeah-product--system-prompt root))))
+           ;; The person of the attached placement answers in the approval
+           ;; view without blocking: the ask is deferred
+           ;; (yeah-turn--ask-later) and the decision arrives from the
+           ;; view's callback -- the synchronous ask froze the person's
+           ;; own Emacs for the whole deadline (the walk of 2026-12-18;
+           ;; paid the debt wave i163 named).  An answerer a caller named
+           ;; keeps its own contract.
            (yeah-approval-profile-answerer
             profile
-            (or answerer #'yeah-product--human-answerer))
+            (if answerer
+                person
+              (yeah-approval-async #'yeah-product--person-answerer-async)))
            budget nudges frozen))
          (buffer-name (format "*Yeah: %s*"
                               (file-name-nondirectory
@@ -440,7 +461,7 @@ resumes an existing session of the project instead of starting a new one."
                              (yeah-product--refresh)))))))
     ;; A fresh session has nothing to read yet: the composer is the first
     ;; screen.  A resumed session opens the transcript the person left.
-    (pop-to-buffer (yeah-journal-buffer journal))
+    (yeah-layout-show (yeah-journal-buffer journal) t)
     (when (yeah-product--compose-on-open-p session)
       (with-current-buffer (yeah-journal-buffer journal)
         (yeah-journal-ask-command)))

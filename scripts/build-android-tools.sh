@@ -48,7 +48,7 @@ if [ ! -x "$TOOLS/bin/git" ]; then
      ZLIB_PATH="$TOOLS/include" \
      NO_PERL=YesPlease NO_PYTHON=YesPlease NO_GETTEXT=YesPlease \
      NO_TCLTK=YesPlease NO_CURL=YesPlease NO_EXPAT=YesPlease \
-     NO_OPENSSL=YesPlease NO_PTHREADS=YesPlease HAVE_SYNC_FILE_RANGE= NEEDS_LIBRT= \
+     NO_OPENSSL=YesPlease HAVE_SYNC_FILE_RANGE= NEEDS_LIBRT= \
      NO_ICONV=YesPlease NO_INSTALL_HARDLINKS=YesPlease \
      NO_POSIX_SPAWN=YesPlease NO_REGEX=YesPlease \
      uname_S=Linux uname_M=aarch64 \

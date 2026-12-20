@@ -56,6 +56,7 @@
 (require 'yeah-scheduler)
 (require 'yeah-run-context)
 (require 'yeah-todo)
+(require 'yeah-destructive)
 
 ;; A tool of the model is a gptel-tool struct when gptel is loaded, and a
 ;; plist with a :name key otherwise; the checks use the latter.
@@ -149,6 +150,13 @@ run twice."
   ;; calls under the budget of the calls and twenty minutes under the
   ;; deadline.  The budget of the output tokens bounds that spend.
   (max-output 0)
+  ;; MAX-SESSION-TOKENS is the ceiling of the tokens the session of the
+  ;; run may spend across all of its runs (wave i154): the sum travels
+  ;; over every `usage' record of the session, and zero bounds nothing.
+  ;; A run whose session crossed the ceiling refuses its next batch of
+  ;; work and asks for the report, like the budgets of the calls and
+  ;; of the output tokens.
+  (max-session-tokens 0)
   (wrap-ups 0)
   ;; DELIVERY-NUDGED says the run already refused one `finish' that
   ;; carried no words for the person.  The provider shape whose prose
@@ -296,6 +304,11 @@ run twice."
   ;; 2026-12-03 called bash, todo_add and a browser tool in plan mode
   ;; and spent the budget of the refusals before it adapted.
   (guidance nil)
+  ;; The write-drought nudges of this run, in order: the second identical
+  ;; drought demand escalates to the handoff demand -- the live session
+  ;; of 2026-12-18 (session-10-116ad) read the same demand three times
+  ;; and changed its behavior only when the budget nudge arrived.
+  (drought-count 0)
   ;; REQUEST-MODEL is the name of the model the last request of the run
   ;; ran on, as the transport reported it.  The model of a session is
   ;; bound around the call of the transport and is gone when the run
@@ -484,6 +497,19 @@ model that does not report ends the run as a failed run that says so."
   :type 'integer
   :group 'yeah)
 
+(defcustom yeah-turn-calls-delivery-reserve 2
+  "How many calls of the budget of the calls belong to the delivery.
+The line sits reserve calls before the end of the budget: work that
+runs behind the line is refused, and the calls behind the line belong
+to `finish' or `handoff' -- the answer the person reads and the handoff
+the next run continues from.  The owner decided the same line for the
+output tokens on 2026-12-17 (docs/PLAN.md §18.5): the work of a run
+must not eat the budget its answer travels on.  A reserve of zero
+restores the road the kernel owned before, where the work runs to the
+full budget and the report is asked for only after it is spent."
+  :type 'integer
+  :group 'yeah)
+
 (defcustom yeah-turn-default-max-output 32768
   "Default budget of the output tokens of a run.
 A budget of zero bounds no run.  The tokens are the ones the provider
@@ -499,6 +525,23 @@ output of the run reaches the budget, the run asks the model for its
 report instead of another call, exactly as the budget of the calls
 does; a model that keeps calling ends the run as a failed run that
 says so."
+  :type 'integer
+  :group 'yeah)
+
+(defcustom yeah-turn-request-timeout-seconds 900
+  "Seconds a request of the model may stay without any answer.
+The watchdog is armed around every call of the transport -- the first
+ask and every continuation alike -- and an answer of the transport,
+any answer, cancels it.  When it fires, the run dies the death a
+provider error gives it: an `error' record that names the bound, and
+the state `failed' -- the road of the spent quota, which does not
+retry.  The live session of 2026-12-19 (session-4-322527) held the
+proof the bound is needed: 69 requests, the last one started and
+never returned, and the deadline of the run could not fire, because
+its demand is checked between the requests of the model, and a
+request that never returns hands the kernel no tick to check it in.
+A bound of zero arms nothing: the run keeps waiting, the way the
+kernel waited before the watchdog existed."
   :type 'integer
   :group 'yeah)
 
@@ -532,6 +575,21 @@ work runs to the full budget."
   "The floor of the delivery reserve, in output tokens.
 A small budget whose share would fall under the floor keeps the floor:
 the delivery of an answer needs a minimum of tokens to be written in."
+  :type 'integer
+  :group 'yeah)
+
+(defcustom yeah-turn-default-max-session-tokens 4000000
+  "Default ceiling of the tokens a session spends across all of its runs.
+A ceiling of zero bounds no session.  The sum is the one the journal
+keeps: every settled request of every run of the session wrote one
+`usage' record, and the ceiling counts its input and output together --
+the runs before this one paid into the same session too.  The live
+sessions of 2026-12-18 (zai_3/glm-5.3-flash) spent 102,870 input and
+20,587 output tokens in one run, and a session that keeps running
+without a ceiling pays without an end: when the ceiling is spent the
+run refuses the next batch of work and asks for the report, the same
+way the budgets of the calls and of the output tokens do, and a model
+that keeps calling ends the run as a failed run that names the ceiling."
   :type 'integer
   :group 'yeah)
 
@@ -1270,7 +1328,8 @@ ANSWERER answers the question of the slot when it is asked."
                   :action (plist-get slot :name)
                   :resource (plist-get slot :resource)
                   :effect "allow"
-                  :scope scope))
+                  :scope scope
+                  :reason (plist-get decision :reason)))
       (plist-put slot :refused nil)
       (plist-put slot :deferred nil))
      (t
@@ -1479,8 +1538,19 @@ check reds the drought test of the unit suite."
                  yeah-turn-write-drought-requests)
              (not (yeah-turn-write-drought-flagged turn)))
     (setf (yeah-turn-write-drought-flagged turn) t)
-    (let ((text (format "You have made %d reading calls since your last write: make a minimal write now -- a skeleton file and a commit -- or call `handoff' with the state as it stands."
-                        (yeah-turn-read-since-write turn))))
+    (cl-incf (yeah-turn-drought-count turn))
+    (let ((text (if (>= (yeah-turn-drought-count turn) 2)
+                    ;; The same demand was read and ignored: the second
+                    ;; identical drought escalates to the demand the
+                    ;; budget rides -- the silence after it is answered
+                    ;; with the handoff road (the live session of
+                    ;; 2026-12-18, session-10-116ad, read the drought
+                    ;; line three times and changed its behavior only
+                    ;; when the budget arrived).
+                    (format "You have made %d reading calls since your last write, and this demand was already given: no more reads without a write.  Call `handoff' now with the exact next step (`next_step', 1024 characters at most) and the compact state the next run continues from -- the reads without a write pay the budget of the run."
+                            (yeah-turn-read-since-write turn))
+                  (format "You have made %d reading calls since your last write: make a minimal write now -- a skeleton file and a commit -- or call `handoff' with the state as it stands."
+                          (yeah-turn-read-since-write turn)))))
       (yeah-turn--write
        turn "nudge"
        (yeah-turn--context
@@ -1582,6 +1652,26 @@ the budget of the calls does not stand in the way of the end."
   (and (> (yeah-turn-max-calls turn) 0)
        (>= (yeah-turn-calls turn) (yeah-turn-max-calls turn))
        (not (yeah-turn--batch-carries-exit-p calls))))
+
+(defun yeah-turn--calls-delivery-needed-p (turn calls)
+  "Return non-nil when TURN reached the delivery line of its calls.
+The budget of the calls keeps its last reserve for the delivery of the
+answer (wave i155): work that runs behind the line never leaves the
+person an answer, because the budget dies right behind it.  The
+exception is a batch whose CALLS carry `finish' or `handoff': the
+delivery is exactly what those calls are."
+  (let ((reserve (or yeah-turn-calls-delivery-reserve 0)))
+    (and (> reserve 0)
+         (> (yeah-turn-max-calls turn) 0)
+         (>= (yeah-turn-calls turn) (- (yeah-turn-max-calls turn) reserve))
+         (not (yeah-turn--batch-carries-exit-p calls)))))
+
+(defun yeah-turn--calls-delivery-text (turn)
+  "Return the demand the model reads at the delivery line of the calls."
+  (format "The budget of the calls is nearly spent: the run has made %d calls of %d, and the last %d belong to the delivery.  Work tools are refused; write the answer as your message text and call `finish' now with what you have established, or call `handoff' with the exact next step."
+          (yeah-turn-calls turn)
+          (yeah-turn-max-calls turn)
+          (or yeah-turn-calls-delivery-reserve 0)))
 
 (defun yeah-turn--delivery-reserve (turn)
   "Return the tokens of TURN's output budget reserved for the delivery.
@@ -1724,10 +1814,12 @@ out but the blind call (the live run of 2026-12-15)."
                   "%d of %d tokens.  Do not call more tools.  If the task "
                   "is not done, call `handoff' now -- hand over the work "
                   "with a compact `state' and one exact `next_step' the "
-                  "next run continues from.  If the task is done, write "
-                  "the answer as the text of your message, then call "
-                  "`finish' now with a short report of what you have "
-                  "changed and what remains undone.")
+                  "next run continues from: the `next_step' carries at most 1024 "
+                  "characters and names no file that does not exist -- a file you "
+                  "meant to write but did not, describe by its content in the "
+                  "`state'.  If the task is done, write the answer as the text of "
+                  "your message, then call `finish' now with a short report of "
+                  "what you have changed and what remains undone.")
           (yeah-turn-output-tokens turn)
           (yeah-turn-max-output turn)))
 
@@ -1787,6 +1879,20 @@ and the run ends as a failed run that names the reason."
              fields))
     (yeah-turn--refuse-batch turn calls text transport answerer)))
 
+(defun yeah-turn--play-continuation-p (call)
+  "Return the continuation of CALL, or nil.
+The continuation is the third part of a call the transport carries: a
+function that plays the next item of a scripted run when the result of
+the call reaches the model.  A call that carries no continuation cannot
+bring the run a next decision -- it is the kind of call a provider hands
+back beside its own next request -- and a refusal of it must not ask the
+model again: the ask would dangle, and the run would sit in `deciding'
+until its deadline.  The finish and the handoff of a real wire carry no
+continuation either: their refusal always rides the nudge path, which
+asks only when the batch is silent."
+  (let ((continue (nth 2 call)))
+    (and (functionp continue) continue)))
+
 (defun yeah-turn--refuse-batch (turn calls text transport answerer)
   "Write into the journal of TURN the refusal of the batch.
 The model reads TEXT as the result of every call of the batch, and CALLS
@@ -1800,8 +1906,11 @@ the refusal is the answer that ends the work.
 
 The result of the call is delivered to the model the way the result of a
 call that ran is delivered, so that the model reads the refusal where it
-asked for the work.  A provider that gave no way to answer the call is
-asked again with the demand, which is what the model reads then."
+asked for the work.  A batch whose calls gave no way to answer them is
+asked again with the demand, which is what the model reads then -- but
+only when the run can go on from the answer: a batch with a continuation
+dies with the ask, and the refusal rides the nudge path, which asks only
+when the whole batch is silent."
   (let ((results (make-vector (length calls) nil))
         (index 0)
         (refusal (format "The call was refused: %s" text)))
@@ -1837,9 +1946,15 @@ asked again with the demand, which is what the model reads then."
           (append (yeah-turn-pending-results turn)
                   (list (cons calls results))))
     (yeah-turn--continue-batch turn)
-    (when (cl-every (lambda (call) (null (nth 2 call))) calls)
-      ;; The provider gave no way to answer the call where it was made: the
-      ;; run asks the model again, and the demand is what it reads.
+    (unless (cl-some #'yeah-turn--play-continuation-p calls)
+      ;; The provider gave no way to answer the call where it was made:
+      ;; the run asks the model again, and the demand is what it reads.
+      ;; A call that carries a continuation cannot be answered here: its
+      ;; next decision dies with the ask -- the continuation that would
+      ;; play it has nowhere to return to -- and the run would sit in
+      ;; `deciding' until its deadline.  The live probe of 2026-12-18
+      ;; (session-14-5c0cbe) held exactly that corpse: the refusal was
+      ;; written, the run was asked, and the ask was never answered.
       (yeah-turn--ask turn text transport answerer))))
 
 (defun yeah-turn--facts (turn)
@@ -1885,8 +2000,46 @@ the answer of the session reads: one number, one source."
     (dolist (record (yeah-session-records (yeah-turn-session turn)))
       (when (and (equal (plist-get record :type) "usage")
                  (equal (plist-get record :run_id) run-id))
-        (setq sum (+ sum (or (plist-get record kind) 0)))))
+          (setq sum (+ sum (or (plist-get record kind) 0)))))
     sum))
+
+;;;; The ceiling of the session
+
+(defun yeah-turn--session-reported-tokens (turn)
+  "Return the input and output tokens the session of TURN has spent.
+The journal is the source: every settled request of every run of the
+session wrote one `usage' record, and the sum of the session counts
+all of them -- the runs before this one paid into the same session."
+  (let ((sum 0))
+    (dolist (record (yeah-session-records (yeah-turn-session turn)))
+      (when (equal (plist-get record :type) "usage")
+        (setq sum (+ sum
+                     (or (plist-get record :input) 0)
+                     (or (plist-get record :output) 0)))))
+    sum))
+
+(defun yeah-turn--session-ceiling (turn)
+  "Return the ceiling of the tokens the session of TURN may spend.
+The run captured the default of the kernel when it started; a ceiling
+of zero bounds nothing."
+  (yeah-turn-max-session-tokens turn))
+
+(defun yeah-turn--session-ceiling-spent-p (turn calls)
+  "Return non-nil when the session of TURN spent its ceiling of tokens.
+The sum travels over every `usage' record of the session -- the runs
+before this one paid too.  The exception is a batch whose CALLS carry
+`finish' or `handoff': the run is ending, and the ceiling does not
+stand in the way of the end."
+  (let ((ceiling (yeah-turn--session-ceiling turn)))
+    (and (> ceiling 0)
+         (>= (yeah-turn--session-reported-tokens turn) ceiling)
+         (not (yeah-turn--batch-carries-exit-p calls)))))
+
+(defun yeah-turn--session-ceiling-text (turn)
+  "Return the demand the model reads when the session ceiling is spent."
+  (format "The ceiling of the session tokens is spent: this session has paid %d tokens (input and output of every settled request of every run together) of its ceiling %d.  Work tools are refused; write the answer as your message text and call `finish' now with what you have established."
+          (yeah-turn--session-reported-tokens turn)
+          (yeah-turn--session-ceiling turn)))
 
 ;;;; Dispatch and delivery
 
@@ -1924,6 +2077,23 @@ demand that restores it -- the answer travels the message channel or
 the person reads the raw road.  The live session of 2026-12-11
 \(session-4-938e07) needed this second ask: the model was refused once
 and finished again without words.")
+
+(defconst yeah-turn-delivery-refusal-with-thinking
+  "The person has received no answer text: this run holds no message of
+yours, and your finish summary is a report about the answer, not the
+answer.  The composition is already written -- it is in the thinking
+this run accumulated.  Do not reason it out again: turn it into the
+plain text of your message, in the language of the person's question,
+and call `finish' again.  The summary is not the road: the guard counts
+only the words of your message.  The thinking is the road to the
+answer; the person reads the message."
+  "The first refusal when the thinking already holds answer-like volume.
+The live session of 2026-12-19 (session-2-4c26fe, turn 1) paid three
+finish attempts, two nudges and 8439 output tokens to learn what the
+kernel knew at the first refusal: the raw thought carried the
+composition (`raw-thought' with :answer-in-thinking, wave i147).  The
+hint rides the first refusal only when the volume is really there --
+never as a promise of a composition nobody wrote.")
 
 (defconst yeah-turn-bash-repeat-refusal
   "You already asked this exact command, and its answer is in your
@@ -2016,6 +2186,18 @@ the letter as words."
           (>= (length (plist-get record :payload))
               yeah-turn-delivery-min-text-chars)))
    (yeah-session-records (yeah-turn-session turn))))
+
+(defun yeah-turn--answer-in-thinking-p (turn)
+  "Return non-nil when the raw thought of TURN carries answer-like volume.
+The message channel of the run stayed empty -- no `assistant-message'
+record of this run holds substantive words -- while the reasoning the
+run accumulated holds at least `yeah-turn-delivery-thinking-min-chars'
+characters.  A road of this volume carries a composition: the kernel
+names the fact in the journal while the run is still alive, and the
+death of the run stops being the first place the fact shows (wave i147)."
+  (and (not (yeah-turn--delivered-text-p turn))
+       (>= (length (yeah-turn-reasoning-seen turn))
+           (max 1 yeah-turn-delivery-thinking-min-chars))))
 
 (defun yeah-turn--repeat-count (turn text)
   "Return how many asks of TURN carried the short TEXT.
@@ -2546,12 +2728,40 @@ lost either."
      ((eq (yeah-turn-state turn) 'deciding)
       (yeah-turn--tick turn 'stream-end)
       (cond
+       ((and (not yeah-destructive-allow)
+             (yeah-destructive-batch-p
+              new (plist-get (yeah-turn-session turn) :cwd)))
+        ;; The person is not at the keyboard (profile auto) or answers
+        ;; from habit (profile build): the destruction of the tree is
+        ;; refused before any permission question, because the session
+        ;; of 2026-12-18 15:33 UTC (session-17-9b66bc) removed the whole
+        ;; working repository with 'rm -rf tests/checks/../..' and the
+        ;; permission road passed it.  The refusal is structural: it
+        ;; does not depend on the profile, and
+        ;; 'yeah-destructive-allow' names the only person who may open
+        ;; it.
+        (yeah-turn--refuse-calls turn new transport answerer
+                                 "a destructive command on the tree is refused structurally"
+                                 yeah-destructive-refusal
+                                 nil)
+        nil)
        ((yeah-turn--calls-budget-spent-p turn new)
         ;; The budget of the calls of the run is spent: the run refuses the
         ;; call, and the model reads the refusal as the result of it.
         (yeah-turn--refuse-calls turn new transport answerer
                                  "the budget of the calls was spent"
-                                 (yeah-turn--report-text turn)
+                                (yeah-turn--report-text turn)
+                                (yeah-turn-max-calls turn)))
+       ((yeah-turn--calls-delivery-needed-p turn new)
+        ;; The budget of the calls keeps its reserve for the delivery
+        ;; (wave i155): work that runs behind the line never leaves the
+        ;; person an answer, because the budget dies right behind it.
+        ;; The demand rides the budget of the wrap-ups, and a compliant
+        ;; model ends the run with the answer; a model that keeps
+        ;; calling ends the run as a failed run that names the line.
+        (yeah-turn--refuse-calls turn new transport answerer
+                                 "the delivery line of the calls was reached"
+                                 (yeah-turn--calls-delivery-text turn)
                                  (yeah-turn-max-calls turn)))
        ((yeah-turn--output-budget-spent-p turn new)
         ;; The budget of the output tokens of the run is spent: the spend
@@ -2566,8 +2776,20 @@ lost either."
         (setf (yeah-turn-output-warning-given turn) t)
         (yeah-turn--refuse-calls turn new transport answerer
                                  "the budget of the output tokens was spent"
-                                 (yeah-turn--output-report-text turn)
-                                 (yeah-turn-max-output turn)))
+                                (yeah-turn--output-report-text turn)
+                                (yeah-turn-max-output turn)))
+       ((yeah-turn--session-ceiling-spent-p turn new)
+        ;; The session the run belongs to spent its ceiling of tokens
+        ;; (wave i154): every run of the session pays into one sum, and
+        ;; a session that keeps calling pays without an end.  The run
+        ;; refuses the batch and asks for the report the same way the
+        ;; budgets of the calls and of the output tokens do; the demand
+        ;; rides the budget of the wrap-ups, and a model that never
+        ;; reports ends the run as a failed run that names the ceiling.
+        (yeah-turn--refuse-calls turn new transport answerer
+                                 "the ceiling of the session tokens was spent"
+                                 (yeah-turn--session-ceiling-text turn)
+                                 (yeah-turn--session-ceiling turn)))
        ((and (yeah-turn-output-warning-given turn)
              (not (yeah-turn--batch-carries-exit-p new)))
         ;; The warning rode with the results the model already read, and
@@ -2627,6 +2849,24 @@ lost either."
                (composable (>= (length (yeah-turn--final-thinking turn))
                                (max 1 yeah-turn-delivery-thinking-min-chars))))
           (setf (yeah-turn-delivery-nudged turn) t)
+          ;; The first wordless finish of a run whose thinking holds
+          ;; the composition is the proof of the shape itself (wave
+          ;; i188): the session remembers the model here, so the same
+          ;; run delivers on its second wordless finish -- the
+          ;; synthesis demand has nothing left to teach a model whose
+          ;; composition already sits in its thinking -- and the next
+          ;; run of the same model skips the ladder's asking.  The
+          ;; delivery used to earn this memory only at the bottom of
+          ;; the ladder (wave i116), and the models that compose in
+          ;; thinking every run paid the discovery again and again --
+          ;; the live session of 2026-12-19 (session-10-65c5a) ran
+          ;; six of its seven turns that way.  A report that thinking
+          ;; leaked clears the memory
+          ;; (yeah-turn--forget-provider-shape), and the next run
+          ;; earns the shortcut honestly.
+          (when (and (not (yeah-turn--provider-shape-known-p turn))
+                     (yeah-turn--answer-in-thinking-p turn))
+            (yeah-turn--remember-provider-shape turn))
           (if (and already-nudged composable)
               (progn
                 (setf (yeah-turn-delivery-synthesized turn) t)
@@ -2636,7 +2876,16 @@ lost either."
                                          nil))
             (yeah-turn--refuse-calls turn new transport answerer
                                      "the run delivered no answer text"
-                                     yeah-turn-delivery-refusal
+                                     ;; The hint that the composition is
+                                     ;; already in the thinking rides the
+                                     ;; first refusal only when the volume
+                                     ;; is really there (wave i147): a
+                                     ;; promise of a composition nobody
+                                     ;; wrote is the defect the ladder of
+                                     ;; 2026-12-13 paid for.
+                                     (if (yeah-turn--answer-in-thinking-p turn)
+                                         yeah-turn-delivery-refusal-with-thinking
+                                       yeah-turn-delivery-refusal)
                                      nil))))
        ((yeah-turn--tasks-done-p turn new)
         ;; Every task of the plan of the model is closed and the model asks
@@ -2858,11 +3107,25 @@ the request of the model had asked again forty times before that."
      (yeah-context-cut (yeah-turn-original-prompt turn)
                      yeah-turn--task-heading-limit))))
 
+(defun yeah-turn--compact-line (turn)
+  "Return the estimated tokens the run of TURN compacts at.
+The line sits the buffer share below the budget (wave i157): the fold
+of the context happens while there is still room, not after the window
+is cut.  A buffer fraction of zero restores the line at the budget
+itself."
+  (let ((budget (yeah-turn-budget turn))
+        (share (max 0 (or yeah-context-compact-buffer-fraction 0))))
+    (if (<= share 0)
+        budget
+      (max 0 (round (- budget (* budget share)))))))
+
 (defun yeah-turn--maybe-compact (turn transport)
-  "Compact the session of TURN, on TRANSPORT, when the budget overflows."
+  "Compact the session of TURN, on TRANSPORT, when the line overflows.
+The line is the budget minus the buffer of the context (wave i157):
+the compaction answers the approach of the end, not the end itself."
   (if (yeah-context-overflow-p
        (yeah-context-project (yeah-turn-session turn))
-       (yeah-turn-budget turn))
+       (yeah-turn--compact-line turn))
       (progn
         (yeah-turn--tick turn 'budget-overflow)
         (yeah-turn--compact-now turn transport))
@@ -2971,6 +3234,15 @@ CALLS is the batch and RESULTS its settled results, in the same order."
 scheduler, so the handoff handler can read how many times this run
 already failed to hand off and escalate its refusal text accordingly.
 The value is bound, never set, by the handler (wave i121 notes).")
+
+(defvar yeah-turn--output-budget-spent-dyn nil
+  "Dynamic copy of the spent state of the output budget at dispatch.
+`yeah-turn--dispatch-batch' binds it from the turn around the
+scheduler, so the handoff tool can tell the spent budget from a live
+one: at the spent budget the settlement of wave i179 replaces the
+refusal of an oversized next step, because the model cannot fix
+anything it is told to fix.  The value is bound, never set, by the
+tool.")
 
 (defvar yeah-turn--handoff-last-args-dyn nil
   "Dynamic copy of the run's last failed handoff arguments at dispatch.
@@ -3166,6 +3438,18 @@ the results of every batch together."
                    (>= (length (yeah-turn--final-thinking
                                 turn finish-call-id))
                        (max 1 yeah-turn-delivery-thinking-min-chars)))))
+        ;; The raw thought is not the answer, but a run whose message
+        ;; channel stayed empty while its reasoning grew to an
+        ;; answer-like volume is a run whose words ride the thinking
+        ;; road: the kernel says so in the journal while it can still
+        ;; act on the fact (wave i147) -- the death of the run, where
+        ;; the exit writer speaks, is no longer the first place the
+        ;; fact shows.
+        (when (yeah-turn--answer-in-thinking-p turn)
+          (yeah-turn--write turn "raw-thought"
+                            (yeah-turn--context
+                             turn nil (yeah-turn-turn-event-id turn))
+                            :answer-in-thinking t))
         ;; The model was already told once that its finish carried no
         ;; words, and it finished again without writing any: the person
         ;; would leave with a summary that reports an answer they never
@@ -3243,6 +3527,8 @@ CALLS is that batch, and the turn continues when the tools have settled."
     (let ((yeah-process--current-run-id (yeah-turn-id turn))
           (yeah-run-context--facts (yeah-turn--facts turn))
           (yeah-turn--handoff-fail-dyn (yeah-turn-handoff-fail-count turn))
+          (yeah-turn--output-budget-spent-dyn
+           (yeah-turn--output-budget-spent-p turn calls))
           (yeah-turn--handoff-last-args-dyn
            (yeah-turn-handoff-last-args turn)))
        (yeah-todo-with-run (yeah-turn-session turn) (yeah-turn-id turn)
@@ -3479,14 +3765,24 @@ ended by the noise of the provider."
                           ;; promotion of the delivery journals it as the
                           ;; message, and no clause below may demand the
                           ;; `finish' ritual over it.  The live control of
-                          ;; 2026-12-16 caught the fix half-applied twice:
-                          ;; the journal block was exempt while the decision
-                          ;; was not, and the no-tools clause still fired
-                          ;; over the repeated word.
-                          (and (not (yeah-turn--repeated-short-answer-p turn))
-                               (or silent
-                                   (null (yeah-turn-tools-used turn))
-                                   (yeah-turn--supervised-p turn))))))
+                         ;; 2026-12-16 caught the fix half-applied twice:
+                         ;; the journal block was exempt while the decision
+                         ;; was not, and the no-tools clause still fired
+                         ;; over the repeated word.
+                         ;; The no-tools clause is gone from the demand
+                         ;; below: an answer of substance from a run that
+                         ;; never called a tool is the answer -- the
+                         ;; greeting and the liveness check are work that
+                         ;; needs no tools, and the nudge over them burns
+                         ;; requests on nothing (the live sessions of
+                         ;; 2026-12-19: «hi» and «привет» took three
+                         ;; requests each, and «жив» took three turns).
+                         (and (not (yeah-turn--repeated-short-answer-p turn))
+                              (or silent
+                                  (and (null (yeah-turn-tools-used turn))
+                                       (not (yeah-turn--substance-p answer)))
+                                  (and (yeah-turn-tools-used turn)
+                                       (yeah-turn--supervised-p turn)))))))
       (yeah-turn--tick turn 'stream-end)
       (cond
        ((and acted premature)
@@ -4064,6 +4360,19 @@ transcript and carries the prompt as it is."
           (yeah-turn-answerer turn) answerer)
     (when (eq (yeah-turn-state turn) 'idle)
       (yeah-turn--tick turn 'user-prompt))
+    ;; The ask that follows an ask closes the turn it replaces: a nudge
+    ;; re-enters the model, and the turn it abandons is not running --
+    ;; the journal must not read it as one.  The live session of
+    ;; 2026-12-19 (session-2-e97ee3) held two such turns forever, and
+    ;; the tracker of the last unclosed turn cannot even see them,
+    ;; because each new turn-start overwrites the one before it.
+    (when (> (yeah-turn-turns turn) 0)
+      (yeah-turn--write
+       turn "turn-end"
+       (yeah-turn--context turn)
+       :turn_id (format "%s-turn-%d" (yeah-turn-id turn)
+                        (yeah-turn-turns turn))
+       :state "superseded"))
     (cl-incf (yeah-turn-turns turn))
     (setf (yeah-turn-prompt turn) prompt)
     (let ((transcript (yeah-turn--transcript turn)))
@@ -4097,12 +4406,34 @@ transcript and carries the prompt as it is."
                           (max 1 (yeah-turn-turns turn))))
         (setf (yeah-turn-model-fsm turn)
               (yeah-tools-with-registry (yeah-turn-tools-registry turn)
-                (let ((yeah-model--override (yeah-turn-model-override turn)))
+                (let ((yeah-model--override (yeah-turn-model-override turn))
+                      (seconds yeah-turn-request-timeout-seconds)
+                      watchdog answered)
+                  ;; The watchdog is armed around the ask, before the
+                  ;; transport is called: a provider that never answers
+                  ;; hands the run no tick on which its deadline could be
+                  ;; checked (the live session of 2026-12-19,
+                  ;; session-4-322527).  Any answer -- any at all --
+                  ;; cancels it: an honest slow provider is not aborted.
+                  (when (and (numberp seconds) (> seconds 0))
+                    (setq watchdog
+                          (run-at-time
+                           seconds nil
+                           (lambda ()
+                             (unless (or answered (yeah-turn-done turn))
+                               (yeah-turn--fail
+                                turn
+                                (format
+                                 "provider request timed out after %d seconds"
+                                 seconds)))))))
                   (funcall transport
                            (if (and transcript (stringp prompt))
                                (concat transcript prompt)
                              asked)
                            (lambda (answer &optional info)
+                             (setq answered t)
+                             (when watchdog
+                               (cancel-timer watchdog))
                              (yeah-turn--answer turn answer answerer transport info))))))))))
 
 ;;;###autoload
@@ -4192,6 +4523,7 @@ transport was given")))
                  :max-retries (or max-retries yeah-turn-default-max-retries)
                  :max-calls (or max-calls yeah-turn-default-max-calls)
                  :max-output (or max-output yeah-turn-default-max-output)
+                 :max-session-tokens yeah-turn-default-max-session-tokens
                  :started-at (float-time)
                  :pending-permissions (make-hash-table :test 'equal)
                  :guidance guidance)))

@@ -406,6 +406,18 @@ the kernel use for it."
 
 ;;;; Asking the client
 
+(defcustom yeah-acp-permission-timeout-seconds 600
+  "Seconds a permission question may wait for the client.
+The question rides the wire and the turn holds still until the client
+answers -- and a client that died mid-answer holds the turn forever:
+the clientless session of 2026-12-19 asked at 07:03:21 UTC and no
+answer ever came.  When the bound passes, the question is denied by
+the timeout -- denied, never allowed: an unanswered question permits
+nothing.  A value of zero or less arms nothing, and the ask waits the
+way it waited before the timeout existed."
+  :type 'integer
+  :group 'yeah-acp)
+
 (defun yeah-acp--ask-client (session-id output request)
   "Ask the client of SESSION-ID about REQUEST and return the deferral.
 OUTPUT carries the question to the client over the wire.
@@ -440,11 +452,49 @@ and may be remembered."
 		                   :workspace workspace
 		                   :workspace-shell workspace-shell)
 	             yeah-acp--pending-permissions)
+    ;; The watchdog of the question: a client that never answers must
+    ;; not hold the turn forever (the clientless session of
+    ;; 2026-12-19 asked at 07:03:21 UTC and hung until its process
+    ;; was killed).  The seconds are captured at arm time, so the
+    ;; denial names the bound that was armed, whatever the variable
+    ;; reads when the timer fires.
+    (let ((bound yeah-acp-permission-timeout-seconds))
+      (when (> bound 0)
+        (puthash request-id
+                 (plist-put (gethash request-id yeah-acp--pending-permissions)
+                            :timer
+                            (run-at-time
+                             bound nil
+                             (lambda ()
+                               (yeah-acp--deny-by-timeout
+                                request-id
+                                (format "no client answered within %d seconds; denied by the permission timeout"
+                                        bound)))))
+                 yeah-acp--pending-permissions)))
     (funcall output (json-serialize
                      (list :jsonrpc "2.0" :id request-id
                            :method "session/request_permission"
                            :params params)))
     (list :defer request-id)))
+
+(defun yeah-acp--deny-by-timeout (request-id reason)
+  "Deny the pending question REQUEST-ID that nobody answered in time.
+REASON names the bound for the model.  The denial travels the same
+road the client's refusal travels -- it is never remembered as a
+rule, because nothing was permitted -- and a client answer that
+arrives after the denial finds the table without its id and is
+dropped quietly."
+  (when-let* ((question (gethash request-id yeah-acp--pending-permissions)))
+    (remhash request-id yeah-acp--pending-permissions)
+    (let ((decision (list :effect :deny
+                          :reply :reject
+                          :timeout t
+                          :reason reason)))
+      (when-let* ((timer (plist-get question :timer)))
+        (cancel-timer timer))
+      (when-let* ((turn (yeah-acp--turn-waiting-for
+                         (plist-get question :session-id) request-id)))
+        (yeah-turn-resume-permission turn request-id decision)))))
 
 (defconst yeah-acp--carrier 'session
   "The carrier of the rules an ACP session writes: the rules of this session.
@@ -678,6 +728,17 @@ user.  A safe read inside the workspace needs no question."
 
 ;;;; Session facts and wire plumbing
 
+(defcustom yeah-acp-stream-reasoning t
+  "Whether the thinking of the model reaches the client as it is written.
+The road to the answer streams as `agent_thought_chunk' pieces, the way
+the answers stream as message chunks: a person who watches the run sees
+the thought while it is written, not one block after the request
+settles.  The journal keeps the road once -- the settled records of
+`reasoning' travel only as the suffix the stream did not carry, the
+same discipline the answers keep (wave i83)."
+  :type 'boolean
+  :group 'yeah-acp)
+
 (defcustom yeah-acp-stream-answers t
   "Whether the answers of the model reach the client as they are written.
 A streamed answer arrives in chunks, and the client sees the words of the
@@ -710,6 +771,28 @@ takes a prompt and a callback."
 	                     (yeah-acp--session-model state)))
 	                (streamed nil)
 	                (flushed nil))
+	        (let* ((user-callback callback)
+	               (callback
+	                (lambda (response &rest info)
+	                  ;; The thinking streams as it is written (wave
+	                  ;; i191): the deltas of the road reach the client
+	                  ;; as thought chunks while the model writes them,
+	                  ;; and the settled records the fold flushes later
+	                  ;; travel only as the suffix the stream did not
+	                  ;; carry -- the journal keeps the road once, and
+	                  ;; so does the wire.
+	                  (when (and yeah-acp-stream-reasoning
+	                             (consp response)
+	                             (eq (car response) 'reasoning)
+	                             (stringp (cdr response)))
+	                    (yeah-acp--send-reasoning-delta
+	                     state (cdr response)))
+	                  ;; The transport may answer with a response and
+	                  ;; its info plist; the wrapper of the stream
+	                  ;; forwards every argument it was given, or a
+	                  ;; two-argument answer dies here (the resume
+	                  ;; test of a restarted service, 2026-12-20).
+	                  (apply user-callback response info))))
 	            (if (eq base #'yeah-gptel-request)
 	                (funcall base prompt callback
 	                         :system (yeah-acp--session-system-prompt state)
@@ -748,7 +831,7 @@ takes a prompt and a callback."
 	                                (yeah-acp--content-chunk
 	                                 "agent_message_chunk" streamed)
 	                                (yeah-acp--output-for state)))))))
-	              (funcall base prompt callback))))
+	              (funcall base prompt callback)))))
 	  base)))
 
 ;; The conventions of a project are read by `yeah-disciplines' now: one
@@ -862,20 +945,24 @@ under the parent directory.  The model is told the mode of its session
 too: a mode that the client changed mid-session is a fact the model
 cannot learn from refusals alone, and a model that guesses its mode
 loses a turn to the guess."
-  (concat yeah-gptel-prelude
+  (concat yeah-discipline-delivery-opening
+          yeah-gptel-prelude
           (format "\nYou are working in the directory %s.\nStay inside this directory unless the person explicitly asks for another place.\n"
                   (yeah-acp--workspace-root state))
-          (let ((mode (or (plist-get state :mode) yeah-acp--default-mode)))
-            (format "\nThe session is in %s mode. %s\n"
-                    mode
+	  (let ((mode (or (plist-get state :mode) yeah-acp--default-mode)))
+	    (format "\nThe session is in %s mode. %s\n"
+		    mode
                     (pcase mode
                       ("plan"
                        "The plan mode refuses every tool that changes the world: look and reason, then finish with a plan. Do not probe mutating tools and do not look for a way to switch the mode -- the client of the session owns the mode.")
                       ("build"
                        "The build mode allows edits and commands inside the session directory: make the change and verify it.")
-                      (_
-                       "The auto mode allows every tool without a question: work and verify."))))
-          (format "\n%s\n" (yeah-acp--disciplines-text))
+		      (_
+		       "The auto mode allows every tool without a question: work and verify."))))
+	  (let ((model-line (yeah-disciplines-model-line
+			     (yeah-acp--session-model state))))
+	    (if model-line (format "\n%s\n" model-line) ""))
+	  (format "\n%s\n" (yeah-acp--disciplines-text))
           (let ((catalog (yeah-skill-catalog (yeah-acp--workspace-root state))))
             (if (and (stringp catalog) (> (length catalog) 0))
                 (format "\n%s\n" catalog)
@@ -1292,6 +1379,25 @@ the summary as the answer, the channel of the last hope."
               yeah-turn-delivery-min-text-chars)))
    records))
 
+(defun yeah-acp--assistant-message-update (payload streamed)
+  "Return the message update for a settled PAYLOAD the stream may have carried.
+STREAMED is the text the chunks already delivered (nil when the stream
+delivered nothing).  An answer the stream carried whole does not repeat
+unless it is too small to have travelled (wave i83); an answer the
+stream carried partly travels as its remaining suffix -- a transcript
+that reads the settled record on top of its own chunks three times (the
+walk of 2026-12-18: donedone -- ...done -- ...) lies about how many
+times the model spoke."
+  (if (not (stringp streamed))
+      (yeah-acp--content-chunk "agent_message_chunk" payload)
+    (if (string-prefix-p streamed payload)
+        (let ((rest (substring payload (length streamed))))
+          (if (equal streamed payload)
+              (unless (yeah-turn--substance-p payload)
+                (yeah-acp--content-chunk "agent_message_chunk" payload))
+            (yeah-acp--content-chunk "agent_message_chunk" rest)))
+      (yeah-acp--content-chunk "agent_message_chunk" payload))))
+
 (defun yeah-acp--update-for (type fields id &optional records queue-events)
   "Return the ACP update for the journal event TYPE with FIELDS, or nil.
 ID names the record.  RECORDS names the projection of the session the
@@ -1323,6 +1429,26 @@ editor learns the queue from the journal and keeps no state of its own."
      ;; cancelled them because silence was the only thing the wire said.
      (yeah-acp--content-chunk "agent_thought_chunk"
                               "waiting for the provider"))
+    ("permission-auto"
+     ;; The rules allowed and nobody was asked: the person still reads
+     ;; what ran without them -- a transcript that cannot tell a check
+     ;; from a guess cannot be trusted (the walk of 2026-12-18).  The
+     ;; update travels only to a client that understands the extended
+     ;; vocabulary, as the queue events do.
+     (and queue-events
+          (list :sessionUpdate "permission_auto"
+                :action (plist-get fields :action)
+                :resource (plist-get fields :resource)
+                :effect (plist-get fields :effect))))
+    ("usage-summary"
+     ;; The cost of the run is part of the visible run: the status line
+     ;; of the editor read "usage unknown" through a whole live session
+     ;; (the walk of 2026-12-18) while the journal held every number.
+     (and queue-events
+          (list :sessionUpdate "usage"
+                :input (plist-get fields :input)
+                :output (plist-get fields :output)
+                :model (plist-get fields :model))))
     ("finish"
      ;; The summary of a finish is the report the model writes about the
      ;; run, and the answer of the run travels its own road since waves
@@ -1474,6 +1600,52 @@ refuses the whole message."
                     :params (list :sessionId (plist-get state :id)
                                   :state (if thinking "thinking" "ended")))))))
 
+(defun yeah-acp--delivery-events-p (state)
+  "Return non-nil when the client of STATE asked for the delivery notices.
+The notice of an emergency delivery is Yeah's own vocabulary, not the
+vocabulary of ACP: a client that does not know it refuses the whole
+update.  A client asks for it in the `_meta' of the capabilities it
+announced."
+  (yeah-acp--meta-capability-p state yeah-acp-delivery-capability))
+
+(defun yeah-acp--send-delivery (state road chars)
+  "Send the notice of an emergency delivery to the client of STATE.
+ROAD names the road the words travelled -- `from-thinking' or
+`from-summary' -- and CHARS their length.  The delivered words travel
+as `agent_message_chunk' beside this notice; the notice is the road,
+not the text, and the person who reads it knows the answer was
+recovered, not written.  The notification travels only to the clients
+that asked for the delivery notices: the method is not a method of
+ACP, and a client that does not know it refuses the whole message."
+  (when (yeah-acp--delivery-events-p state)
+    (funcall (yeah-acp--output-for state)
+             (json-serialize
+              (list :jsonrpc "2.0"
+                    :method yeah-acp-delivery-method
+                    :params (list :sessionId (plist-get state :id)
+                                  :road road
+                                  :chars chars))))))
+
+(defun yeah-acp--send-reasoning-delta (state piece)
+  "Send the reasoning PIECE of STATE's road as a live thought chunk.
+The road the client already carried travels no second time: the unseen
+part of PIECE rides the wire, and the seen part is remembered on STATE
+so the settled records the fold flushes later can be held against it.
+The first delta also cancels the wait marker: the wire spoke, and a
+marker that names a wait nobody waits any more is a lie dressed as a
+thought (wave i51)."
+  (let* ((seen (or (plist-get state :streamed-reasoning) ""))
+         (unseen (yeah-turn--reasoning-unseen seen piece)))
+    (when (> (length unseen) 0)
+      (plist-put state :streamed-reasoning (concat seen unseen))
+      (when-let* ((timer (plist-get state :wait-marker-timer)))
+        (cancel-timer timer)
+        (plist-put state :wait-marker-timer nil))
+      (yeah-acp--send-update
+       (plist-get state :id)
+       (yeah-acp--content-chunk "agent_thought_chunk" unseen)
+       (yeah-acp--output-for state)))))
+
 (defun yeah-acp--send-usage-of-turn (state fields)
   "Send the tokens of the turn to the client of STATE.
 FIELDS are the fields of the journal record of the usage: the provider of the
@@ -1545,14 +1717,46 @@ whether its summary is a report or the answer."
       ;; short answer the stream held back (wave i83) was carried by no
       ;; chunk: the dedup lets it travel, and the record of it delivers
       ;; it when the request settles.
-      (when (and (equal type "assistant-message")
-                 (equal (plist-get fields :payload)
-                        (plist-get state :streamed-answer)))
-        (plist-put state :streamed-answer nil)
-        ;; A substantive answer the stream already carried does not
-        ;; repeat; a short one the buffer held travels with the record.
-        (when (yeah-turn--substance-p (plist-get fields :payload))
-          (setq update nil)))
+      (when (equal type "assistant-message")
+        (let ((streamed (plist-get state :streamed-answer))
+              (payload (plist-get fields :payload)))
+          ;; The emergency delivery is named on the wire before its
+          ;; words travel: the person reads the block beside the text
+          ;; and knows the answer was recovered from a draft, not
+          ;; written (wave i190).  The notice rides only to the
+          ;; clients that asked for it.
+          (when-let* ((road (cond
+                             ((plist-get fields :from-thinking)
+                              "from-thinking")
+                             ((plist-get fields :from-summary)
+                              "from-summary"))))
+            (yeah-acp--send-delivery state road
+                                     (length (or payload ""))))
+          (when (and (stringp streamed)
+                     (string-prefix-p streamed payload))
+            (plist-put state :streamed-answer nil)
+            (setq update
+                  (yeah-acp--assistant-message-update payload streamed)))))
+      (when (equal type "reasoning")
+        ;; The thought the client watched being written travels no
+        ;; second time: the settled record the fold flushed holds the
+        ;; road the stream already carried, and only the unseen suffix
+        ;; rides (wave i191).  A road the stream never touched -- a
+        ;; provider that does not stream, a client of the old wire --
+        ;; travels whole, exactly as it did before.
+        (let* ((seen (or (plist-get state :streamed-reasoning) ""))
+               (unseen (and (> (length seen) 0)
+                            (stringp (plist-get fields :payload))
+                            (yeah-turn--reasoning-unseen
+                             seen (plist-get fields :payload)))))
+          (when unseen
+            (plist-put state :streamed-reasoning
+                       (concat seen unseen))
+            (setq update
+                  (if (> (length unseen) 0)
+                      (yeah-acp--content-chunk
+                       "agent_thought_chunk" unseen)
+                    nil)))))
       (if (and (equal type "request-started")
                (> (or yeah-acp-wait-marker-delay 0) 0))
           ;; The request began and nothing else was said: the marker of
@@ -1620,6 +1824,118 @@ the backstop of a run that never ends, and the budget of the calls is the
 measure of a run that works too long."
   :type 'integer
   :group 'yeah-acp)
+
+(defcustom yeah-acp-orphan-sweep-min-idle-seconds 3600
+  "Seconds of quiet after which a start sweeps an open turn.
+A service that starts sweeps the journals of its project: a turn whose
+journal carries no `turn-end' and whose file has not been written for
+this long is the turn of a service that died -- a live service writes
+every turn tick, so hours of quiet over an attached placement mean the
+owner is gone.  The start appends a `turn-orphaned' record to such a
+journal, so the reader does not read a dead turn as a running one.  A
+value of zero or less disables the sweep."
+  :type 'number
+  :group 'yeah-acp)
+
+(defun yeah-acp--session-never-used-p (lines)
+  "Return non-nil when the journal of LINES never received input.
+A session that was initialized and never prompted holds its header,
+its kernel and its model -- and no record of a prompt: no
+`input-queued', no `user-message' and no `turn-start'.  Its journal
+is the shell of a client that left before it spoke, and no reader
+should count it as a session that lives."
+  (not (cl-some
+        (lambda (line)
+          (let ((record (yeah-session--parse-line line)))
+            (and record
+                 (member (plist-get record :type)
+                         '("input-queued" "user-message" "turn-start")))))
+        lines)))
+
+(defun yeah-acp--sweep-orphaned-turns (&optional root)
+  "Mark the open turns and the unused sessions of the journals of ROOT.
+ROOT defaults to the sessions of `default-directory'.  For every
+journal whose file has been quiet for more than
+`yeah-acp-orphan-sweep-min-idle-seconds' and whose last turn carries
+no `turn-end', the sweep appends a `turn-orphaned' record: a live
+service writes every turn tick, so hours of quiet mean the owner is
+gone, and the reader must not read the dead turn as a running one.
+A journal whose last record is already terminal needs no word, and
+a journal whose last turn is closed needs no word either: the last
+record of a completed run is `usage-summary', which is not terminal,
+and a sweep that marked it would write an orphan no turn owns.  The
+sweep writes only when a turn is open, or when the journal never
+received input at all: a session that was initialized and never used
+is closed with a `session-orphaned' record, so the zombie of a client
+that left before it spoke does not read as a session that lives.  The
+sweep is idempotent: a journal it has marked ends with a terminal
+record, and no second start writes again.  Returns the list of the
+journals it marked."
+  (when (and (numberp yeah-acp-orphan-sweep-min-idle-seconds)
+             (> yeah-acp-orphan-sweep-min-idle-seconds 0))
+    (let* ((base (expand-file-name (or root default-directory)))
+           (dir (ignore-errors
+                  (expand-file-name
+                   "sessions"
+                   (yeah-product-session-root base))))
+           (marked nil))
+      (when (and dir (file-directory-p dir))
+        (dolist (file (directory-files dir t "\\.jsonl\\'"))
+          (condition-case nil
+              (let ((quiet-for (- (float-time)
+                                  (float-time
+                                   (file-attribute-modification-time
+                                    (file-attributes file))))))
+                (when (> quiet-for yeah-acp-orphan-sweep-min-idle-seconds)
+                  (let* ((coding-system-for-read 'utf-8)
+                         (text (with-temp-buffer
+                                 (insert-file-contents file)
+                                 (buffer-string)))
+                         (lines (split-string text "\n" t))
+                         (last (and lines (car (last lines))))
+                         (record (and last (yeah-session--parse-line last)))
+                         (type (and record (plist-get record :type))))
+                   (when (and type
+                              (not (member type
+                                           yeah-session--terminal-types)))
+                     (let ((orphan-turn
+                            (yeah-session--last-unclosed-turn lines)))
+                       (if orphan-turn
+                           (progn
+                             (yeah-session--write-line
+                              file
+                              (yeah-session--serialize
+                               (list :type "turn-orphaned"
+                                     :id (1+ (or (plist-get record :id) 0))
+                                     :session_id (file-name-base file)
+                                     :schema_version 1
+                                     :timestamp
+                                     (format-time-string "%Y-%m-%dT%H:%M:%S%z")
+                                     :turn_id orphan-turn
+                                     :last-type type
+                                     :last-ts (plist-get record :timestamp)
+                                     :reason
+                                     "orphaned: the service that owned this \
+turn died; recorded by the sweep of the next service on start")))
+                             (push file marked))
+                         (when (yeah-acp--session-never-used-p lines)
+                           (yeah-session--write-line
+                            file
+                            (yeah-session--serialize
+                             (list :type "session-orphaned"
+                                   :id (1+ (or (plist-get record :id) 0))
+                                   :session_id (file-name-base file)
+                                   :schema_version 1
+                                   :timestamp
+                                   (format-time-string "%Y-%m-%dT%H:%M:%S%z")
+                                   :last-type type
+                                   :last-ts (plist-get record :timestamp)
+                                   :reason
+                                   "the session was initialized and never \
+used; recorded by the sweep of the next service on start")))
+                           (push file marked))))))))
+            (error nil))))
+      (nreverse marked))))
 
 (defun yeah-acp--frozen ()
   "Return the frozen configuration of a prompt that arrives over ACP."
@@ -1963,8 +2279,14 @@ that runs now and leaves the pending inputs of the session for a later run."
   (unless (and (listp request) (stringp (plist-get request :sessionId)))
     (signal 'user-error (list "session/cancel needs sessionId")))
   (let ((state (yeah-acp--session-state (plist-get request :sessionId))))
-    (when state
-      (yeah-control-cancel (plist-get state :control) "cancelled by ACP client")))
+    (if state
+        (yeah-control-cancel (plist-get state :control) "cancelled by ACP client")
+      ;; a cancel for a session nobody holds is a lost cancel: it would
+      ;; otherwise vanish without a trace, and the person would watch a
+      ;; run that keeps working past the cancel they sent (the walk of
+      ;; 2026-12-18)
+      (message "yeah-acp: session/cancel names unknown session %S"
+               (plist-get request :sessionId))))
   nil)
 
 ;;;; Queued inputs: steer, withdraw, recover
@@ -2134,6 +2456,8 @@ non-nil when it was a response."
     (when (and id (null (plist-get message :method)))
       (when-let* ((question (gethash id yeah-acp--pending-permissions)))
         (remhash id yeah-acp--pending-permissions)
+        (when-let* ((timer (plist-get question :timer)))
+          (cancel-timer timer))
         (let* ((decision (yeah-acp--permission-decision message))
                (scoped (yeah-approval-scope-decision
                         decision yeah-acp--carrier)))
@@ -2301,7 +2625,23 @@ of the next start covers that case with `session-orphaned'.")
   "clean: the service ended by itself"
   "The word of a service that walked off the job on its own.
 The transport closed, the last session closed, or the owner of the
-life socket is gone: nobody killed the process.")
+life socket is gone and the last client has left: nobody killed the
+process.")
+
+(defun yeah-acp--connected-clients ()
+  "Return the number of the clients connected to this service.
+The count belongs to the served socket: a connection is a process the
+server accepted, and its name carries the name of the server with a
+space (wave i112).  The stop of the service reads the same count the
+publisher publishes: a service whose owner is gone but whose clients
+are still connected is a service somebody still uses, and the death of
+the owner of one connection is not the death of the work of the
+others."
+  (cl-count-if
+   (lambda (process)
+     (and (process-live-p process)
+          (string-prefix-p "yeah-wire-socket " (process-name process))))
+   (process-list)))
 
 (defun yeah-acp--start-clients-publisher ()
   "Publish the count of the connected socket clients once a second.
@@ -2313,16 +2653,10 @@ Return the publisher timer; the caller owns it and stops it with
                                             (expand-file-name "clients"
                                                               yeah-data-home))))
                      (when clients-file
-                       (let ((n (cl-count-if
-                                 (lambda (process)
-                                   (and (process-live-p process)
-                                        (string-prefix-p
-                                         "yeah-wire-socket "
-                                         (process-name process))))
-                                 (process-list))))
-                         (ignore-errors
-                           (write-region (number-to-string n)
-                                         nil clients-file nil 0))))))))
+                       (ignore-errors
+                        (write-region
+                         (number-to-string (yeah-acp--connected-clients))
+                         nil clients-file nil 0)))))))
     (funcall publish)
     (run-with-timer 1 1 publish)))
 
@@ -2405,11 +2739,16 @@ handled while that prompt is still running, and two connections are
 served at the same time.
 
 LIFE is the path of the life socket of the owner of this server.  The
-server watches it and ends when it ends: a server whose owner is gone
-has nobody to serve, and a server left behind by a finished session is
-gone with it.  Without LIFE the server takes the socket that its owner
-named in YEAH_LIFE_SOCKET, and without that it ends the way it always
-ended -- when its last session is closed."
+server watches it and ends when it ends AND its last client has left:
+a server whose owner is gone but whose clients are still connected is
+a server somebody still uses -- the clients are the plugin processes
+of the other agents, and the death of the owner of one connection is
+not the death of the work of the others.  A server whose owner is gone
+and whose clients have left has nobody to serve, and a server left
+behind by a finished session is gone with it.  Without LIFE the server
+takes the socket that its owner named in YEAH_LIFE_SOCKET, and without
+that it ends the way it always ended -- when its last session is
+closed."
   (setq yeah-acp--transport transport
         yeah-acp--answerer answerer
         ;; The id of the client this server serves: the launch of the
@@ -2420,6 +2759,7 @@ ended -- when its last session is closed."
         ;; kernel journal was the id nobody could correlate.
         yeah-acp--client-id (getenv "YEAH_ACP_CLIENT_ID"))
   (yeah-session-sweep-orphaned)
+  (yeah-acp--sweep-orphaned-turns)
   (let* ((life (or life (yeah-life-inherited-path)))
          (watch (and life (yeah-life-socket-connect life))))
     (when (and life (null watch))
@@ -2442,9 +2782,12 @@ ended -- when its last session is closed."
              (let ((response (yeah-acp-handle-message line)))
                (when response
                  (funcall respond response)))))
-         family
-         #'yeah-acp--connection-closed
-         (and watch (lambda () (not (yeah-life-alive-p watch)))))
+        family
+        #'yeah-acp--connection-closed
+        (and watch
+             (lambda ()
+               (and (not (yeah-life-alive-p watch))
+                    (zerop (yeah-acp--connected-clients))))))
         ;; The publisher belongs to the server: it does not tick after
         ;; the serve loop has returned.
         (yeah-acp--stop-clients-publisher publisher)
