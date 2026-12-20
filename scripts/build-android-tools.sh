@@ -81,10 +81,10 @@ PH
      NO_POSIX_SPAWN=YesPlease NO_REGEX=YesPlease \
      uname_S=Linux uname_M=aarch64 \
      2>&1 | tail -20
-   test -x git)
-  "$STRIP" git
-  cp git "$TOOLS/bin/git"
-  echo "tools: git built"
+   test -x git &&
+   "$STRIP" git &&
+   cp git "$TOOLS/bin/git" &&
+   echo "tools: git built")
 fi
 
 # ------------------------------------------------------------ openssl
