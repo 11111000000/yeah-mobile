@@ -13,6 +13,7 @@ JAR="${YEAH_MOBILE_JAR:-$HOME/android-toolchain/android-36/android.jar}"
 CC="${YEAH_MOBILE_CC:-$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android22-clang}"
 LOGO="${YEAH_LOGO:-$HERE/branding/logo.svg}"
 VER="${YEAH_MOBILE_VERSION:-v0.9}"
+STAGE="${YEAH_MOBILE_STAGE:-$BUILD/stage-$VER}"
 KEYSTORE="${YEAH_MOBILE_KEYSTORE:-$HERE/keystore/yeah-mobile.keystore}"
 
 mkdir -p "$BUILD" "$OUT"
