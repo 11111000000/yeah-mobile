@@ -78,13 +78,26 @@ visible."
        (not (string-empty-p gptel-api-key))))
 
 (defun yeah-splash--version-line ()
-  "One line of reference: the build, Emacs and the architecture."
-  (format "Сборка %s · Emacs %s · %s"
+  "One line of reference: the build, its date, Emacs and the machine."
+  (format "Сборка %s%s · Emacs %s · %s"
           (if (boundp 'yeah-mobile-version)
               yeah-mobile-version
             "dev")
+          (if (boundp 'yeah-mobile-built)
+              (format " от %s" yeah-mobile-built)
+            "")
           emacs-version
           (nth 0 (split-string system-configuration "-"))))
+
+(defconst yeah-splash--project-url "https://github.com/11111000000/yeah"
+  "Where the project lives; the splash button opens it.")
+
+(defun yeah-splash--open-project ()
+  "Open the project page in the system browser.
+The Android port routes `browse-url' to the browser through
+`android-browse-url'; a desktop runs the usual fallbacks."
+  (interactive)
+  (browse-url yeah-splash--project-url))
 
 (defun yeah-splash--ensure-directories ()
   "Create Yeah's data directories so the doctor reports them ready.
@@ -329,6 +342,12 @@ under /content/storage."
     (insert "\n\n")
     (yeah-splash--insert-button "  Резервная копия  "
                                 #'yeah-splash--backup-open)
+    (insert "\n\n")
+    (yeah-splash--insert-button "  Тема  "
+                                #'yeah-mobile--theme-toggle)
+    (insert "\n\n")
+    (yeah-splash--insert-button "  Проект  "
+                                #'yeah-splash--open-project)
     (insert "\n\n")
     (insert (propertize "Ключ хранится в settings.el и никуда не отправляется."
 			'face '(:height 0.9)) "\n")
