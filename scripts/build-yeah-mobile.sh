@@ -11,7 +11,7 @@ BT="${YEAH_MOBILE_BUILD_TOOLS:-$HOME/android-toolchain/android-14}"
 NDK="${YEAH_MOBILE_NDK:-$HOME/android-toolchain/android-ndk-r27c}"
 JAR="${YEAH_MOBILE_JAR:-$HOME/android-toolchain/android-36/android.jar}"
 CC="${YEAH_MOBILE_CC:-$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android22-clang}"
-LOGO="${YEAH_LOGO:-$HERE/branding/logo.svg}"
+LOGO="${YEAH_LOGO:-$HERE/branding/logo-circle.svg}"
 VER="${YEAH_MOBILE_VERSION:-v0.9}"
 STAGE="${YEAH_MOBILE_STAGE:-$BUILD/stage-$VER}"
 KEYSTORE="${YEAH_MOBILE_KEYSTORE:-$HERE/keystore/yeah-mobile.keystore}"
@@ -94,7 +94,12 @@ cat > "$SRC/java/res/drawable/emacs_foreground.xml" <<'ICON'
   </group>
 </vector>
 ICON
-magick -background "#3D3D6B" "$LOGO" -resize 192x192 "$SRC/java/res/mipmap/emacs_icon.png"
+# The launcher icon is the round brand disc; the adaptive icon of
+# Android 8+ masks its own shapes, and the legacy png shows the same
+# disc on the surfaces that draw it raw (and on the Android 12+
+# system splash).  The same SVG renders the splash logo of the
+# payload, so the brand carries one circle everywhere.
+nix-shell -p librsvg --run "rsvg-convert -w 192 -h 192 '$LOGO' -o '$SRC/java/res/mipmap/emacs_icon.png'"
 
 cd "$SRC"
 ./autogen.sh
@@ -128,8 +133,8 @@ done
 # bar looks them up by name under etc/images of the data directory.
 mkdir -p assets/etc/images/yeah
 cp "$HERE"/branding/icons/yeah-*.png assets/etc/images/yeah/
-printf '(defconst yeah-mobile-version "%s" "Yeah Mobile release version.")\n(provide (quote yeah-mobile-version))\n' \
-  "$VER" > assets/yeah-mobile/yeah/version.el
+printf '(defconst yeah-mobile-version "%s" "Yeah Mobile release version.")\n(defconst yeah-mobile-built "%s" "The UTC date the build was made.")\n(provide (quote yeah-mobile-version))\n' \
+  "$VER" "$(date -u +%F)" > assets/yeah-mobile/yeah/version.el
 nix-shell -p zip --run "zip -qr $OUT/yeah-mobile-$VER-arm64.apk . -x resources.arsc && zip -q0 $OUT/yeah-mobile-$VER-arm64.apk resources.arsc" >/dev/null
 "$BT/zipalign" -f 4 "$OUT/yeah-mobile-$VER-arm64.apk" "$OUT/aligned.apk"
 nix-shell -p jdk17 --run "$BT/apksigner sign --ks $KEYSTORE --ks-pass pass:$KEYPASS --out $OUT/yeah-mobile-$VER-arm64.apk $OUT/aligned.apk" >/dev/null
