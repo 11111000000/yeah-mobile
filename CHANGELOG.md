@@ -8,6 +8,17 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.33 — 2026-12-20
+
+- «Провайдер и модели» on the splash: a wizard picks the API dialect, the host, the endpoint, the models and the key, and writes them into settings.el as readable code — the key stays out of the wizard's block on every rerun.
+- The splash buffer now survives «Открыть агента»: an error of the setup lands back on the splash with its reason, and the splash stays reachable as a normal buffer (the menu gained «Сплэшскрин» and «Провайдер и модели»).
+- The splash logo is a circle of the brand colour instead of a square.
+- The tool bar buttons draw their white icons again: v0.32 drew six empty slots, because the icon lookup never looked for PNG.
+- «Отправить» sends the draft from any screen and opens the composer first when there is none; C-c C-c from the journal rides to the composer too.
+- «Обновить» on the splash updates the agent over the air from GitHub — no reinstall for Elisp changes; settings.el and the sessions stay.
+- The profile question is three tappable buttons («Билд», «План», «Авто») — nothing to type; the profile in the header carries its capital letter.
+- Installs as a regular update over v0.32 — the key and the sessions stay.
+
 ## v0.32 — 2026-12-20
 
 - The tool bar is the agent itself, on every screen: six buttons — Агент, Сессии, Ввод, Send, Стоп, Меню — work from the splash and the settings, not only from the journal.

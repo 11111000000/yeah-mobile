@@ -121,14 +121,25 @@ missing."
       (make-directory dir t))))
 
 (defun yeah-splash--continue ()
-  "Leave the splash screen and run the agent setup."
+  "Run the agent setup and leave the splash screen on the error road.
+The splash buffer survives the agent: it is the base screen of the
+app, the person returns to it through the buffer list or the menu,
+and an error of the setup lands back on the splash with its reason --
+a person stranded where the splash used to be has nowhere to tap
+(the walk of 2026-12-20)."
   (interactive)
-  (unless yeah-splash--done
-    (setq yeah-splash--done t)
-    (let ((buffer (get-buffer "*splash*")))
-      (when buffer
-	(kill-buffer buffer)))
-    (yeah-mobile--setup)))
+  (setq yeah-splash--done t)
+  (condition-case err
+      (yeah-mobile--setup)
+    (error
+     (message "Yeah: настройка не прошла (%s)" (error-message-string err))
+     (let ((buffer (get-buffer "*splash*")))
+       (if buffer
+           (progn
+             (with-current-buffer buffer
+               (yeah-splash-show (error-message-string err)))
+             (switch-to-buffer buffer))
+         (yeah-splash-show (error-message-string err)))))))
 
 (defun yeah-splash--settings ()
   "Open the settings file, copying the template when it is absent."
@@ -310,8 +321,226 @@ under /content/storage."
     (insert "устройства — например, Downloads/YeahMobile.\n"))
   (setq buffer-read-only t))
 
-(defun yeah-splash-show ()
-  "Display the Yeah Mobile dashboard in the selected window."
+;;; The wizard: provider, models and key from the splash.
+;;
+;; The wizard is the splash idiom, not the desktop one: fields the
+;; finger edits in place, big buttons, and one save that writes
+;; settings.el -- code a person can read afterwards.  The key lives in
+;; settings.el on mobile, exactly where the splash already says it
+;; lives; no second storage, no second truth.
+
+(defconst yeah-splash--wizard-begin ";; >>> yeah wizard (перезаписывается мастером)"
+  "The opening marker of the wizard block in settings.el.
+The block is the wizard's output: the person edits around it, and
+the wizard replaces it whole.")
+
+(defconst yeah-splash--wizard-end ";; <<< yeah wizard"
+  "The closing marker of the wizard block in settings.el.")
+
+(defconst yeah-splash--wizard-presets
+  '((openai
+     :label "Z.ai — chat completions"
+     :feature gptel-openai
+     :constructor gptel-make-openai
+     :host "api.z.ai"
+     :endpoint "/api/paas/v4/chat/completions"
+     :models "glm-5.3-flash,glm-5.3")
+    (openai-responses
+     :label "Z.ai — Responses API"
+     :feature gptel-openai-responses
+     :constructor gptel-make-openai-responses
+     :host "api.z.ai"
+     :endpoint "/api/v1/responses"
+     :models "glm-5.3-flash,glm-5.3"))
+  "The dialects the wizard offers, with their defaults.
+The kinds are the ones the pinned gptel constructs; the defaults are
+the host, endpoint and models of the account the app ships for.")
+
+(defvar yeah-splash--wizard-fields nil
+  "The fields of the wizard buffer, as (NAME . (BEGIN . END)).
+The markers fence the editable text of every field; the save reads
+between them.")
+
+(defvar yeah-splash--wizard-kind nil
+  "The kind the person chose on the first screen of the wizard.")
+
+(defun yeah-splash--wizard-preset ()
+  "Return the preset plist of the chosen kind, or the first one."
+  (or (cl-find yeah-splash--wizard-kind yeah-splash--wizard-presets
+               :key #'car)
+    (car yeah-splash--wizard-presets)))
+
+(defun yeah-splash--wizard-open ()
+  "Open the wizard: the choice of the API dialect first."
+  (interactive)
+  (switch-to-buffer (get-buffer-create "*Yeah мастер*"))
+  (let ((inhibit-read-only t))
+    (erase-buffer)
+    (setq-local text-conversion-style t)
+    (setq-local touch-screen-display-keyboard t)
+    (insert (propertize "Мастер провайдера\n\n"
+                        'face '(:height 1.6 :weight bold)
+                        'read-only t 'front-sticky t))
+    (insert "Выберите диалект API провайдера:\n\n")
+    (dolist (preset yeah-splash--wizard-presets)
+      (yeah-splash--insert-button
+       (format "  %s  " (plist-get (cdr preset) :label))
+       (lambda (_) (yeah-splash--wizard-form (car preset)))
+       t)
+      (insert "\n\n"))
+    (insert "Мастер напишет выбор в settings.el: хост, эндпоинт,\n")
+    (insert "модели и ключ -- код, который можно прочитать.\n"))
+  (setq buffer-read-only t))
+
+(defun yeah-splash--wizard-field (label value)
+  "Insert one wizard field: LABEL and its editable VALUE.
+The field fences its text with markers so the save reads exactly
+what the person edited.  The fence answers as (BEGIN . END)."
+  ;; front-sticky only: a rear-sticky read-only label would spread
+  ;; the property onto the very text the person is supposed to edit.
+  (insert (propertize (concat label "\n")
+                      'read-only t 'front-sticky t))
+  (let (begin end)
+    (setq begin (point-marker))
+    (insert (or value ""))
+    (setq end (point-marker))
+    (insert "\n\n")
+    (cons begin end)))
+
+(defun yeah-splash--wizard-form (kind)
+  "Render the wizard form for the chosen KIND."
+  (interactive)
+  (setq yeah-splash--wizard-kind kind
+        yeah-splash--wizard-fields nil)
+  (let ((preset (cdr (yeah-splash--wizard-preset)))
+        (key (and (boundp 'gptel-api-key)
+                  (stringp gptel-api-key)
+                  gptel-api-key)))
+    (switch-to-buffer (get-buffer-create "*Yeah мастер*"))
+    (let ((inhibit-read-only t))
+      (erase-buffer)
+      (setq-local text-conversion-style t)
+      (setq-local touch-screen-display-keyboard t)
+      (insert (propertize "Мастер провайдера\n\n"
+                          'face '(:height 1.6 :weight bold)
+                          'read-only t 'front-sticky t))
+      (insert (format "Диалект: %s\n\n" (plist-get preset :label)))
+      (push (cons :host (yeah-splash--wizard-field
+                         "Хост" (plist-get preset :host)))
+            yeah-splash--wizard-fields)
+      (push (cons :endpoint (yeah-splash--wizard-field
+                             "Эндпоинт" (plist-get preset :endpoint)))
+            yeah-splash--wizard-fields)
+      (push (cons :models (yeah-splash--wizard-field
+                           "Модели (через запятую)"
+                           (plist-get preset :models)))
+            yeah-splash--wizard-fields)
+      (push (cons :key (yeah-splash--wizard-field "Ключ" key))
+            yeah-splash--wizard-fields)
+      (yeah-splash--insert-button "  Сохранить  "
+                                  #'yeah-splash--wizard-save t)
+      (insert "\n\n")
+      (yeah-splash--insert-button "  ← Другой диалект  "
+                                  #'yeah-splash--wizard-open)
+      (insert "\n\n")
+      (insert (propertize "Мастер перезаписывает свой блок в settings.el;\n"
+                          'face '(:height 0.9)))
+      (insert (propertize "вне блока файл остаётся вашим.\n"
+                          'face '(:height 0.9))))))
+
+(defun yeah-splash--wizard-read (name)
+  "Return the trimmed text of the wizard field NAME."
+  (let ((fence (cdr (assq name yeah-splash--wizard-fields))))
+    (string-trim
+     (buffer-substring-no-properties (car fence) (cdr fence))
+     "[ \t\n\r]+\"'`" "[ \t\n\r]+\"'`")))
+
+(defun yeah-splash--wizard-block (preset host endpoint models)
+  "Return the settings.el block the wizard writes.
+HOST, ENDPOINT and MODELS are the person's values; the key travels
+as the variable `gptel-api-key', which the wizard writes before the
+block.  The block is code a person reads, and the wizard replaces it
+whole on the next run."
+  (format "%s\n(require '%s)\n(setq gptel-backend\n      (%s \"yeah-mobile\"\n        :host %S\n        :endpoint %S\n        :key (if (boundp 'gptel-api-key) gptel-api-key \"\")\n        :models '(%s)\n        :stream t))\n(setq gptel-model '%s)\n%s\n"
+          yeah-splash--wizard-begin
+          (plist-get preset :feature)
+          (plist-get preset :constructor)
+          host endpoint
+          (mapconcat #'identity
+                     (split-string models "," t "[ \t]+") " ")
+          (car (split-string models "," t "[ \t]+"))
+          yeah-splash--wizard-end))
+
+(defun yeah-splash--settings-replace-block (content block)
+  "Return CONTENT with the wizard block replaced by BLOCK.
+A content without the block gains it at the end; the rest of the
+file is the person's and the wizard never touches it."
+  (if (string-match-p (regexp-quote yeah-splash--wizard-begin) content)
+      (replace-regexp-in-string
+       (concat (regexp-quote yeah-splash--wizard-begin)
+               "\\(?:.\\|\n\\)*"
+               (regexp-quote yeah-splash--wizard-end))
+       block content t t)
+    (concat content "\n" block "\n")))
+
+(defun yeah-splash--wizard-save ()
+  "Read the wizard fields, write settings.el and confirm.
+The key goes into its own line before the block, the block carries
+the backend and the model, and the file must read back as valid
+Elisp before the wizard calls it done -- a settings file that does
+not load is an error named, never a pretend success."
+  (interactive)
+  (let* ((key (yeah-splash--wizard-read :key))
+         (host (yeah-splash--wizard-read :host))
+         (endpoint (yeah-splash--wizard-read :endpoint))
+         (models (yeah-splash--wizard-read :models)))
+    (cond
+     ((string-empty-p key)
+      (message "Ключ пустой"))
+     ((or (string-empty-p host) (string-empty-p endpoint))
+      (message "Хост и эндпоинт обязательны"))
+     ((string-empty-p models)
+      (message "Назовите хотя бы одну модель"))
+     (t
+      (let* ((settings (expand-file-name "settings.el" yeah-mobile-home))
+             (preset (cdr (yeah-splash--wizard-preset)))
+             (content (if (file-exists-p settings)
+                          (with-temp-buffer
+                            (insert-file-contents settings)
+                            (buffer-string))
+                        (if (file-exists-p
+                             (expand-file-name
+                              "lib/settings-template.el" yeah-mobile-home))
+                            (with-temp-buffer
+                              (insert-file-contents
+                               (expand-file-name
+                                "lib/settings-template.el" yeah-mobile-home))
+                              (buffer-string))
+                          "")))
+             (with-key (if (string-match-p "^(setq gptel-api-key .*)$" content)
+                           (replace-regexp-in-string
+                            "^(setq gptel-api-key .*)$"
+                            (format "(setq gptel-api-key %S)" key)
+                            content t t)
+                         (concat content
+                                 (format "(setq gptel-api-key %S)\n" key))))
+             (updated (yeah-splash--settings-replace-block
+                       with-key
+                       (yeah-splash--wizard-block preset host endpoint models))))
+        (with-temp-file settings (insert updated))
+        (if (condition-case nil
+                (progn (load settings nil t) t)
+              (error nil))
+            (progn
+              (when (stringp gptel-api-key)
+                (setq gptel-api-key (string-trim gptel-api-key)))
+              (message "Мастер: провайдер записан и загружен"))
+          (message "settings.el не читается после записи -- откройте его и исправьте")))))))
+
+(defun yeah-splash-show (&optional error-text)
+  "Display the Yeah Mobile dashboard in the selected window.
+ERROR-TEXT, when non-nil, rides under the version line: the reason
+the agent setup failed, on the screen the person returns to."
   (switch-to-buffer (get-buffer-create "*splash*"))
   (let ((inhibit-read-only t)
         (key (yeah-splash--key-present-p)))
@@ -329,6 +558,10 @@ under /content/storage."
 	    "\n")
     (insert "Emacs для Android: агент Yeah и TLS в одном приложении.\n\n")
     (insert (yeah-splash--version-line) "\n")
+    (when error-text
+      (insert (propertize (format "Настройка не прошла: %s" error-text)
+                          'face 'warning)
+              "\n"))
     (insert (if key
                 "Ключ API: настроен"
               (propertize "Ключ API: не настроен — вставьте его в настройках"
@@ -347,6 +580,9 @@ under /content/storage."
         (insert "\n\n")
         (yeah-splash--insert-button "  Открыть агента  "
                                     #'yeah-splash--continue)))
+    (insert "\n\n")
+    (yeah-splash--insert-button "  Провайдер и модели  "
+                                #'yeah-splash--wizard-open)
     (insert "\n\n")
     (yeah-splash--insert-button "  Диагностика  " #'yeah-splash--doctor)
     (insert "\n\n")
