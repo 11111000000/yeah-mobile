@@ -59,12 +59,6 @@ comes back first, and the toggle lands on its composer."
           (yeah-journal-toggle-composer-command))
       (yeah-mobile-agent-command))))
 
-(defun yeah-mobile--send-enabled-p ()
-  "Return non-nil when the toolbar's Send has a draft to send."
-  (and (derived-mode-p 'yeah-compose-mode)
-       (boundp 'yeah-compose--sent)
-       (not yeah-compose--sent)))
-
 (defun yeah-mobile-context-menu (menu menu-prefix)
   "Append the Yeah section to the touch context MENU.
 The tools the toolbar gave up -- the zoom, the theme, the doctor,
@@ -82,26 +76,53 @@ the backup -- live here, one section among the editing verbs."
     '(menu-item "Резервная копия" yeah-splash--backup-open) 'yeah-doctor)
   menu)
 
+(defun yeah-touch--icon (name)
+  "The PNG spec of the shipped Yeah Mobile icon NAME.
+The icons live in assets/etc/images/yeah as PNG files only, and
+`tool-bar-local-item' builds its candidates from XPM, PBM and XBM
+only -- with it the images resolve to nil and the bar draws six
+invisible buttons, which is exactly the empty bar of v0.32.  The
+spec is explicit, so the PNG is the one thing it looks for."
+  (find-image (list (list :type 'png
+                          :file (concat "yeah/" name ".png")
+                          :ascent 'center))))
+
+(defun yeah-mobile-send-command ()
+  "Send the draft, or open the composer when somewhere else.
+The tool bar button does what C-c C-c does inside the composer;
+from any other buffer it first brings the composer up."
+  (interactive)
+  (if (derived-mode-p 'yeah-compose-mode)
+      (yeah-compose-send)
+    (yeah-mobile-input-command)))
+
 (defvar yeah-touch--tool-bar-map
-  (let ((map (make-sparse-keymap)))
-    ;; Icons are the Yeah Mobile set shipped in assets/etc/images/yeah:
-    ;; drawn for the phone instead of the stock desktop placeholders.
-    ;; The set is global since i199 -- the agent is reachable from the
-    ;; splash, from the settings, from anywhere, not only from the
-    ;; journal the old buffer-local map served.
-    (tool-bar-local-item "yeah/yeah-agent" #'yeah-mobile-agent-command
-                         'agent map)
-    (tool-bar-local-item "yeah/yeah-sessions" #'yeah-sidebar-toggle
-                         'sessions map)
-    (tool-bar-local-item "yeah/yeah-compose" #'yeah-mobile-input-command
-                         'input map)
-    (tool-bar-local-item "yeah/yeah-send" #'yeah-compose-send 'send map
-                         :enable '(yeah-mobile--send-enabled-p))
-    (tool-bar-local-item "yeah/yeah-stop" #'yeah-journal-cancel-command
-                         'stop map)
+  (let ((map (make-sparse-keymap))
+        (agent (yeah-touch--icon "yeah-agent"))
+        (sessions (yeah-touch--icon "yeah-sessions"))
+        (compose (yeah-touch--icon "yeah-compose"))
+        (send (yeah-touch--icon "yeah-send"))
+        (stop (yeah-touch--icon "yeah-stop"))
+        (menu (yeah-touch--icon "yeah-menu")))
+    ;; Icons are the Yeah Mobile PNG set shipped in
+    ;; assets/etc/images/yeah: drawn for the phone instead of the
+    ;; stock desktop placeholders.  The set is global since i199 --
+    ;; the agent is reachable from the splash, from the settings,
+    ;; from anywhere.
+    (define-key-after map [agent]
+      `(menu-item "Агент" yeah-mobile-agent-command :image ,agent))
+    (define-key-after map [sessions]
+      `(menu-item "Сессии" yeah-sidebar-toggle :image ,sessions))
+    (define-key-after map [input]
+      `(menu-item "Ввод" yeah-mobile-input-command :image ,compose))
+    (define-key-after map [send]
+      `(menu-item "Отправить" yeah-mobile-send-command :image ,send))
+    (define-key-after map [stop]
+      `(menu-item "Стоп" yeah-journal-cancel-command :image ,stop))
     ;; Long-press is reserved for drag selection, so the context menu
     ;; gets its own button.
-    (tool-bar-local-item "yeah/yeah-menu" #'context-menu-open 'menu map)
+    (define-key-after map [menu]
+      `(menu-item "Меню" context-menu-open :image ,menu))
     map))
 
 (defvar yeah-mobile--notify-turn-end-enabled t
@@ -120,7 +141,19 @@ the answer has arrived."
      :body "Ответ готов — ход завершён."
      :urgency 'normal)))
 
-(when (eq window-system 'android)
+(defvar yeah-touch--active nil
+  "Non-nil once the touch layer has been activated this session.")
+
+(defun yeah-touch-activate ()
+  "Activate the touch layer of the phone, once per session.
+Runs at require time and again from `window-setup-hook' and after
+a new frame: `window-system' is 'android only once a frame
+exists, and an early require must not stay a silently skipped
+layer -- that was the no-tool-bar session of v0.32."
+  (interactive)
+  (when (and (eq window-system 'android)
+             (not yeah-touch--active))
+    (setq yeah-touch--active t)
   ;; A phone screen reads better without the desktop mode-line
   ;; furniture (the walk of 2026-12-19).
   (setopt mode-line-compact t)
@@ -172,7 +205,18 @@ the answer has arrived."
   (add-hook 'yeah-compose-mode-hook
             (lambda ()
               (setq-local text-conversion-style t)
-              (setq-local touch-screen-display-keyboard t))))
+              (setq-local touch-screen-display-keyboard t)))
+
+  ;; C-c C-c from the journal rides to the composer: the draft sends
+  ;; from there, and an empty composer just opens.
+  (with-eval-after-load 'yeah-journal
+    (define-key yeah-journal-mode-map (kbd "C-c C-c")
+                #'yeah-mobile-send-command))))
+
+(yeah-touch-activate)
+(add-hook 'window-setup-hook #'yeah-touch-activate)
+(add-hook 'after-make-frame-functions
+          (lambda (_frame) (yeah-touch-activate)))
 
 (provide 'yeah-touch)
 ;;; yeah-touch.el ends here
