@@ -23,9 +23,68 @@
 
 (defvar yeah-splash--done nil)
 
+(defconst yeah-splash--brand "#3D3D6B"
+  "The brand colour of Yeah Mobile: the disc of the logo.")
+
+(defconst yeah-splash--brand-dark "#2B2B4D"
+  "The pressed and edge variant of the brand colour.")
+
+(defvar yeah-splash--button-primary-face
+  `(:height 1.6 :weight bold
+            :foreground "white"
+            :background ,yeah-splash--brand
+            :box (:line-width 2 :color ,yeah-splash--brand-dark
+                              :style released-button))
+  "The face of the main action: a filled brand button.
+The splash sets an explicit face on every button, and an explicit
+face replaces the `button' face a text button would otherwise
+inherit -- so the button look lives here, not in the theme.")
+
 (defvar yeah-splash--button-face
-  '(:height 1.5 :weight bold)
-  "The face of a splash button: large for the fingertip.")
+  `(:height 1.4
+            :box (:line-width 1 :color ,yeah-splash--brand))
+  "The face of a secondary action: an outlined brand button.")
+
+(defvar yeah-splash--button-hover-face
+  `(:height 1.4 :foreground "white" :background ,yeah-splash--brand)
+  "The face of a secondary action under the finger.")
+
+(defvar yeah-splash--button-pressed-face
+  `(:height 1.6 :weight bold
+            :foreground "white"
+            :background ,yeah-splash--brand-dark
+            :box (:line-width 2 :color ,yeah-splash--brand-dark
+                              :style pressed-button))
+  "The face of the main action while pressed.")
+
+(defun yeah-splash--insert-button (label action &optional primary-p)
+  "Insert LABEL as a touch button that runs ACTION.
+PRIMARY-P selects the filled brand style; the default is the
+outlined one.  The mouse face mirrors the style so a press is
+visible."
+  (insert-button label
+                 'face (if primary-p
+                           yeah-splash--button-primary-face
+                         yeah-splash--button-face)
+                 'mouse-face (if primary-p
+                                 yeah-splash--button-pressed-face
+                               yeah-splash--button-hover-face)
+                 'action (lambda (_) (funcall action))))
+
+(defun yeah-splash--key-present-p ()
+  "Non-nil when a non-empty API key is already configured."
+  (and (boundp 'gptel-api-key)
+       (stringp gptel-api-key)
+       (not (string-empty-p gptel-api-key))))
+
+(defun yeah-splash--version-line ()
+  "One line of reference: the build, Emacs and the architecture."
+  (format "Сборка %s · Emacs %s · %s"
+          (if (boundp 'yeah-mobile-version)
+              yeah-mobile-version
+            "dev")
+          emacs-version
+          (nth 0 (split-string system-configuration "-"))))
 
 (defun yeah-splash--ensure-directories ()
   "Create Yeah's data directories so the doctor reports them ready.
@@ -91,9 +150,10 @@ When the file is absent it is created with just NEW-LINE."
     (insert (or key ""))
     (setq yeah-splash--key-end (point-marker))
     (insert "\n\n")
-    (insert-button "  Сохранить и открыть агента  "
-		   'face yeah-splash--button-face
-		   'action (lambda (_) (yeah-splash--key-form-save)))
+    (yeah-splash--insert-button
+     "  Сохранить и открыть агента  "
+     #'yeah-splash--key-form-save
+     t)
     (insert "\n\n")
     (insert-button "  Файл настроек…  "
 		   'face yeah-splash--button-face
@@ -213,17 +273,14 @@ under /content/storage."
     (insert "settings.el переезжает вместе с приложением при\n")
     (insert "обновлениях, но удаляется при uninstall. Папка\n")
     (insert "резервных копий переживает всё.\n\n")
-    (insert-button "  1. Выбрать папку  "
-                   'face yeah-splash--button-face
-                   'action (lambda (_) (yeah-splash--backup-request)))
+    (yeah-splash--insert-button "  1. Выбрать папку  "
+                                #'yeah-splash--backup-request)
     (insert "\n\n")
-    (insert-button "  2. Сохранить копию  "
-                   'face yeah-splash--button-face
-                   'action (lambda (_) (yeah-splash--backup-save)))
+    (yeah-splash--insert-button "  2. Сохранить копию  "
+                                #'yeah-splash--backup-save)
     (insert "\n\n")
-    (insert-button "  3. Восстановить из папки  "
-                   'face yeah-splash--button-face
-                   'action (lambda (_) (yeah-splash--backup-restore)))
+    (yeah-splash--insert-button "  3. Восстановить из папки  "
+                                #'yeah-splash--backup-restore)
     (insert "\n\n")
     (insert "Выбранная папка появится в /content/storage.\n")
     (insert "Папку стоит выбрать одну и ту же на всю жизнь\n")
@@ -233,9 +290,9 @@ under /content/storage."
 (defun yeah-splash-show ()
   "Display the Yeah Mobile dashboard in the selected window."
   (switch-to-buffer (get-buffer-create "*splash*"))
-  (let ((inhibit-read-only t))
+  (let ((inhibit-read-only t)
+        (key (yeah-splash--key-present-p)))
     (erase-buffer)
-    (insert "\n")
     (condition-case nil
 	(progn
 	  (insert-image (create-image
@@ -244,33 +301,38 @@ under /content/storage."
 	  (insert "\n\n"))
       (error (insert "\n")))
     (insert (propertize "Yeah Mobile"
-			'face '(:height 2.4 :weight bold
+			'face '(:height 2.2 :weight bold
 				:family "Fira Sans"))
-	    "\n\n")
-    (insert "Сборка Emacs для Android:\n")
-    (insert "агент Yeah и TLS — в одном приложении.\n\n")
-    (insert (format "Сборка %s · Emacs %s\n\n"
-		    (if (boundp 'yeah-mobile-version)
-			yeah-mobile-version
-		      "dev")
-		    emacs-version))
-    (insert-button "  Открыть агента  "
-		   'face yeah-splash--button-face
-		   'action (lambda (_) (yeah-splash--continue)))
+	    "\n")
+    (insert "Emacs для Android: агент Yeah и TLS в одном приложении.\n\n")
+    (insert (yeah-splash--version-line) "\n")
+    (insert (if key
+                "Ключ API: настроен"
+              (propertize "Ключ API: не настроен — вставьте его в настройках"
+                          'face 'warning))
+            "\n\n")
+    (if key
+        (progn
+          (yeah-splash--insert-button "  Открыть агента  "
+                                      #'yeah-splash--continue t)
+          (insert "\n\n")
+          (yeah-splash--insert-button "  Настройки ключа  "
+                                      #'yeah-splash--settings))
+      (progn
+        (yeah-splash--insert-button "  Настройки ключа  "
+                                    #'yeah-splash--settings t)
+        (insert "\n\n")
+        (yeah-splash--insert-button "  Открыть агента  "
+                                    #'yeah-splash--continue)))
     (insert "\n\n")
-    (insert-button "  Настройки ключа  "
-		   'face yeah-splash--button-face
-		   'action (lambda (_) (yeah-splash--settings)))
+    (yeah-splash--insert-button "  Диагностика  " #'yeah-splash--doctor)
     (insert "\n\n")
-    (insert-button "  Диагностика  "
-		   'face yeah-splash--button-face
-		   'action (lambda (_) (yeah-splash--doctor)))
-    (insert "\n\n")
-    (insert-button "  Резервная копия  "
-		   'face yeah-splash--button-face
-		   'action (lambda (_) (yeah-splash--backup-open)))
+    (yeah-splash--insert-button "  Резервная копия  "
+                                #'yeah-splash--backup-open)
     (insert "\n\n")
     (insert (propertize "Ключ хранится в settings.el и никуда не отправляется."
+			'face '(:height 0.9)) "\n")
+    (insert (propertize "© 2026 Пётр Косов · Yeah · Apache 2.0"
 			'face '(:height 0.9))))
   (setq buffer-read-only t))
 
