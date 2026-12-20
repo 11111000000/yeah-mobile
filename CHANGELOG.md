@@ -8,6 +8,16 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.32 — 2026-12-20
+
+- The tool bar is the agent itself, on every screen: six buttons — Агент, Сессии, Ввод, Send, Стоп, Меню — work from the splash and the settings, not only from the journal.
+- Send on the tool bar sends the draft with the same command as C-c C-c, right under the field the person types in.
+A tool bar that hides when the person leaves the journal was a tool bar the splash could not answer.
+- The sessions sidebar opens on the tool bar, and picking a session in it always opens the composer of that session — a resumed session included, not only a fresh one.
+- The zoom, the theme, the doctor and the backup moved into the context menu (Меню), one Yeah section among the editing verbs.
+- The agent inside is v0.16.0 with wave i198: RET in the sidebar opens the composer of any session.
+- Installs as a regular update over v0.31 — the key and the sessions stay.
+
 ## v0.31 — 2026-12-20
 
 - The agent inside is v0.16.0: a question that needs no tools — a greeting, a direct question — is answered on the first ask, in one round-trip.

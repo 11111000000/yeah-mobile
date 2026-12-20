@@ -22,31 +22,83 @@
 
 ;;; Code:
 
+(require 'cl-lib)
+(require 'subr-x)
+
+(defun yeah-mobile--journal-buffer ()
+  "Return a live Yeah journal buffer, the selected one first."
+  (or (and (derived-mode-p 'yeah-journal-mode) (current-buffer))
+      (cl-find-if (lambda (buffer)
+                    (and (buffer-live-p buffer)
+                         (with-current-buffer buffer
+                           (derived-mode-p 'yeah-journal-mode))))
+                  (buffer-list))))
+
+(defun yeah-mobile-agent-command ()
+  "Return to the agent: the current session fills the screen.
+The session the person was reading -- or the last one of the
+project, when this Emacs holds none yet -- shows in the main
+window of the layout, from any buffer the phone happens to open."
+  (interactive)
+  (if-let* ((buffer (yeah-mobile--journal-buffer)))
+      (yeah-layout-show buffer t)
+    (yeah-attached)))
+
+(defun yeah-mobile-input-command ()
+  "Toggle the composer of the current session.
+The input follows the session: from a foreign buffer the agent
+comes back first, and the toggle lands on its composer."
+  (interactive)
+  (if (derived-mode-p 'yeah-journal-mode)
+      (yeah-journal-toggle-composer-command)
+    (if-let* ((buffer (yeah-mobile--journal-buffer)))
+        (with-current-buffer buffer
+          (yeah-journal-toggle-composer-command))
+      (yeah-mobile-agent-command))))
+
+(defun yeah-mobile--send-enabled-p ()
+  "Return non-nil when the toolbar's Send has a draft to send."
+  (and (derived-mode-p 'yeah-compose-mode)
+       (boundp 'yeah-compose--sent)
+       (not yeah-compose--sent)))
+
+(defun yeah-mobile-context-menu (menu menu-prefix)
+  "Append the Yeah section to the touch context MENU.
+The tools the toolbar gave up -- the zoom, the theme, the doctor,
+the backup -- live here, one section among the editing verbs."
+  (define-key-after menu [yeah-sep] menu-separator menu-prefix)
+  (define-key-after menu [yeah-zoom-in]
+    '(menu-item "Крупнее" text-scale-increase) 'yeah-sep)
+  (define-key-after menu [yeah-zoom-out]
+    '(menu-item "Мельче" text-scale-decrease) 'yeah-zoom-in)
+  (define-key-after menu [yeah-theme]
+    '(menu-item "Тема" yeah-mobile--theme-toggle) 'yeah-zoom-out)
+  (define-key-after menu [yeah-doctor]
+    '(menu-item "Диагностика" yeah-doctor-ui-open) 'yeah-theme)
+  (define-key-after menu [yeah-backup]
+    '(menu-item "Резервная копия" yeah-splash--backup-open) 'yeah-doctor)
+  menu)
+
 (defvar yeah-touch--tool-bar-map
   (let ((map (make-sparse-keymap)))
     ;; Icons are the Yeah Mobile set shipped in assets/etc/images/yeah:
     ;; drawn for the phone instead of the stock desktop placeholders.
-    (tool-bar-local-item "yeah/yeah-ask" #'yeah-journal-ask-command
-                         'ask map)
+    ;; The set is global since i199 -- the agent is reachable from the
+    ;; splash, from the settings, from anywhere, not only from the
+    ;; journal the old buffer-local map served.
+    (tool-bar-local-item "yeah/yeah-agent" #'yeah-mobile-agent-command
+                         'agent map)
+    (tool-bar-local-item "yeah/yeah-sessions" #'yeah-sidebar-toggle
+                         'sessions map)
+    (tool-bar-local-item "yeah/yeah-compose" #'yeah-mobile-input-command
+                         'input map)
+    (tool-bar-local-item "yeah/yeah-send" #'yeah-compose-send 'send map
+                         :enable '(yeah-mobile--send-enabled-p))
     (tool-bar-local-item "yeah/yeah-stop" #'yeah-journal-cancel-command
-                         'cancel map)
-    (tool-bar-local-item "yeah/yeah-next" #'yeah-journal-goto-next 'next map)
+                         'stop map)
     ;; Long-press is reserved for drag selection, so the context menu
     ;; gets its own button.
     (tool-bar-local-item "yeah/yeah-menu" #'context-menu-open 'menu map)
-    (tool-bar-local-item "copy" #'clipboard-kill-ring-save 'copy map
-                         :enable 'mark-active)
-    (tool-bar-local-item "paste" #'yank 'paste map)
-    (tool-bar-local-item "yeah/yeah-zoom-in" #'text-scale-increase
-                         'zoom-in map)
-    (tool-bar-local-item "yeah/yeah-zoom-out" #'text-scale-decrease
-                         'zoom-out map)
-    (tool-bar-local-item "yeah/yeah-doctor" #'yeah-doctor-ui-open
-                         'doctor map)
-    (tool-bar-local-item "yeah/yeah-backup" #'yeah-splash--backup-open
-                         'backup map)
-    (tool-bar-local-item "yeah/yeah-theme" #'yeah-mobile--theme-toggle
-                         'theme map)
     map))
 
 (defvar yeah-mobile--notify-turn-end-enabled t
@@ -66,14 +118,6 @@ the answer has arrived."
      :urgency 'normal)))
 
 (when (eq window-system 'android)
-  ;; Per-buffer zoom in every tool bar: the person asked for the zoom
-  ;; available everywhere, on top of the standard C-x C-+ key.
-  (let ((global-map-value (default-value 'tool-bar-map)))
-    (tool-bar-local-item "yeah/yeah-zoom-in" #'text-scale-increase
-                         'global-zoom-in global-map-value)
-    (tool-bar-local-item "yeah/yeah-zoom-out" #'text-scale-decrease
-                         'global-zoom-out global-map-value))
-
   ;; A phone screen reads better without the desktop mode-line
   ;; furniture (the walk of 2026-12-19).
   (setopt mode-line-compact t)
@@ -113,11 +157,10 @@ the answer has arrived."
   ;; input methods that hide the chord.
   (define-key key-translation-map (kbd "C-;") (kbd "C-SPC"))
 
-  ;; The agent tool bar inside journal buffers and their derivatives
-  ;; (yeah-mode, yeah-service-ui-mode).
-  (add-hook 'yeah-journal-mode-hook
-            (lambda ()
-              (setq-local tool-bar-map yeah-touch--tool-bar-map)))
+  ;; The agent tool bar everywhere: one global set, the same six
+  ;; buttons in the journal, in the settings, on the splash.
+  (setq-default tool-bar-map yeah-touch--tool-bar-map)
+  (add-hook 'context-menu-functions #'yeah-mobile-context-menu)
 
   ;; Prompt composer: the system input method (swipe, voice,
   ;; prediction) and the keyboard raised at once.  The default
