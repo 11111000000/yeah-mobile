@@ -74,6 +74,10 @@ the backup -- live here, one section among the editing verbs."
     '(menu-item "Диагностика" yeah-doctor-ui-open) 'yeah-theme)
   (define-key-after menu [yeah-backup]
     '(menu-item "Резервная копия" yeah-splash--backup-open) 'yeah-doctor)
+  (define-key-after menu [yeah-splash]
+    '(menu-item "Сплэшскрин" yeah-splash-show) 'yeah-backup)
+  (define-key-after menu [yeah-wizard]
+    '(menu-item "Провайдер и модели" yeah-splash--wizard-open) 'yeah-splash)
   menu)
 
 (defun yeah-touch--icon (name)
