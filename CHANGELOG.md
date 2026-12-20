@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The agent inside is v0.16.0: a question that needs no tools — a greeting, a direct question — is answered on the first ask, in one round-trip.
 - The thinking streams into the transcript while the model writes it, and an answer the kernel recovered from a draft is named as recovered on the wire.
 - The layout of the doctor, the settings and the splash keeps one geometry on every screen.
+- The splash earns its keep: the branded buttons, the key status and the version lines live on the first screen.
 - Installs as a regular update over v0.30 — the key and the sessions stay.
 
 ## v0.30 — 2026-12-19
