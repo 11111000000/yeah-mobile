@@ -143,9 +143,17 @@ done
 # bar looks them up by name under etc/images of the data directory.
 mkdir -p assets/etc/images/yeah
 cp "$HERE"/branding/icons/yeah-*.png assets/etc/images/yeah/
+
+# The Android VFS reads /assets only through the directory tree the
+# build-time tool wrote.  Copying icons into the staged assets after
+# the Java build left that index stale, so the files rode in the APK
+# yet stayed invisible to find-image.  Rebuild the index and keep it
+# uncompressed: the loader expects to mmap the raw table.
+rm -f assets/directory-tree
+"$SRC/lib-src/asset-directory-tool" assets assets/directory-tree
 printf '(defconst yeah-mobile-version "%s" "Yeah Mobile release version.")\n(defconst yeah-mobile-built "%s" "The UTC date the build was made.")\n(provide (quote yeah-mobile-version))\n' \
   "$VER" "$(date -u +%F)" > assets/yeah-mobile/yeah/version.el
-nix-shell -p zip --run "zip -qr $OUT/yeah-mobile-$VER-arm64.apk . -x resources.arsc && zip -q0 $OUT/yeah-mobile-$VER-arm64.apk resources.arsc" >/dev/null
+nix-shell -p zip --run "zip -qr $OUT/yeah-mobile-$VER-arm64.apk . -x resources.arsc -x assets/directory-tree && zip -q0 $OUT/yeah-mobile-$VER-arm64.apk resources.arsc assets/directory-tree" >/dev/null
 "$BT/zipalign" -f 4 "$OUT/yeah-mobile-$VER-arm64.apk" "$OUT/aligned.apk"
 nix-shell -p jdk17 --run "$BT/apksigner sign --ks $KEYSTORE --ks-pass pass:$KEYPASS --out $OUT/yeah-mobile-$VER-arm64.apk $OUT/aligned.apk" >/dev/null
 nix-shell -p jdk17 --run "$BT/apksigner verify $OUT/yeah-mobile-$VER-arm64.apk" >/dev/null
