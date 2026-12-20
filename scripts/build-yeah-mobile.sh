@@ -40,8 +40,18 @@ NDK_PATH=$(cat "$BUILD/deps/ndk-path.txt")
 [ -d "$SRC/.git" ] || git clone -q --depth 1 --branch emacs-31.1 \
   https://github.com/emacs-mirror/emacs.git "$SRC"
 
-grep -q yeahMobileBootstrap "$SRC/java/org/gnu/emacs/EmacsApplication.java" || \
+# The patch carries the whole Yeah Mobile java surface: the bootstrap,
+# the manifest, the Makefile and the icons.  Re-apply it whenever its
+# tools part is missing: a patch updated by a wave must not be skipped
+# by a marker left by an older version (v0.30-v0.32 shipped without
+# the tools code for exactly that reason).  Reset the patched files
+# first, so an already-applied older version cannot block the apply.
+PATCH_FILES="java/org/gnu/emacs/EmacsApplication.java java/AndroidManifest.xml.in \
+java/Makefile.in java/res/drawable/emacs_foreground.xml java/res/mipmap/emacs_icon.png"
+if ! grep -q yeah-mobile-tools-bin "$SRC/java/org/gnu/emacs/EmacsApplication.java"; then
+  git -C "$SRC" checkout -- $PATCH_FILES
   git -C "$SRC" apply "$HERE/patches/EmacsApplication-bootstrap.patch"
+fi
 
 sed -i 's/package="org.gnu.emacs"/package="org.yeah.mobile"/; s/android:label="Emacs"/android:label="Yeah Mobile"/' \
   "$SRC/java/AndroidManifest.xml.in"
