@@ -42,8 +42,36 @@ GIT_V=2.47.2
 fetch https://www.kernel.org/pub/software/scm/git/git-$GIT_V.tar.xz git-$GIT_V.tar.xz
 unpack git-$GIT_V.tar.xz git-$GIT_V
 if [ ! -x "$TOOLS/bin/git" ]; then
+  # The NDK dropped the pthread_cancel declarations: bionic never
+  # implemented real cancellation.  Git's async machinery only needs
+  # the calls to exist and to say "nothing was cancelled" -- a compat
+  # header fills the gap and rides the compile.
+  cat > "$SRC/git-pthread-compat.h" <<'PH'
+#ifndef GIT_PTHREAD_COMPAT_H
+#define GIT_PTHREAD_COMPAT_H
+#include <pthread.h>
+#ifndef PTHREAD_CANCEL_DISABLE
+#define PTHREAD_CANCEL_DISABLE 0
+#endif
+#ifndef PTHREAD_CANCEL_ENABLE
+#define PTHREAD_CANCEL_ENABLE 1
+#endif
+#ifndef PTHREAD_CANCEL_DEFERRED
+#define PTHREAD_CANCEL_DEFERRED 0
+#endif
+static inline int pthread_setcancelstate(int state, int *oldstate) {
+  if (oldstate) *oldstate = 0;
+  return 0;
+}
+static inline int pthread_setcanceltype(int type, int *oldtype) {
+  if (oldtype) *oldtype = 0;
+  return 0;
+}
+static inline int pthread_cancel(pthread_t thread) { return 0; }
+#endif
+PH
   (cd "$SRC/git-$GIT_V" &&
-   make -j4 git CC="$CC" CFLAGS="-O2 -I$TOOLS/include" \
+   make -j4 git CC="$CC" CFLAGS="-O2 -I$TOOLS/include -include $SRC/git-pthread-compat.h" \
      LDFLAGS="-L$TOOLS/lib" \
      ZLIB_PATH="$TOOLS/include" \
      NO_PERL=YesPlease NO_PYTHON=YesPlease NO_GETTEXT=YesPlease \
