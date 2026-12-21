@@ -1,12 +1,15 @@
 # yeah-mobile
 
-Приватная Android-дистрибуция **Yeah Mobile**: Emacs + busybox + TLS +
-агент Yeah предустановлены в один APK. Управляется методом math-coding
-(schema 7): цель и реестр утверждений — `spec.json`, волны — `waves/`,
-план — [PLAN.md](PLAN.md).
+Личная Android-дистрибуция **Yeah Mobile**: Emacs + busybox + TLS +
+агент Yeah предустановлены в один APK. Репозиторий публичный —
+решение владельца от 2026-12-17 (см. [PLAN.md](PLAN.md)): планы и
+методы открыты. Управляется методом math-coding (schema 7): цель и
+реестр утверждений — `spec.json`, работа записывается claim'ами;
+каталога `waves/` здесь нет (примечание —
+[docs/update-audit.md](docs/update-audit.md)). План —
+[PLAN.md](PLAN.md), история пользовательских изменений —
+[CHANGELOG.md](CHANGELOG.md) (текущая версия: v0.44, 2026-12-21).
 
-- **Волны:** i141 скелет APK+busybox → i142 TLS (openssl) → i143 payload
-  → i144 Yeah Mobile v0.1 → i145 git → i146 мобильный UI-слой.
 - **Сборка:** `nix develop -c ./scripts/build-yeah-mobile.sh` — последним
   шагом идёт splash-гейт `scripts/check-splash.py`: логотип, описание и
   версия обязаны быть в APK, иначе сборка падает. Требование зафиксировано
@@ -17,6 +20,19 @@
   `./scripts/publish-release.sh vX` (тег встанет на коммит артефакта,
   APK и `.idsig` лягут ассетами). Статистика: `./scripts/download-stats.sh`
   — раз в неделю, числа с датой и командой; окно traffic API — 14 дней.
+- **Обновление на телефоне:** контур «к себе» — тег последнего релиза
+  (не изменяемая вершина `main`), `MANIFEST.sha256`, внешний хэшер,
+  staging и `lib.bak` как ручной откат. Дизайн и честная граница —
+  [docs/update-audit.md](docs/update-audit.md).
+- **Децентрализованная разработка:** вклад рождается где угодно — с
+  телефона, с чужого ноутбука, из агента — и сходится к станции
+  родительского репозитория и подписи человека. Три контура («у
+  себя», «в ядро», «к себе») описаны в
+  [docs/MOBILE-CONTRIBUTION-ARCHITECTURE.md](https://github.com/11111000000/yeah/blob/main/docs/MOBILE-CONTRIBUTION-ARCHITECTURE.md)
+  родителя, карта по обоим репозиториям — в
+  [docs/DECENTRALIZED-DEVELOPMENT.md](https://github.com/11111000000/yeah/blob/main/docs/DECENTRALIZED-DEVELOPMENT.md).
+  Дорога вклада в этот репозиторий — раздел «Проверка перед PR» в
+  [AGENTS.md](AGENTS.md).
 - **Родительский проект:** [11111000000/yeah](https://github.com/11111000000/yeah)
 - **Дисциплина:** при появлении в APK кода третьих сторон (busybox, git) —
   GPL-дисциплина (NOTICE, исходники).

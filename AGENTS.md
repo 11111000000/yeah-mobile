@@ -1,10 +1,32 @@
 # AGENTS.md — yeah-mobile
 
-Yeah Mobile: a private Android distribution of Emacs 31.1 (busybox,
-TLS, the Yeah agent preinstalled) in one signed APK.  The parent
-project is [11111000000/yeah](https://github.com/11111000000/yeah);
-the build method is math-coding: the goal and the claims live in
-`spec.json`, the waves in `waves/`, the plan in [PLAN.md](PLAN.md).
+Yeah Mobile: a personal Android distribution of Emacs 31.1 (busybox,
+TLS, the Yeah agent preinstalled) in one signed APK.  The repository
+is public (the owner's decision of 2026-12-17, [PLAN.md](PLAN.md)):
+plans and methods are open.  The parent project is
+[11111000000/yeah](https://github.com/11111000000/yeah); the build
+method is math-coding: the goal and the claims live in `spec.json`,
+and the work is recorded as claims there — this repository has no
+`waves/` directory, and the earlier text that named one contradicted
+the method as practised (flagged in
+[docs/update-audit.md](docs/update-audit.md), closed by this
+documentation change).  The plan is [PLAN.md](PLAN.md).
+
+## Where the story is written
+
+- The contribution contours — «у себя», «в ядро», «к себе» — are
+  designed in the parent repository:
+  [docs/MOBILE-CONTRIBUTION-ARCHITECTURE.md](https://github.com/11111000000/yeah/blob/main/docs/MOBILE-CONTRIBUTION-ARCHITECTURE.md).
+- The map of decentralized development across both repositories,
+  with what is fact and what is still a target, is
+  [docs/DECENTRALIZED-DEVELOPMENT.md](https://github.com/11111000000/yeah/blob/main/docs/DECENTRALIZED-DEVELOPMENT.md)
+  in the parent.
+- The update of the payload on the phone — the pin, the sha256
+  manifest, the staging swap — is
+  [docs/update-audit.md](docs/update-audit.md) here.
+- The full contribution contract is `docs/CONTRIBUTING.md` of the
+  parent repository; the short road for this repository is the
+  pre-flight section below.
 
 ## The working tree
 
