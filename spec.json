@@ -63,12 +63,12 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.16-arm64.apk v0.16"
+          "spec": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.45-arm64.apk v0.45"
         }
       ],
       "falsifier": "the gate stays green on an apk whose logo.png asset has been dropped",
       "register": "fact",
-      "control": "python3 scripts/break-splash-control.py artifacts/yeah-mobile-v0.16-arm64.apk",
+      "control": "python3 scripts/break-splash-control.py artifacts/yeah-mobile-v0.45-arm64.apk",
       "waiver": null
     },
     {
