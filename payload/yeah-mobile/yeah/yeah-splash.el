@@ -607,7 +607,7 @@ the agent setup failed, on the screen the person returns to."
 			'face '(:height 2.2 :weight bold
 				:family "Fira Sans"))
 	    "\n")
-    (insert "Emacs для Android: агент Yeah и TLS в одном приложении.\n\n")
+    (insert "Yeah — событийно-протоколируемая среда исполнения LLM-агента: Лисп-машина с оракулом, Unix-окружение и гид настройки в одном приложении.\n\n")
     (insert (yeah-splash--version-line) "\n")
     (when error-text
       (insert (propertize (format "Настройка не прошла: %s" error-text)

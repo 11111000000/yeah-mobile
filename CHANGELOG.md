@@ -2,11 +2,20 @@
 
 What changed for the person who holds the phone.  Newest first; ISO
 dates; one section per release; one bullet per user-visible change,
+
 written as what changed and why in one breath.  The release notes and
 the `*mobile*` page of the parent site quote this file verbatim: a
 fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## v0.35 — 2026-12-21
+
+- The tool bar reads its icons on every theme: the bar is the brand-coloured stage and the white glyphs sit on it — on a light bar they drowned into six plain squares (the walk of 2026-12-21).
+- The icons travel in the agent payload now: «Обновить» delivers new icon art without reinstalling the APK.
+- The app starts without the lexical-binding warning: the generated init.el carries the cookie on its first line.
+- «Обновить» keeps the stamped build version: the splash shows the installed release instead of dev after a payload update.
+- The splash names the thing: an event-logged execution environment for an LLM agent — a Lisp machine with an oracle, a Unix environment and a setup guide, one application.
 
 ## v0.34 — 2026-12-20
 

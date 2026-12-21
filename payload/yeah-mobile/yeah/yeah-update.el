@@ -276,6 +276,15 @@ first so a hash-table parse or another caller stays honest."
           (progn
             (when (file-directory-p bak)
               (delete-directory bak 'recursive))
+            ;; version.el is stamped at APK build time and lives
+            ;; inside lib/yeah, so one rename erases it and the
+            ;; splash falls back to dev -- carry it over to the
+            ;; staged tree; the next APK install refreshes it.
+            (let ((version (expand-file-name "yeah/version.el" lib)))
+              (when (file-exists-p version)
+                (copy-file version
+                           (expand-file-name "yeah/version.el" stage-lib)
+                           t)))
             (rename-file lib bak)
             (rename-file stage-lib lib)
             (yeah-update--finish))
