@@ -378,6 +378,22 @@ Return non-nil when the tap happened."
     (yeah-touch--journal-menu-open)
     (yeah-check--note-true "the menu «Спросить» did not run ask" menu-ran)))
 
+;; P12: the native tool bar -- the map carries every button, and a
+;; style pass never re-derives the tool bar window (the v0.37
+;; regression that made the port drop the bar).
+(let ((map (yeah-touch--build-tool-bar-map)))
+  (let ((items 0))
+    (map-keymap (lambda (_key _binding) (setq items (1+ items))) map)
+    (yeah-check--note-true "the tool bar map lost its buttons" (>= items 7))
+    (dolist (key '([agent] [sessions] [input] [send] [stop] [menu] [splash]))
+      (yeah-check--note-true (lookup-key map key)
+                             (format "the tool bar lost %S" key)))))
+(let ((before (frame-parameter (selected-frame) 'tool-bar-position)))
+  (yeah-touch--style-tool-bar)
+  (yeah-check--note-equal "a style pass moved the tool bar"
+                          (frame-parameter (selected-frame) 'tool-bar-position)
+                          before))
+
 ;; cleanup: the buffers of the walk, then the fake key
 (dolist (buffer (buffer-list))
   (when (and (buffer-live-p buffer)
