@@ -188,9 +188,10 @@ Return non-nil when the tap happened."
 (yeah-check--tap (get-buffer "*Yeah мастер*") "")
 (let ((form (get-buffer "*Yeah мастер*")))
   (yeah-check--note-true "the wizard form has no «Сохранить»" (member "Сохранить" (yeah-check--labels form)))
-  (yeah-check--note-true "the wizard form has no «Назад»" (cl-find-if
-                          (lambda (pair) (string-match-p "Назад" (car pair)))
-                          (yeah-check--buttons form)))
+  (yeah-check--note-nil "the wizard form carries a bottom «Назад» duplicate"
+                        (cl-find-if
+                         (lambda (pair) (string-match-p "Назад" (car pair)))
+                         (yeah-check--buttons form)))
   (yeah-check--note-true "the wizard form has no header road home" (buffer-local-value 'header-line-format form))
   (with-current-buffer form
     (let ((fence (cdr (assoc :key yeah-splash--wizard-fields))))
@@ -219,6 +220,11 @@ Return non-nil when the tap happened."
           ;; mirrors the device, where a batch open is never quiet
           (yeah-product-sidebar-on-open t)
           (yeah-product-compose-on-open-always t))
+  ;; the strip is the default header line, as the activation sets it:
+  ;; `yeah-mode' kills the journal's own local header on open, and the
+  ;; default is what survives -- the phone sees the strip, not nothing
+  (setq-default header-line-format
+                '(:eval (yeah-touch--header-strip)))
   (yeah-check--tap (get-buffer "*splash*") "Открыть агента")
   (let ((composer (yeah-layout-composer-window))
         (main (yeah-layout--main-window))
@@ -228,6 +234,12 @@ Return non-nil when the tap happened."
       (yeah-check--note-true "the main window is not the transcript" (with-current-buffer (window-buffer main)
                                (derived-mode-p 'yeah-journal-mode))))
     (yeah-check--note-true "the open left no sidebar window" (window-live-p sidebar))
+    (let ((header (and main
+                       (buffer-local-value
+                        'header-line-format (window-buffer main)))))
+      (yeah-check--note-true "the journal header lost the tool strip"
+                             (eq header (default-value
+                                          'header-line-format))))
     (yeah-check--note-true "the open left no composer window" (window-live-p composer))
     (yeah-check--note-true "the cursor is not in the input" (eq (selected-window) composer)))
   (yeah-check--tap (get-buffer "*splash*") "Открыть агента")
@@ -322,39 +334,49 @@ Return non-nil when the tap happened."
     (yeah-check--note-nil "the stale view after the new question"
                           (get-buffer "*Yeah профиль*"))))
 
-;; P11: the custom tool bar of the phone -- one line, always on top,
-;; every main action one tap, «Назад» is the screen history.
-(let ((panel (yeah-touch--panel-render)))
-  (yeah-check--note-unique panel)
-  (yeah-check--note-touchable panel)
-  (let ((labels (yeah-check--labels panel)))
-    (dolist (label '("Агент" "Сессии" "Ввод" "Отправить" "Стоп" "Назад" "Сплэш"))
-      (yeah-check--note-true (member label labels)
-                             (format "the panel has no %S button" label))))
-  (let ((tapped nil))
-    (cl-letf (((symbol-function 'winner-undo)
-               (lambda () (interactive) (setq tapped t))))
-      (yeah-check--tap panel "Назад")
-      (yeah-check--note-true tapped
-                             "the panel «Назад» did not run winner-undo")))
-  (let ((splash-tapped nil))
-    (cl-letf (((symbol-function 'yeah-splash-show)
-               (lambda () (interactive) (setq splash-tapped t))))
-      (yeah-check--tap panel "Сплэш")
-      (yeah-check--note-true splash-tapped
-                             "the panel «Сплэш» did not lead to the splash")))
-  (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t))
-            ((symbol-function 'yeah-product--choose-profile)
-             (lambda () "build")))
-    (yeah-check--tap panel "Агент")
-    (let ((main (yeah-layout--main-window)))
-      (yeah-check--note-true (and main
-                                  (with-current-buffer (window-buffer main)
-                                    (derived-mode-p 'yeah-journal-mode)))
-                             "the panel «Агент» did not open the transcript"))
-    (yeah-check--tap panel "Ввод")
-    (yeah-check--note-true (window-live-p (yeah-layout-composer-window))
-                           "the panel «Ввод» opened no composer")))
+;; P11: the tool strip lives in the header line: every main action
+;; one tap, «Назад» is the screen history, «Меню» the tappable menu.
+(let ((strip (yeah-touch--header-strip)))
+  (let ((commands nil) (pos 0) (limit (length strip)))
+    (while (< pos limit)
+      (if (get-text-property pos 'keymap strip)
+          (let* ((end (or (next-single-property-change
+                           pos 'keymap strip limit)
+                          limit))
+                 (map (get-text-property pos 'keymap strip))
+                 (command (and map (lookup-key map [header-line mouse-1]))))
+            (push (cons (string-trim
+                         (substring-no-properties strip pos end))
+                        command)
+                  commands)
+            (setq pos end))
+        (setq pos (or (next-single-property-change
+                       pos 'keymap strip limit)
+                      limit))))
+    (dolist (pair commands)
+      (yeah-check--note-true (commandp (cdr pair))
+                             (format "the strip %S: not a command" (car pair))))
+    (dolist (label '("Агент" "Сессии" "Ввод" "Меню" "Назад" "Сплэш"))
+      (yeah-check--note-true (cl-find-if
+                              (lambda (pair) (string= (car pair) label))
+                              commands)
+                             (format "the strip has no %S" label)))
+    (let ((back (cl-find-if
+                 (lambda (pair) (string= (car pair) "Назад")) commands)))
+      (yeah-check--note-equal "the strip «Назад»"
+                              (and back (cdr back)) #'winner-undo))))
+
+;; the «Меню» strip button opens the tappable menu of the journal
+(let ((menu-ran nil))
+  (cl-letf (((symbol-function 'recursive-edit)
+             (lambda (&optional _level)
+               (yeah-check--tap (get-buffer "*Yeah меню*") "Спросить")))
+            ((symbol-function 'exit-recursive-edit)
+             (lambda (&rest _) nil))
+            ((symbol-function 'yeah-journal-ask-command)
+             (lambda () (interactive) (setq menu-ran t))))
+    (yeah-touch--journal-menu-open)
+    (yeah-check--note-true "the menu «Спросить» did not run ask" menu-ran)))
 
 ;; cleanup: the buffers of the walk, then the fake key
 (dolist (buffer (buffer-list))

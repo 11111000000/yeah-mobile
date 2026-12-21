@@ -634,9 +634,10 @@ FOLD hides the body of the machinery heading that begins it."
     (setf (yeah-journal-view journal) view)
     (with-current-buffer (yeah-journal-buffer journal)
       (setq header-line-format
-            '(:eval (yeah-journal--header
-                     (yeah-journal-view (yeah-journal--current))
-                     (yeah-journal--header-width))))
+            (list '(:eval (yeah-touch--header-strip))
+                  '(:eval (yeah-journal--header
+                           (yeah-journal-view (yeah-journal--current))
+                           (yeah-journal--header-width)))))
       (force-mode-line-update))
     (yeah-journal--spinner-sync journal)
     journal))

@@ -490,13 +490,10 @@ between them.")
   ;; back to the dashboard but the tool bar (the walk of 2026-12-21,
   ;; v0.41).
   (setq-local header-line-format
-              (propertize " ← Назад на главную "
-                          'face 'link
-                          'mouse-face 'highlight
-                          'keymap (let ((map (make-sparse-keymap)))
-                                    (define-key map [header-line mouse-1]
-                                                #'yeah-splash-show)
-                                    map)))
+              (concat (yeah-touch--header-button
+                       "← Главная" #'yeah-splash-show)
+                      " "
+                      (yeah-touch--header-strip)))
   (let ((inhibit-read-only t))
     (erase-buffer)
     (setq-local text-conversion-style t)
@@ -556,13 +553,10 @@ fence answers as (BEGIN . END)."
     ;; came by accident had no visible way out (the walk of
     ;; 2026-12-21, v0.41).
     (setq-local header-line-format
-                (propertize " ← Назад на главную "
-                            'face 'link
-                            'mouse-face 'highlight
-                            'keymap (let ((map (make-sparse-keymap)))
-                                      (define-key map [header-line mouse-1]
-                                                  #'yeah-splash-show)
-                                      map)))
+                (concat (yeah-touch--header-button
+                         "← Главная" #'yeah-splash-show)
+                        " "
+                        (yeah-touch--header-strip)))
     (let ((inhibit-read-only t))
       (erase-buffer)
       (setq-local text-conversion-style t)
@@ -586,9 +580,6 @@ fence answers as (BEGIN . END)."
             yeah-splash--wizard-fields)
       (yeah-splash--insert-button "  Сохранить  "
                                   #'yeah-splash--wizard-save t)
-      (insert "\n\n")
-      (yeah-splash--insert-button "  ← Назад  "
-                                  #'yeah-splash--wizard-open)
       (insert "\n\n")
       (insert (propertize "Мастер перезаписывает свой блок в settings.el;\n"
                           'face '(:height 0.9) 'read-only t))
