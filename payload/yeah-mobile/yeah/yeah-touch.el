@@ -111,7 +111,11 @@ of the 2026-12-21 walk); a theme load repaints the face, so the
 theme hook re-asserts the style after every enable-theme."
   (set-face-attribute 'tool-bar nil
                       :background yeah-touch--brand
-                      :foreground "white"))
+                      :foreground "white")
+  ;; the bar may already be mapped: force the frame to redraw with
+  ;; the new face, never wait for the next redisplay cycle
+  (when (frame-live-p (selected-frame))
+    (redraw-frame (selected-frame))))
 
 (defun yeah-mobile-send-command ()
   "Send the draft, or open the composer when somewhere else.
@@ -159,33 +163,48 @@ inside a recursive edit, and the buttons leave it."
     (set-window-configuration config)
     (or answer "build")))
 
-(defvar yeah-touch--tool-bar-map
-  (let ((map (make-sparse-keymap))
-        (agent (yeah-touch--icon "yeah-agent"))
-        (sessions (yeah-touch--icon "yeah-sessions"))
-        (compose (yeah-touch--icon "yeah-compose"))
-        (send (yeah-touch--icon "yeah-send"))
-        (stop (yeah-touch--icon "yeah-stop"))
-        (menu (yeah-touch--icon "yeah-menu")))
-    ;; Icons are the Yeah Mobile PNG set shipped in
-    ;; assets/etc/images/yeah: drawn for the phone instead of the
-    ;; stock desktop placeholders.  The set is global since i199 --
-    ;; the agent is reachable from the splash, from the settings,
-    ;; from anywhere.
-    (define-key-after map [agent]
-      `(menu-item "Агент" yeah-mobile-agent-command :image ,agent))
-    (define-key-after map [sessions]
-      `(menu-item "Сессии" yeah-sidebar-toggle :image ,sessions))
-    (define-key-after map [input]
-      `(menu-item "Ввод" yeah-mobile-input-command :image ,compose))
-    (define-key-after map [send]
-      `(menu-item "Отправить" yeah-mobile-send-command :image ,send))
-    (define-key-after map [stop]
-      `(menu-item "Стоп" yeah-journal-cancel-command :image ,stop))
+(defun yeah-touch--tool-bar-item (map key label command icon)
+  "Add to MAP the tool bar item KEY with LABEL and COMMAND.
+The item carries ICON when the image resolved; without an image the
+item stays textual -- a tool bar that loses its icons must not lose
+its buttons (the walk of 2026-12-21 drew a bar with no buttons at
+all, and a text button is the one shape every renderer draws)."
+  (define-key-after map key
+    (if icon
+        `(menu-item ,label ,command :image ,icon)
+      `(menu-item ,label ,command))))
+
+(defun yeah-touch--build-tool-bar-map ()
+  "Return the agent tool bar map, images when they resolve.
+The map is built at activation and after every theme change, not at
+require time: at require the payload may have just landed on the
+device, and a stale map drew a bar with no buttons at all."
+  (let ((map (make-sparse-keymap)))
+    ;; Icons are the Yeah Mobile PNG set shipped in the payload
+    ;; (lib/yeah/icons) and in assets/etc/images/yeah: drawn for the
+    ;; phone instead of the stock desktop placeholders.  The set is
+    ;; global since i199 -- the agent is reachable from the splash,
+    ;; from the settings, from anywhere.
+    (yeah-touch--tool-bar-item map [agent] "Агент"
+                              #'yeah-mobile-agent-command
+                              (yeah-touch--icon "yeah-agent"))
+    (yeah-touch--tool-bar-item map [sessions] "Сессии"
+                              #'yeah-sidebar-toggle
+                              (yeah-touch--icon "yeah-sessions"))
+    (yeah-touch--tool-bar-item map [input] "Ввод"
+                              #'yeah-mobile-input-command
+                              (yeah-touch--icon "yeah-compose"))
+    (yeah-touch--tool-bar-item map [send] "Отправить"
+                              #'yeah-mobile-send-command
+                              (yeah-touch--icon "yeah-send"))
+    (yeah-touch--tool-bar-item map [stop] "Стоп"
+                              #'yeah-journal-cancel-command
+                              (yeah-touch--icon "yeah-stop"))
     ;; Long-press is reserved for drag selection, so the context menu
     ;; gets its own button.
-    (define-key-after map [menu]
-      `(menu-item "Меню" context-menu-open :image ,menu))
+    (yeah-touch--tool-bar-item map [menu] "Меню"
+                              #'context-menu-open
+                              (yeah-touch--icon "yeah-menu"))
     map))
 
 (defvar yeah-mobile--notify-turn-end-enabled t
@@ -236,7 +255,9 @@ layer -- that was the no-tool-bar session of v0.32."
   ;; light or dark background, and the glyphs would drown again.
   (yeah-touch--style-tool-bar)
   (add-hook 'enable-theme-functions
-            (lambda (_theme) (yeah-touch--style-tool-bar)))
+            (lambda (_theme)
+              (setq-default tool-bar-map (yeah-touch--build-tool-bar-map))
+              (yeah-touch--style-tool-bar)))
 
   ;; Pixel scrolling for touch gestures.
   (pixel-scroll-precision-mode 1)
@@ -269,7 +290,7 @@ layer -- that was the no-tool-bar session of v0.32."
 
   ;; The agent tool bar everywhere: one global set, the same six
   ;; buttons in the journal, in the settings, on the splash.
-  (setq-default tool-bar-map yeah-touch--tool-bar-map)
+  (setq-default tool-bar-map (yeah-touch--build-tool-bar-map))
   (add-hook 'context-menu-functions #'yeah-mobile-context-menu)
 
   ;; Prompt composer: the system input method (swipe, voice,
