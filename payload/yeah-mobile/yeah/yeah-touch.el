@@ -112,15 +112,12 @@ theme hook re-asserts the style after every enable-theme."
   (set-face-attribute 'tool-bar nil
                       :background yeah-touch--brand
                       :foreground "white")
-  ;; the bar may hold its items in a stale layout: re-derive the
-  ;; tool-bar window of the frame, never wait for a lucky redisplay
-  (when (and (boundp 'tool-bar-position)
-             (frame-live-p (selected-frame)))
-    (modify-frame-parameters (selected-frame)
-                             '((tool-bar-position . bottom)))
-    (redraw-frame (selected-frame)))
-  ;; the bar may already be mapped: force the frame to redraw with
-  ;; the new face, never wait for the next redisplay cycle
+  ;; The v0.37 regression died here: re-deriving the tool bar window
+  ;; on every style pass (modify-frame-parameters of
+  ;; `tool-bar-position' after the bar was mapped) made the port drop
+  ;; the window and never rebuild it.  The position is set once, in
+  ;; the activation, before the mode turns on; a style pass paints the
+  ;; face and nothing else.
   (when (frame-live-p (selected-frame))
     (redraw-frame (selected-frame))))
 
@@ -366,10 +363,23 @@ nothing on the screen named it."
     ;;    on the port -- three releases of an invisible bar -- so the
     ;;    bar is text now, the thing this port always renders, and it
     ;;    carries every main action plus «Назад» (the screen history).
+    ;; The native tool bar returns with the one order that worked
+    ;; before v0.37: the map and the position come first, the mode
+    ;; turns on last, one redraw follows.  The header strip stays as
+    ;; the road of the agent screen; it complements the bar, it does
+    ;; not replace it.
+    (yeah-touch--safe
+     "tool-bar"
+     (lambda ()
+       (setq-default tool-bar-map (yeah-touch--build-tool-bar-map))
+       (when (boundp 'tool-bar-position)
+         (setopt tool-bar-position 'bottom))
+       (tool-bar-mode 1)
+       (when (frame-live-p (selected-frame))
+         (redraw-frame (selected-frame)))))
     (yeah-touch--safe
      "header-strip"
      (lambda ()
-       (tool-bar-mode -1)
        (setq-default header-line-format
                      '(:eval (yeah-touch--header-strip)))
        (when (fboundp 'yeah-journal-menu)
