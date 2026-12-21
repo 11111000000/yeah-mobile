@@ -109,7 +109,7 @@ ea812cb96b2db213d92ebe11a9d15b23e6517328d53ac0d43b5af3f78ecbe0cb  ./yeah/yeah-ma
 a666fee196eceb1359ee61ee7d49a5837da6d77cb0cf291af0dfb7af9e8b3672  ./yeah/yeah-platform.el
 6c10f7deb15a05db600ab9a76d081fa986a96051eee4e8469fffaabff8aa0b48  ./yeah/yeah-proc.el
 35fc06d4bd27c304ec4644ba7db85ec127bebeaa00553ee35cddf7431f17a0f3  ./yeah/yeah-process.el
-006b92b15b237e8a6018aa95eebf348d2b4686324815f9b37d539528e18f7906  ./yeah/yeah-product.el
+d294d93aad672afe1a2c7f530118c59ad87beb6fa8a81ea1e131c915a904c89a  ./yeah/yeah-product.el
 15a4956083fe41ace1be5377e9990fd5603653c5dde4fb9f77eaf69d25350fb5  ./yeah/yeah-refactor.el
 6f324d7cb40160b85b762f6bd8aec5e5ebb6a9bcbbeee359c82a4fadffdf9d0e  ./yeah/yeah-result.el
 cca55cd9ef38c51a7a8ffa834df6cfe6dcfdbb21f80f12ee077da0c596d58349  ./yeah/yeah-risk.el
@@ -131,14 +131,14 @@ f5edd980e35219b155e8c894afffe785941ac86ee72a37c396f9f80b5c460cc0  ./yeah/yeah-se
 05f6ec8f936b1b4dec07aea11a2e5ecb8230fdeb676efadbe758a164411f2ee5  ./yeah/yeah-shell.el
 24703c18e907d239f5aa3908623e1adda4a5243913886703b4e3beb7c70e6eee  ./yeah/yeah-sidebar.el
 70d64755a1a850c885b2b97dbca287117a2545a86d4f23f31c9eae440db8615a  ./yeah/yeah-skill.el
-5fbef99f57021978407be966589834be606b8b63d2bbd9218b372c92263ea779  ./yeah/yeah-splash.el
+ea0463ff60a24bbd58fc4bf131dce84fa9a5b8806c8017f0aeb6c57ca79976f4  ./yeah/yeah-splash.el
 3ca91ab65dc2e9103c4e54a45e05f68ee2c6739c3e98de1f21a92b365969e859  ./yeah/yeah-state-diagram.el
 0ecde0a651303cff1b3bd6c2298fcea4d05d6fd01faf8d0c784f3be3c70781b9  ./yeah/yeah-state.el
 ae180a81ce54d24ffa4798955ab1d7ab05357641ca781d39ec1ef8ab73e5ff1e  ./yeah/yeah-subagent.el
 aefd22610d0c87709dfc540698040d6403004bcd7e44189b41936065791525e7  ./yeah/yeah-text.el
 f30ae453e996b96381412a80784f22354bc6bdc95a94e048b1af313ebca15f04  ./yeah/yeah-todo.el
 69628210eea67bfafef8833b60571ad6c5f319ee14b73287e042187d471b0ee9  ./yeah/yeah-tools.el
-41bd8e7b0580b1023bac6deb3c4b410163ec5bd5bae7d9fb13585f606f4a73bf  ./yeah/yeah-touch.el
+42dbae8e4df966c7133d7b8b99a8196a3eb1aa2e38bd7f8f91a7a2c7eac94eb8  ./yeah/yeah-touch.el
 1c841e50e3c681449951e8c483fae403640fdd923c5dfbb5888cd872bad1eaa1  ./yeah/yeah-trash.el
 6b48e72f1439be4b5f9a0e54f6c949f9e3ddabeff80ac2e4cee6e0a1b143ffb0  ./yeah/yeah-turn.el
 03ef8e43437a6b08edf4d5610da18262488cf3bb0d0854ac2accf4b01e4458c9  ./yeah/yeah-ui.el

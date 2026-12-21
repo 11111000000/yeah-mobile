@@ -317,13 +317,19 @@ carries none -- the buttons of one window must not ride in every
 window (the walk of 2026-12-21).  Surfaces that build their own
 header -- the splash, the settings, the sidebar, the composer --
 override the default and are never seen here."
-  (if (and (memq (window-system) '(nil android))
-           (derived-mode-p 'yeah-journal-mode))
-      (mapconcat
-       (lambda (pair) (yeah-touch--header-button (car pair) (cdr pair)))
-       yeah-touch--agent-strip
-       " ")
-    ""))
+  ;; The strip runs inside redisplay: an error here is an error loop,
+  ;; and the error bell of the walk of 2026-12-21 was exactly that
+  ;; loop.  A broken strip renders as no strip, never as a hang.
+  (condition-case nil
+      (if (and (memq (window-system) '(nil android))
+               (derived-mode-p 'yeah-journal-mode))
+          (mapconcat
+           (lambda (pair)
+             (yeah-touch--header-button (car pair) (cdr pair)))
+           yeah-touch--agent-strip
+           " ")
+        "")
+    (error "")))
 
 (defconst yeah-touch--qwerty-cyrillic
   '((?й . "q") (?ц . "w") (?у . "e") (?к . "r") (?е . "t") (?н . "y")
