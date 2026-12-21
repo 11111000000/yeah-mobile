@@ -9,6 +9,13 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.44 — 2026-12-21
+
+- Key combinations work with the Russian layout now: the letter rides the layout, the chord rides the position — Yeah Mobile translates each Cyrillic chord to the Latin key of the same physical spot (C-с becomes C-c, C-ц becomes C-w), so Ctrl/Meta chords from the modifier bar and from a physical keyboard fire in both layouts; plain Russian text carries no modifiers and stays text.
+- C-SPC holds the mark again: the port delivered the key release as a second keypress, and the second consecutive set-mark-command turned the selection off the moment Space went up — the release is no longer relayed (the port bug lives upstream too; the report goes to the tracker).
+- The build gate holds the chords: the translation table has its own check (step 4.6), a broken table fails the build, and the check proves it can fail.
+- Installs as a regular update over v0.43 — the key and the sessions stay.
+
 ## v0.43 — 2026-12-21
 
 - The native tool bar is back at the bottom: the regression was the v0.37 style pass that re-derived the tool bar window on every theme change (`modify-frame-parameters` of `tool-bar-position` after the bar was mapped) — the port dropped the window and never rebuilt it, while the doctor kept reporting «mode on, 7 items, icons resolve». Now the map and the position are set once before `tool-bar-mode` turns on, and a style pass paints the face and nothing else.
