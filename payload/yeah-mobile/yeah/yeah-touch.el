@@ -334,6 +334,15 @@ nothing on the screen named it."
      (lambda ()
        (setq yeah-product-profile-asker #'yeah-touch--choose-profile)))
     (yeah-touch--safe
+     "agent-open"
+     (lambda ()
+       ;; The agent opens as a whole screen: the sessions beside the
+       ;; transcript and the input under it, the cursor in the input --
+       ;; a tap on «Открыть агента» came to speak, not to find three
+       ;; commands (the walk of 2026-12-21, wave i199).
+       (setq yeah-product-sidebar-on-open t
+             yeah-product-compose-on-open-always t)))
+    (yeah-touch--safe
      "touch-vars"
      (lambda ()
        (setq touch-screen-word-select t
