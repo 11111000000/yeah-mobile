@@ -99,6 +99,7 @@ first so a hash-table parse or another caller stays honest."
          :buffer " *yeah-update curl*"
          :command (list (yeah-update--curl)
                         "-fsSL" "--max-time" "60"
+                        "--retry" "3" "--retry-delay" "2"
                         url "-o" file)
          :stderr (get-buffer-create "*Yeah update stderr*")
          :sentinel (lambda (proc _event)

@@ -21,6 +21,7 @@
 
 (require 'cl-lib)
 (require 'yeah-update)
+(require 'yeah-settings)
 
 (defvar yeah-splash--done nil)
 
@@ -58,6 +59,13 @@ inherit -- so the button look lives here, not in the theme.")
                               :style pressed-button))
   "The face of the main action while pressed.")
 
+(defface yeah-splash--field-face
+  '((t :foreground "#3D3D6B" :weight bold))
+  "The brackets of a wizard input field.
+The brackets draw the input on both themes: a bare value looked
+like dead text, and the field refused a tap (the walk of
+2026-12-21).")
+
 (defun yeah-splash--insert-button (label action &optional primary-p)
   "Insert LABEL as a touch button that runs ACTION.
 PRIMARY-P selects the filled brand style; the default is the
@@ -71,6 +79,28 @@ visible."
                                  yeah-splash--button-pressed-face
                                yeah-splash--button-hover-face)
                  'action (lambda (_) (funcall action))))
+
+(defun yeah-splash--button-row (label1 action1 label2 action2)
+  "Insert two touch buttons side by side: LABEL1/ACTION1, LABEL2/ACTION2.
+Two buttons on one line double the buttons a splash screen holds;
+the splash is the launch board, and vertical space is the phone's
+scarcest good (the walk of 2026-12-21)."
+  (yeah-splash--insert-button label1 action1)
+  (insert " ")
+  (yeah-splash--insert-button label2 action2)
+  (insert "\n\n"))
+
+(defun yeah-splash--settings-cookie (content)
+  "Return CONTENT stamped with the lexical-binding cookie.
+The cookie rides on the first line: Emacs 31 warns about its
+absence on every load of settings.el, and the file is ours to
+stamp."
+  (let ((first-line (car (split-string content "\n" t))))
+    (if (and (stringp first-line)
+             (string-match-p "lexical-binding" first-line))
+        content
+      (concat ";;; settings.el --- Yeah Mobile settings -*- lexical-binding: t; -*-\n"
+              content))))
 
 (defun yeah-splash--key-present-p ()
   "Non-nil when a non-empty API key is already configured."
@@ -174,7 +204,7 @@ lose the file when the process dies mid-write, which is exactly the
 Invalid read syntax the splash of 2026-12-21 answered with."
   (let* ((settings (expand-file-name "settings.el" yeah-mobile-home))
          (tmp (concat settings ".tmp")))
-    (with-temp-file tmp (insert content))
+    (with-temp-file tmp (insert (yeah-splash--settings-cookie content)))
     (rename-file tmp settings t)))
 
 (defun yeah-splash--settings-reset ()
@@ -472,16 +502,27 @@ between them.")
 
 (defun yeah-splash--wizard-field (label value)
   "Insert one wizard field: LABEL and its editable VALUE.
-The field fences its text with markers so the save reads exactly
-what the person edited.  The fence answers as (BEGIN . END)."
+The label is read-only, the value sits between read-only brackets
+that draw the input -- two bare lines looked like dead text and the
+field refused a tap (the walk of 2026-12-21) -- and the fences are
+markers so the save reads exactly what the person edited.  The
+fence answers as (BEGIN . END)."
   ;; front-sticky only: a rear-sticky read-only label would spread
   ;; the property onto the very text the person is supposed to edit.
   (insert (propertize (concat label "\n")
                       'read-only t 'front-sticky t))
+  (insert (propertize "[" 'face 'yeah-splash--field-face
+                      'read-only t 'rear-nonsticky t))
   (let (begin end)
     (setq begin (point-marker))
     (insert (or value ""))
     (setq end (point-marker))
+    (insert (propertize "]" 'face 'yeah-splash--field-face
+                        'read-only t))
+    ;; nil type keeps the fence before the closing bracket; switched
+    ;; to advance only now, so every character the person types at
+    ;; the field end extends the fence instead of falling behind it
+    (set-marker-insertion-type end t)
     (insert "\n\n")
     (cons begin end)))
 
@@ -502,7 +543,8 @@ what the person edited.  The fence answers as (BEGIN . END)."
       (insert (propertize "Мастер провайдера\n\n"
                           'face '(:height 1.6 :weight bold)
                           'read-only t 'front-sticky t))
-      (insert (format "Диалект: %s\n\n" (plist-get preset :label)))
+      (insert (propertize (format "Диалект: %s\n\n" (plist-get preset :label))
+                          'read-only t))
       (push (cons :host (yeah-splash--wizard-field
                          "Хост" (plist-get preset :host)))
             yeah-splash--wizard-fields)
@@ -522,9 +564,14 @@ what the person edited.  The fence answers as (BEGIN . END)."
                                   #'yeah-splash--wizard-open)
       (insert "\n\n")
       (insert (propertize "Мастер перезаписывает свой блок в settings.el;\n"
-                          'face '(:height 0.9)))
+                          'face '(:height 0.9) 'read-only t))
       (insert (propertize "вне блока файл остаётся вашим.\n"
-                          'face '(:height 0.9))))))
+                          'face '(:height 0.9) 'read-only t))
+      ;; the form stays writable: the fields are the point of the
+      ;; screen, and a read-only buffer answered every tap with
+      ;; "Buffer is read-only" (the walk of 2026-12-21); everything
+      ;; static above carries its own read-only text property
+      (setq buffer-read-only nil))))
 
 (defun yeah-splash--wizard-read (name)
   "Return the trimmed text of the wizard field NAME."
@@ -569,7 +616,7 @@ Elisp before the wizard calls it done -- a settings file that does
 not load is an error named, never a pretend success."
   (interactive)
   (let* ((preset (cdr (yeah-splash--wizard-preset)))
-         (key-required (plist-get preset :key-required t))
+         (key-required (plist-get preset :key-required))
          (key (yeah-splash--wizard-read :key))
          (host (yeah-splash--wizard-read :host))
          (endpoint (yeah-splash--wizard-read :endpoint))
@@ -606,6 +653,7 @@ not load is an error named, never a pretend success."
              (updated (yeah-splash--settings-replace-block
                        with-key
                        (yeah-splash--wizard-block preset host endpoint models)))
+             (updated (yeah-splash--settings-cookie updated))
              (tmp (concat settings ".tmp")))
         ;; the candidate is validated before it replaces the file: a
         ;; settings file that does not load never reaches the disk --
@@ -630,6 +678,7 @@ not load is an error named, never a pretend success."
   "Display the Yeah Mobile dashboard in the selected window.
 ERROR-TEXT, when non-nil, rides under the version line: the reason
 the agent setup failed, on the screen the person returns to."
+  (interactive)
   (switch-to-buffer (get-buffer-create "*splash*"))
   (let ((inhibit-read-only t)
         (key (yeah-splash--key-present-p)))
@@ -661,34 +710,32 @@ the agent setup failed, on the screen the person returns to."
           (yeah-splash--insert-button "  Открыть агента  "
                                       #'yeah-splash--continue t)
           (insert "\n\n")
-          (yeah-splash--insert-button "  Настройки ключа  "
-                                      #'yeah-splash--settings))
+          (yeah-splash--button-row
+           "  Настроить ключ  " #'yeah-splash--wizard-open
+           "  Файл настроек  " #'yeah-splash--settings))
       (progn
-        (yeah-splash--insert-button "  Настройки ключа  "
-                                    #'yeah-splash--settings t)
+        (yeah-splash--insert-button "  Настроить ключ  "
+                                    #'yeah-splash--wizard-open t)
         (insert "\n\n")
-        (yeah-splash--insert-button "  Открыть агента  "
-                                    #'yeah-splash--continue)))
+        (yeah-splash--button-row
+         "  Открыть агента  " #'yeah-splash--continue
+         "  Файл настроек  " #'yeah-splash--settings)))
     (insert "\n\n")
-    (yeah-splash--insert-button "  Провайдер и модели  "
-                                #'yeah-splash--wizard-open)
+    (yeah-splash--button-row
+     "  Провайдер и модели  " #'yeah-splash--wizard-open
+     "  Новые настройки  " #'yeah-splash--settings-reset)
     (insert "\n\n")
-    (yeah-splash--insert-button "  Новые настройки  "
-                                #'yeah-splash--settings-reset)
+    (yeah-splash--button-row
+     "  Диагностика  " #'yeah-splash--doctor
+     "  Резервная копия  " #'yeah-splash--backup-open)
     (insert "\n\n")
-    (yeah-splash--insert-button "  Диагностика  " #'yeah-splash--doctor)
+    (yeah-splash--button-row
+     "  Тема  " #'yeah-mobile--theme-toggle
+     "  Обновить  " #'yeah-update-run)
     (insert "\n\n")
-    (yeah-splash--insert-button "  Резервная копия  "
-                                #'yeah-splash--backup-open)
-    (insert "\n\n")
-    (yeah-splash--insert-button "  Тема  "
-                                #'yeah-mobile--theme-toggle)
-    (insert "\n\n")
-    (yeah-splash--insert-button "  Проект  "
-                                #'yeah-splash--open-project)
-    (insert "\n\n")
-    (yeah-splash--insert-button "  Обновить  "
-                                #'yeah-update-run)
+    (yeah-splash--button-row
+     "  Настройки  " #'yeah-settings-open
+     "  Проект  " #'yeah-splash--open-project)
     (insert "\n\n")
     (insert (propertize "Ключ хранится в settings.el и никуда не отправляется."
 			'face '(:height 0.9)) "\n")
