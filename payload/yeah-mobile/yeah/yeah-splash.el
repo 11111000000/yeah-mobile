@@ -110,6 +110,10 @@ stamp."
 
 (defun yeah-splash--version-line ()
   "One line of reference: the build, its date, Emacs and the machine."
+  ;; version.el rides stamped in the payload (yeah/version.el): a
+  ;; splash that says «Сборка dev» on a release build named no build
+  ;; at all (the walk of 2026-12-21, v0.41).
+  (load (expand-file-name "yeah/version.el" yeah-mobile-home) t)
   (format "Сборка %s%s · Emacs %s · %s%s"
           (if (boundp 'yeah-mobile-version)
               yeah-mobile-version

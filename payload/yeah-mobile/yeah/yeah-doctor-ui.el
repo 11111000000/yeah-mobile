@@ -240,15 +240,12 @@ Each check has `:name', `:status', `:detail' and optional `:action'."
                (mapconcat #'identity (reverse yeah-touch--errors) " | ")
              "Every activation step ran clean"))
       (add "Tool bar"
-             (if (and tool-bar-mode (> items 0)) :ok :action)
-             (format "mode %s, %d items, icons %s"
-                     (if tool-bar-mode "on" "off") items
-                     (if (and (fboundp 'yeah-touch--icon)
-                              (yeah-touch--icon "yeah-agent"))
-                         "resolve"
-                       "do NOT resolve"))
-             (and (or (not tool-bar-mode) (<= items 0))
-                  "The tool bar has no items: yeah-touch did not build the map")))
+           (if (get-buffer-window "*Yeah панель*") :ok :action)
+           (if (get-buffer-window "*Yeah панель*")
+               "The one-line bar of custom buttons is at the top"
+             "The custom bar is not on the screen")
+           (and (not (get-buffer-window "*Yeah панель*"))
+                "The native tool bar never drew its buttons on the port; the custom panel of yeah-touch replaces it")))
       (add "Debrief"
            :ok
            "M-x yeah-debrief reports recent errors and stalls as one copyable report")

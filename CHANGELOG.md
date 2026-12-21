@@ -9,6 +9,15 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.41 — 2026-12-21
+
+- Every screen is re-enterable now: the profile question («Выберите профиль сессии») kills its view whatever exits it — a stale read-only view used to turn every later «Открыть агента» into «Buffer is read-only».
+- The splash names a different action per button: with the key configured there is one «Открыть агента», not two — the dead twin of the second one ate the taps.
+- «← Назад на главную» sits in the header line of the provider wizard and of the settings screen: the way home is visible without scrolling, and the preset picker lost its dead end.
+- The build now walks the main user paths of the app (splash, wizard, open, second open, send, settings, profile question) by tapping the real buttons in batch Emacs — gate step 4.5, a broken path stops the build.
+- The tool bar is back and visible: a one-line panel of custom buttons (Агент, Сессии, Ввод, Отправить, Стоп, Назад, Сплэш) always sits at the top of the screen — the native tool bar never drew its buttons on the port; «Назад» is the screen history (winner-undo).
+- The splash shows the real build version instead of «Сборка dev».
+
 ## v0.40 — 2026-12-21
 
 - The journal no longer fills with hours-long «main-thread-stall» records on every return to the app: the phone's OS hides the window before it suspends the process, and the heartbeat (the 0.5-second refresh timer) now says nothing across a hidden window — a real freeze of a visible screen is still named, with its milliseconds.

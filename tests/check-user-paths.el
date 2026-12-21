@@ -24,6 +24,7 @@
 
 (require 'cl-lib)
 (require 'button)
+(require 'winner)
 (require 'yeah)
 (require 'yeah-splash)
 (require 'yeah-settings)
@@ -140,6 +141,26 @@ Return non-nil when the tap happened."
 (defvar gptel-api-key nil)
 (defvar gptel-backend nil)
 
+;; The bootstrap of the phone defines the setup that «Открыть агента»
+;; runs; the batch walk mirrors it, so the tap exercises the real road.
+(unless (fboundp 'yeah-mobile--setup)
+  (defun yeah-mobile--setup ()
+    (unless (file-exists-p yeah-mobile-settings)
+      (copy-file (expand-file-name "lib/settings-template.el" yeah-mobile-home)
+                 yeah-mobile-settings t)
+      (find-file yeah-mobile-settings)
+      (goto-char (point-max))
+      (insert "\n;; Заполните ключ и нажмите кнопку:\n"))
+    (load yeah-mobile-settings nil t)
+    (when (stringp gptel-api-key)
+      (setq gptel-api-key (string-trim gptel-api-key)))
+    (if (and gptel-api-key (not (string-match-p "ВСТАВЬТЕ" gptel-api-key)))
+        (yeah-attached)
+      (with-current-buffer (get-buffer-create "*Yeah Mobile*")
+        (erase-buffer)
+        (insert "Yeah Mobile\n\nЗаполните настройки (settings.el).\n")
+        (switch-to-buffer-other-window "*Yeah Mobile*")))))
+
 ;; P1: the fresh splash of a phone without a key.
 (let ((splash (yeah-check--splash)))
   (yeah-check--note-unique splash)
@@ -152,12 +173,11 @@ Return non-nil when the tap happened."
 ;; P2: tap «Настроить ключ» -- the wizard picker with the road home.
 (yeah-check--tap (get-buffer "*splash*") "Настроить ключ")
 (let ((wizard (get-buffer "*Yeah мастер*")))
-  (yeah-check--note-true wizard "the wizard picker did not open")
+  (yeah-check--note-true "the wizard picker did not open" wizard)
   (when wizard
     (yeah-check--note-unique wizard)
     (yeah-check--note-touchable wizard)
-    (yeah-check--note-true (buffer-local-value 'header-line-format wizard)
-                           "the wizard picker has no header road home")
+    (yeah-check--note-true "the wizard picker has no header road home" (buffer-local-value 'header-line-format wizard))
     (let ((keymap (get-text-property 0 'keymap
                                      (buffer-local-value 'header-line-format wizard))))
       (yeah-check--note-equal "the picker header road"
@@ -167,14 +187,11 @@ Return non-nil when the tap happened."
 ;; P3: tap the first provider -- the form: «Сохранить», «Назад», road.
 (yeah-check--tap (get-buffer "*Yeah мастер*") "")
 (let ((form (get-buffer "*Yeah мастер*")))
-  (yeah-check--note-true (member "Сохранить" (yeah-check--labels form))
-                         "the wizard form has no «Сохранить»")
-  (yeah-check--note-true (cl-find-if
+  (yeah-check--note-true "the wizard form has no «Сохранить»" (member "Сохранить" (yeah-check--labels form)))
+  (yeah-check--note-true "the wizard form has no «Назад»" (cl-find-if
                           (lambda (pair) (string-match-p "Назад" (car pair)))
-                          (yeah-check--buttons form))
-                         "the wizard form has no «Назад»")
-  (yeah-check--note-true (buffer-local-value 'header-line-format form)
-                         "the wizard form has no header road home")
+                          (yeah-check--buttons form)))
+  (yeah-check--note-true "the wizard form has no header road home" (buffer-local-value 'header-line-format form))
   (with-current-buffer form
     (let ((fence (cdr (assoc :key yeah-splash--wizard-fields))))
       (goto-char (car fence))
@@ -184,11 +201,9 @@ Return non-nil when the tap happened."
 
 ;; P4: the wizard wrote and loaded the settings; the splash came back
 ;; with the key configured and ONE open button.
-(yeah-check--note-true (file-exists-p yeah-mobile-settings)
-                       "the wizard wrote no settings.el")
-(yeah-check--note-true (and (stringp gptel-api-key)
-                            (not (string-empty-p gptel-api-key)))
-                       "the wizard left the key unset")
+(yeah-check--note-true "the wizard wrote no settings.el" (file-exists-p yeah-mobile-settings))
+(yeah-check--note-true "the wizard left the key unset" (and (stringp gptel-api-key)
+                            (not (string-empty-p gptel-api-key))))
 (let ((splash (yeah-check--splash)))
   (yeah-check--note-unique splash)
   (yeah-check--note-equal "configured splash open buttons"
@@ -199,32 +214,29 @@ Return non-nil when the tap happened."
 ;; the cursor in the input.
 (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t))
           ((symbol-function 'yeah-product--choose-profile)
-           (lambda () "build")))
+           (lambda () "build"))
+          ;; the phone sets both switches at activation; the batch walk
+          ;; mirrors the device, where a batch open is never quiet
+          (yeah-product-sidebar-on-open t)
+          (yeah-product-compose-on-open-always t))
   (yeah-check--tap (get-buffer "*splash*") "Открыть агента")
   (let ((composer (yeah-layout-composer-window))
         (main (yeah-layout--main-window))
         (sidebar (get-buffer-window "*Yeah Sidebar*")))
-    (yeah-check--note-true (window-live-p main) "the open left no main window")
+    (yeah-check--note-true "the open left no main window" (window-live-p main))
     (when main
-      (yeah-check--note-true (with-current-buffer (window-buffer main)
-                               (derived-mode-p 'yeah-journal-mode))
-                             "the main window is not the transcript"))
-    (yeah-check--note-true (window-live-p sidebar)
-                           "the open left no sidebar window")
-    (yeah-check--note-true (window-live-p composer)
-                           "the open left no composer window")
-    (yeah-check--note-true (eq (selected-window) composer)
-                           "the cursor is not in the input"))
+      (yeah-check--note-true "the main window is not the transcript" (with-current-buffer (window-buffer main)
+                               (derived-mode-p 'yeah-journal-mode))))
+    (yeah-check--note-true "the open left no sidebar window" (window-live-p sidebar))
+    (yeah-check--note-true "the open left no composer window" (window-live-p composer))
+    (yeah-check--note-true "the cursor is not in the input" (eq (selected-window) composer)))
   (yeah-check--tap (get-buffer "*splash*") "Открыть агента")
   (let ((composer (yeah-layout-composer-window)))
-    (yeah-check--note-true (window-live-p composer)
-                           "the second open left no composer window")
-    (yeah-check--note-true (eq (selected-window) composer)
-                           "the second open left the cursor outside the input"))
+    (yeah-check--note-true "the second open left no composer window" (window-live-p composer))
+    (yeah-check--note-true "the second open left the cursor outside the input" (eq (selected-window) composer)))
   (yeah-check--tap (get-buffer "*splash*") "Провайдер и модели")
   (let ((wizard (get-buffer "*Yeah мастер*")))
-    (yeah-check--note-true wizard
-                           "the wizard did not open from the configured splash")
+    (yeah-check--note-true "the wizard did not open from the configured splash" wizard)
     (when wizard
       (let ((keymap (get-text-property 0 'keymap
                                        (buffer-local-value 'header-line-format wizard))))
@@ -235,10 +247,8 @@ Return non-nil when the tap happened."
   (yeah-splash-show)
   (yeah-check--tap (get-buffer "*splash*") "Открыть агента")
   (let ((composer (yeah-layout-composer-window)))
-    (yeah-check--note-true (window-live-p composer)
-                           "the third open left no composer window")
-    (yeah-check--note-true (eq (selected-window) composer)
-                           "the third open left the cursor outside the input"))
+    (yeah-check--note-true "the third open left no composer window" (window-live-p composer))
+    (yeah-check--note-true "the third open left the cursor outside the input" (eq (selected-window) composer)))
   ;; P8: a typed prompt reaches the journal of the session.
   (let* ((project default-directory)
          (session-id (plist-get
@@ -256,8 +266,7 @@ Return non-nil when the tap happened."
          (before (yeah-check--counts session "user-message")))
     ;; the resume already opened the input of this session: send now
     (let ((composer (yeah-layout-composer-window)))
-      (yeah-check--note-true (window-live-p composer)
-                             "the resumed open left no composer window")
+      (yeah-check--note-true "the resumed open left no composer window" (window-live-p composer))
       (when (window-live-p composer)
         (with-current-buffer (window-buffer composer)
           (erase-buffer)
@@ -267,30 +276,22 @@ Return non-nil when the tap happened."
       ;; the kernel may nudge a stray first answer and re-ask, so the
       ;; journal carries at least one user-message and an assistant
       ;; message by the end
-      (yeah-check--note-true
-       (>= (yeah-check--counts session "user-message") (1+ before))
-       "the sent prompt never reached the journal")
-      (yeah-check--note-true
-       (>= (yeah-check--counts session "assistant-message") 1)
-       "the provider answer never became an assistant message"))))
+      (yeah-check--note-true "the sent prompt never reached the journal" (>= (yeah-check--counts session "user-message") (1+ before)))
+      (yeah-check--note-true "the provider answer never became an assistant message" (>= (yeah-check--counts session "assistant-message") 1)))))
 
 ;; P9: the settings screen and its road home.
 (yeah-check--tap (get-buffer "*splash*") "Настройки")
 (let ((settings (get-buffer "*Yeah настройки*")))
-  (yeah-check--note-true settings "the settings screen did not open")
+  (yeah-check--note-true "the settings screen did not open" settings)
   (when settings
     (yeah-check--note-unique settings)
     (yeah-check--note-touchable settings)
-    (yeah-check--note-true (buffer-local-value 'header-line-format settings)
-                           "the settings screen has no header road home")
+    (yeah-check--note-true "the settings screen has no header road home" (buffer-local-value 'header-line-format settings))
     (let ((keymap (get-text-property 0 'keymap
                                      (buffer-local-value 'header-line-format settings))))
-      (yeah-check--note-true
-       (and keymap (commandp (lookup-key keymap [header-line mouse-1])))
-       "the settings header road is not a command"))
+      (yeah-check--note-true "the settings header road is not a command" (and keymap (commandp (lookup-key keymap [header-line mouse-1])))))
     (yeah-splash-show)
-    (yeah-check--note-true (get-buffer "*splash*")
-                           "the settings road home landed nowhere")))
+    (yeah-check--note-true "the settings road home landed nowhere" (get-buffer "*splash*"))))
 
 ;; P10: the profile question of the phone is re-enterable: exited
 ;; without an answer, it answers the default and never leaves a stale
@@ -320,6 +321,40 @@ Return non-nil when the tap happened."
     (yeah-check--note-equal "the question after a stale view" answer "build")
     (yeah-check--note-nil "the stale view after the new question"
                           (get-buffer "*Yeah профиль*"))))
+
+;; P11: the custom tool bar of the phone -- one line, always on top,
+;; every main action one tap, «Назад» is the screen history.
+(let ((panel (yeah-touch--panel-render)))
+  (yeah-check--note-unique panel)
+  (yeah-check--note-touchable panel)
+  (let ((labels (yeah-check--labels panel)))
+    (dolist (label '("Агент" "Сессии" "Ввод" "Отправить" "Стоп" "Назад" "Сплэш"))
+      (yeah-check--note-true (member label labels)
+                             (format "the panel has no %S button" label))))
+  (let ((tapped nil))
+    (cl-letf (((symbol-function 'winner-undo)
+               (lambda () (interactive) (setq tapped t))))
+      (yeah-check--tap panel "Назад")
+      (yeah-check--note-true tapped
+                             "the panel «Назад» did not run winner-undo")))
+  (let ((splash-tapped nil))
+    (cl-letf (((symbol-function 'yeah-splash-show)
+               (lambda () (interactive) (setq splash-tapped t))))
+      (yeah-check--tap panel "Сплэш")
+      (yeah-check--note-true splash-tapped
+                             "the panel «Сплэш» did not lead to the splash")))
+  (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t))
+            ((symbol-function 'yeah-product--choose-profile)
+             (lambda () "build")))
+    (yeah-check--tap panel "Агент")
+    (let ((main (yeah-layout--main-window)))
+      (yeah-check--note-true (and main
+                                  (with-current-buffer (window-buffer main)
+                                    (derived-mode-p 'yeah-journal-mode)))
+                             "the panel «Агент» did not open the transcript"))
+    (yeah-check--tap panel "Ввод")
+    (yeah-check--note-true (window-live-p (yeah-layout-composer-window))
+                           "the panel «Ввод» opened no composer")))
 
 ;; cleanup: the buffers of the walk, then the fake key
 (dolist (buffer (buffer-list))
