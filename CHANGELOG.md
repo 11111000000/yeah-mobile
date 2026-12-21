@@ -9,6 +9,15 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.39 — 2026-12-21
+
+- The touch activation is bulletproof: the tool bar map and its mode run first, every decoration is guarded separately, and failures are named in the doctor — one failing step used to abort the whole activation, and the bar drew with no items at all.
+- Horizontal swipes are the screen history now: swipe left rolls the layout back (winner-undo), swipe right rolls it forward; the mode-line taps join the same history.
+- The splash keeps a single settings entry: «Настройки» holds the provider wizard, the raw elisp file and the reset — three buttons that all opened the same page are gone.
+- The wizard says «Провайдер» and its back button says «Назад».
+- A settings key line holding a symbol (an auth-source name copied from the gptel manual) names the road out instead of bare lisp.
+- Installs as a regular update over v0.37 — the key and the sessions stay.
+
 ## v0.37 — 2026-12-21
 
 - The wizard is a form now: fields draw as inputs between brand brackets and accept typing — the buffer-level read-only made every tap answer «Buffer is read-only», so the key could not be entered at all; the fence markers grow with the text.
