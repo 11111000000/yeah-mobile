@@ -46,9 +46,11 @@ NDK_PATH=$(cat "$BUILD/deps/ndk-path.txt")
 # by a marker left by an older version (v0.30-v0.32 shipped without
 # the tools code for exactly that reason).  Reset the patched files
 # first, so an already-applied older version cannot block the apply.
-PATCH_FILES="java/org/gnu/emacs/EmacsApplication.java java/AndroidManifest.xml.in \
-java/Makefile.in java/res/drawable/emacs_foreground.xml java/res/mipmap/emacs_icon.png"
-if ! grep -q yeah-mobile-tools-bin "$SRC/java/org/gnu/emacs/EmacsApplication.java"; then
+PATCH_FILES="java/org/gnu/emacs/EmacsApplication.java java/org/gnu/emacs/EmacsView.java \
+java/AndroidManifest.xml.in java/Makefile.in java/res/drawable/emacs_foreground.xml \
+java/res/mipmap/emacs_icon.png"
+if ! grep -q yeah-mobile-tools-bin "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
+   || ! grep -q yeah-mobile-keypreime-down "$SRC/java/org/gnu/emacs/EmacsView.java"; then
   git -C "$SRC" checkout -- $PATCH_FILES
   git -C "$SRC" apply "$HERE/patches/EmacsApplication-bootstrap.patch"
 fi
@@ -162,6 +164,9 @@ echo "== 4.5 user paths: каждый основной путь тапается
 emacs -Q --batch -L "$PAYLOAD/yeah" -L "$PAYLOAD/gptel" \
   -L "$PAYLOAD/compat" -L "$PAYLOAD/transient" -L "$PAYLOAD/nerd-icons" \
   -l "$HERE/tests/check-user-paths.el"
+
+echo "== 4.6 chords: аккорды переживают русскую раскладку =="
+emacs -Q --batch -L "$PAYLOAD/yeah" -l "$HERE/tests/check-chord-translation.el"
 
 echo "== 5. splash gate: каждая сборка несёт splash =="
 python3 "$HERE/scripts/check-splash.py" "$OUT/yeah-mobile-$VER-arm64.apk" "$VER"
