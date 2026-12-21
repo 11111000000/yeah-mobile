@@ -694,8 +694,51 @@ not load is an error named, never a pretend success."
               (rename-file tmp settings t)
               (load settings nil t)
               (message "Мастер: провайдер записан и загружен"))
-          (ignore-errors (delete-file tmp))
-          (message "Мастер: содержимое не читается -- файл не менялся")))))))
+          ;; The candidate does not read.  When the base itself is
+          ;; broken, the wizard is the repair road, not a dead end: a
+          ;; fresh candidate is built from the template, the broken
+          ;; file is kept as .broken-TIME, and the typed key lands in
+          ;; the new file.  The walk of 2026-12-21 met exactly this
+          ;; wall: an unbalanced settings.el answered «Открыть
+          ;; агента» with a bracket error, and the wizard answered
+          ;; «файл не менялся» -- forever.
+          (let* ((template-path (expand-file-name
+                                 "lib/settings-template.el"
+                                 yeah-mobile-home))
+                 (template-content
+                  (if (file-exists-p template-path)
+                      (with-temp-buffer
+                        (insert-file-contents template-path)
+                        (buffer-string))
+                    ""))
+                 (fresh (yeah-splash--settings-cookie
+                         (yeah-splash--settings-replace-block
+                          (concat template-content
+                                  (format "(setq gptel-api-key %S)\n"
+                                          key))
+                          (yeah-splash--wizard-block
+                           preset host endpoint models)))))
+            (with-temp-file tmp (insert fresh))
+            (if (condition-case nil
+                    (progn (load tmp nil t) t)
+                  (error nil))
+                (progn
+                  (when (file-exists-p settings)
+                    (let ((broken (concat settings ".broken-"
+                                          (format-time-string
+                                           "%Y%m%d-%H%M%S"))))
+                      (rename-file settings broken t)
+                      (message
+                       "Мастер: старый файл был битым -- сохранён как %s"
+                       (file-name-nondirectory broken))))
+                  (rename-file tmp settings t)
+                  (load settings nil t)
+                  (when (stringp gptel-api-key)
+                    (setq gptel-api-key (string-trim gptel-api-key)))
+                  (message "Мастер: ключ записан в новый файл и загружен"))
+              (ignore-errors (delete-file tmp))
+              (message
+               "Мастер: содержимое не читается -- файл не менялся")))))))))
 
 (defun yeah-splash-show (&optional error-text)
   "Display the Yeah Mobile dashboard in the selected window.
