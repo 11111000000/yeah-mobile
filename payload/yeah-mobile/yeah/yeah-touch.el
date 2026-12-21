@@ -112,6 +112,13 @@ theme hook re-asserts the style after every enable-theme."
   (set-face-attribute 'tool-bar nil
                       :background yeah-touch--brand
                       :foreground "white")
+  ;; the bar may hold its items in a stale layout: re-derive the
+  ;; tool-bar window of the frame, never wait for a lucky redisplay
+  (when (and (boundp 'tool-bar-position)
+             (frame-live-p (selected-frame)))
+    (modify-frame-parameters (selected-frame)
+                             '((tool-bar-position . bottom)))
+    (redraw-frame (selected-frame)))
   ;; the bar may already be mapped: force the frame to redraw with
   ;; the new face, never wait for the next redisplay cycle
   (when (frame-live-p (selected-frame))
@@ -205,6 +212,11 @@ device, and a stale map drew a bar with no buttons at all."
     (yeah-touch--tool-bar-item map [menu] "Меню"
                               #'context-menu-open
                               (yeah-touch--icon "yeah-menu"))
+    ;; the splash is the launch board: it is reachable from every
+    ;; screen, one tap, no buffer hunt
+    (yeah-touch--tool-bar-item map [splash] "Сплэш"
+                              #'yeah-splash-show
+                              (yeah-touch--icon "yeah-splash"))
     map))
 
 (defvar yeah-mobile--notify-turn-end-enabled t
@@ -287,6 +299,16 @@ layer -- that was the no-tool-bar session of v0.32."
   ;; works out of the box; C-; is the fallback for keyboards and
   ;; input methods that hide the chord.
   (define-key key-translation-map (kbd "C-;") (kbd "C-SPC"))
+
+  ;; Winner keeps the screen history: a swipe back rolls the layout
+  ;; to the previous state instead of cycling buffers, and the
+  ;; mode-line taps join the same history (the walk of 2026-12-21).
+  (winner-mode 1)
+  (setq touch-screen-enable-hscroll nil)
+  (global-set-key [mode-line mouse-1] #'winner-undo)
+  (global-set-key [mode-line mouse-3] #'winner-redo)
+  (global-set-key [header-line mouse-1] #'winner-undo)
+  (global-set-key [header-line mouse-3] #'winner-redo)
 
   ;; The agent tool bar everywhere: one global set, the same six
   ;; buttons in the journal, in the settings, on the splash.
