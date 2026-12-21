@@ -17,6 +17,12 @@
 ;; The projection logic lives in `yeah-ui'; this file only wires the
 ;; input and chrome around it.
 ;;
+;; The chord translation (i206) makes the key modifiers layout-proof:
+;; with the Russian layout of Samsung a Ctrl chord arrives attached to
+;; the Cyrillic letter (C-с) and binds to nothing, so the translation
+;; rewrites the chord to the Latin key of the same physical position
+;; before the key lookup sees it.
+;;
 ;; Tool bar icons are placeholders from etc/images; the button set is
 ;; an owner decision and may grow into per-mode compositions.
 
@@ -287,6 +293,41 @@ the tappable menu of the journal commands.")
      (remove '("Назад" . winner-undo) yeah-touch--strip-items))
    " "))
 
+(defconst yeah-touch--qwerty-cyrillic
+  '((?й . "q") (?ц . "w") (?у . "e") (?к . "r") (?е . "t") (?н . "y")
+    (?г . "u") (?ш . "i") (?щ . "o") (?з . "p")
+    (?ф . "a") (?ы . "s") (?в . "d") (?а . "f") (?п . "g") (?р . "h")
+    (?о . "j") (?л . "k") (?д . "l")
+    (?я . "z") (?ч . "x") (?с . "c") (?м . "v") (?и . "b") (?т . "n")
+    (?ь . "m") (?х . "[") (?ъ . "]") (?э . "'") (?б . ",") (?ю . ".")
+    (?ё . "`"))
+  "The ЙЦУКЕН key and the Latin key of the same physical position.
+The letter rides the layout; the chord must ride the position.
+With the Russian layout of Samsung the key that draws C commits
+«с», and C-с binds to nothing -- every Ctrl chord dies (the walk
+of 2026-12-21, wave i206).")
+
+(defconst yeah-touch--chord-prefixes
+  '("C-" "M-" "C-M-" "A-" "C-A-" "s-" "H-")
+  "The modifier prefixes the chord translation covers.
+Shift is absent on purpose: the shift of a Cyrillic layout lives
+inside the letter itself (С), and the shifted chords have no
+mobile bindings.")
+
+(defun yeah-touch--install-chord-translation ()
+  "Translate Cyrillic modifier chords to their Latin positions.
+The on-screen modifiers (modifier-bar) and the physical Ctrl both
+attach to the letter the layout drew, so under the Russian layout
+the same finger runs C-с and binds nothing.  `input-decode-map'
+rewrites the event before the key lookup -- the same road the
+modifier bar itself takes -- and only a chord passes through: a
+plain «с» carries no modifier bits and stays text."
+  (dolist (pair yeah-touch--qwerty-cyrillic)
+    (dolist (prefix yeah-touch--chord-prefixes)
+      (define-key input-decode-map
+                  (kbd (concat prefix (string (car pair))))
+                  (kbd (concat prefix (cdr pair)))))))
+
 (defun yeah-touch--journal-menu-open ()
   "Open the tappable menu of the journal commands.
 The transient menu of the desktop needs a keyboard and a popup the
@@ -452,7 +493,11 @@ nothing on the screen named it."
     (yeah-touch--safe
      "key-translation"
      (lambda ()
-       (define-key key-translation-map (kbd "C-;") (kbd "C-SPC"))))
+      (define-key key-translation-map (kbd "C-;") (kbd "C-SPC"))))
+    (yeah-touch--safe
+     "chord-translation"
+     (lambda ()
+       (yeah-touch--install-chord-translation)))
     (yeah-touch--safe
      "composer"
      (lambda ()

@@ -754,3 +754,34 @@ z5wHCF?CjEW8-LGB-!=c9Hq!%jp$~Ty1=JYl9FtdW@NOtfxS}fg?#miuMWyp;tbA*j
 z1uAMc&pZ)*CT!>XZ0Yxr%YMJytHCf=L`C3Ual`%2W2-L)mQSsoAM9$a+&ts<>z}sn
 b|LtRp*Ct)lIklaEfq}u()z4*}Q$iB}$JgNK
 
+diff --git a/java/org/gnu/emacs/EmacsView.java b/java/org/gnu/emacs/EmacsView.java
+index f2ec99d..0c69abb 100644
+--- a/java/org/gnu/emacs/EmacsView.java
++++ b/java/org/gnu/emacs/EmacsView.java
+@@ -518,13 +518,24 @@ else if (child.getVisibility () != GONE)
+        them directly to onKeyDown.
+ 
+        Make this optional though, since some input methods also
+-       leverage C-SPC as a shortcut for switching languages.  */
++       leverage C-SPC as a shortcut for switching languages.
++
++       yeah-mobile-keypreime-down: relay the press, not the release.
++       Relaying both made Emacs see C-SPC twice for one press of the
++       key, and the second consecutive set-mark-command deactivated
++       the mark the moment Space went up.  The release is swallowed:
++       the keyboard reader does not read key releases anyway.  */
+ 
+     if ((keyCode == KeyEvent.KEYCODE_SPACE
+ 	 && (window.eventModifiers (event)
+ 	     & KeyEvent.META_CTRL_MASK) != 0)
+ 	&& !EmacsNative.shouldForwardCtrlSpace ())
+-      return onKeyDown (keyCode, event);
++      {
++	if (event.getAction () != KeyEvent.ACTION_DOWN)
++	  return true;
++
++	return onKeyDown (keyCode, event);
++      }
+ 
+     return super.onKeyPreIme (keyCode, event);
+   }
