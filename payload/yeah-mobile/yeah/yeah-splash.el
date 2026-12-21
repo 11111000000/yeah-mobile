@@ -109,18 +109,23 @@ stamp."
        (not (string-empty-p gptel-api-key))))
 
 (defun yeah-splash--version-line ()
-  "One line of reference: the build, its date, Emacs and the machine."
+  "One line of reference: the build, the agent, its date, Emacs and the machine."
   ;; version.el rides stamped in the payload (yeah/version.el): a
   ;; splash that says «Сборка dev» on a release build named no build
-  ;; at all (the walk of 2026-12-21, v0.41).
+  ;; at all (the walk of 2026-12-21, v0.41).  The line names the
+  ;; Agent too: the person sees which kernel the payload carries
+  ;; without opening the doctor (the request of 2026-12-21).
   (load (expand-file-name "yeah/version.el" yeah-mobile-home) t)
-  (format "Сборка %s%s · Emacs %s · %s%s"
+  (format "Сборка %s%s · Агент %s · Emacs %s · %s%s"
           (if (boundp 'yeah-mobile-version)
               yeah-mobile-version
             "dev")
           (if (boundp 'yeah-mobile-built)
               (format " от %s" yeah-mobile-built)
             "")
+          (if (boundp 'yeah-agent-version)
+              yeah-agent-version
+            "неизвестно")
           emacs-version
           (nth 0 (split-string system-configuration "-"))
           (let* ((id (and (fboundp 'yeah-update--installed-id)
