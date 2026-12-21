@@ -489,7 +489,7 @@ between them.")
     (insert (propertize "Мастер провайдера\n\n"
                         'face '(:height 1.6 :weight bold)
                         'read-only t 'front-sticky t))
-    (insert "Выберите диалект API провайдера:\n\n")
+    (insert "Выберите провайдера API:\n\n")
     (dolist (preset yeah-splash--wizard-presets)
       (yeah-splash--insert-button
        (format "  %s  " (plist-get (cdr preset) :label))
@@ -543,7 +543,7 @@ fence answers as (BEGIN . END)."
       (insert (propertize "Мастер провайдера\n\n"
                           'face '(:height 1.6 :weight bold)
                           'read-only t 'front-sticky t))
-      (insert (propertize (format "Диалект: %s\n\n" (plist-get preset :label))
+      (insert (propertize (format "Провайдер: %s\n\n" (plist-get preset :label))
                           'read-only t))
       (push (cons :host (yeah-splash--wizard-field
                          "Хост" (plist-get preset :host)))
@@ -560,7 +560,7 @@ fence answers as (BEGIN . END)."
       (yeah-splash--insert-button "  Сохранить  "
                                   #'yeah-splash--wizard-save t)
       (insert "\n\n")
-      (yeah-splash--insert-button "  ← Другой диалект  "
+      (yeah-splash--insert-button "  ← Назад  "
                                   #'yeah-splash--wizard-open)
       (insert "\n\n")
       (insert (propertize "Мастер перезаписывает свой блок в settings.el;\n"
@@ -700,42 +700,37 @@ the agent setup failed, on the screen the person returns to."
       (insert (propertize (format "Настройка не прошла: %s" error-text)
                           'face 'warning)
               "\n"))
+    (when (and error-text (string-match-p "stringp" error-text))
+      ;; a settings.el key line holding a symbol (an auth-source name
+      ;; copied from the gptel manual) breaks the startup load: name
+      ;; the road out instead of the bare lisp error
+      (insert (propertize "Ключ должен быть строкой. Нажмите «Настроить ключ»\nи впишите его заново.\n\n"
+                          'face 'warning)))
     (insert (if key
                 "Ключ API: настроен"
               (propertize "Ключ API: не настроен — вставьте его в настройках"
                           'face 'warning))
             "\n\n")
     (if key
-        (progn
-          (yeah-splash--insert-button "  Открыть агента  "
-                                      #'yeah-splash--continue t)
-          (insert "\n\n")
-          (yeah-splash--button-row
-           "  Настроить ключ  " #'yeah-splash--wizard-open
-           "  Файл настроек  " #'yeah-splash--settings))
-      (progn
-        (yeah-splash--insert-button "  Настроить ключ  "
-                                    #'yeah-splash--wizard-open t)
-        (insert "\n\n")
-        (yeah-splash--button-row
-         "  Открыть агента  " #'yeah-splash--continue
-         "  Файл настроек  " #'yeah-splash--settings)))
+        (yeah-splash--insert-button "  Открыть агента  "
+                                    #'yeah-splash--continue t)
+      (yeah-splash--insert-button "  Настроить ключ  "
+                                  #'yeah-splash--wizard-open t))
     (insert "\n\n")
     (yeah-splash--button-row
-     "  Провайдер и модели  " #'yeah-splash--wizard-open
-     "  Новые настройки  " #'yeah-splash--settings-reset)
-    (insert "\n\n")
-    (yeah-splash--button-row
-     "  Диагностика  " #'yeah-splash--doctor
-     "  Резервная копия  " #'yeah-splash--backup-open)
+     "  Открыть агента  " #'yeah-splash--continue
+     "  Настройки  " #'yeah-settings-open)
     (insert "\n\n")
     (yeah-splash--button-row
      "  Тема  " #'yeah-mobile--theme-toggle
      "  Обновить  " #'yeah-update-run)
     (insert "\n\n")
     (yeah-splash--button-row
-     "  Настройки  " #'yeah-settings-open
-     "  Проект  " #'yeah-splash--open-project)
+     "  Диагностика  " #'yeah-splash--doctor
+     "  Резервная копия  " #'yeah-splash--backup-open)
+    (insert "\n\n")
+    (yeah-splash--insert-button "  Проект  "
+                                #'yeah-splash--open-project)
     (insert "\n\n")
     (insert (propertize "Ключ хранится в settings.el и никуда не отправляется."
 			'face '(:height 0.9)) "\n")

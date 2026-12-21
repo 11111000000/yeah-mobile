@@ -124,6 +124,19 @@ theme hook re-asserts the style after every enable-theme."
   (when (frame-live-p (selected-frame))
     (redraw-frame (selected-frame))))
 
+(defvar yeah-touch--errors nil
+  "Errors the activation survived, newest first.
+One failing decoration must not take the tool bar down with it --
+the empty bar of the 2026-12-21 walk was exactly such an abort,
+and nothing on the screen named it.")
+
+(defun yeah-touch--safe (label fn)
+  "Call FN under LABEL, recording a failure in `yeah-touch--errors'."
+  (condition-case err
+      (funcall fn)
+    (error (push (format "%s: %s" label (error-message-string err))
+                 yeah-touch--errors))))
+
 (defun yeah-mobile-send-command ()
   "Send the draft, or open the composer when somewhere else.
 The tool bar button does what C-c C-c does inside the composer;
@@ -241,94 +254,109 @@ the answer has arrived."
 (defun yeah-touch-activate ()
   "Activate the touch layer of the phone, once per session.
 Runs at require time and again from `window-setup-hook' and after
-a new frame: `window-system' is 'android only once a frame
-exists, and an early require must not stay a silently skipped
-layer -- that was the no-tool-bar session of v0.32."
+a new frame: `window-system' is 'android only once a frame exists,
+and an early require must not stay a silently skipped layer -- that
+was the no-tool-bar session of v0.32.  The essential steps (the
+tool bar map and its mode) run first, and every decoration is
+guarded separately: one failing step must not abort the rest -- the
+walk of 2026-12-21 lost the whole bar to exactly such an abort, and
+nothing on the screen named it."
   (interactive)
   (when (and (eq window-system 'android)
              (not yeah-touch--active))
     (setq yeah-touch--active t)
-  ;; A phone screen reads better without the desktop mode-line
-  ;; furniture (the walk of 2026-12-19).
-  (setopt mode-line-compact t)
-
-  ;; The observer lives with the touch layer: it is the mobile
-  ;; integration point of the events kernel.
-  (add-hook 'yeah-events-write-functions #'yeah-mobile--notify-turn-end)
-
-  ;; Tool bar under the thumb plus on-screen Ctrl/Shift/Meta keys.
-  (tool-bar-mode 1)
-  (modifier-bar-mode 1)
-  (when (boundp 'tool-bar-position)
-    (setopt tool-bar-position 'bottom))
-
-  ;; The brand stage under the white glyphs, again after every theme
-  ;; change: enable-theme repaints the tool bar face with the theme's
-  ;; light or dark background, and the glyphs would drown again.
-  (yeah-touch--style-tool-bar)
-  (add-hook 'enable-theme-functions
-            (lambda (_theme)
-              (setq-default tool-bar-map (yeah-touch--build-tool-bar-map))
-              (yeah-touch--style-tool-bar)))
-
-  ;; Pixel scrolling for touch gestures.
-  (pixel-scroll-precision-mode 1)
-  (setq touch-screen-precision-scroll t)
-
-  ;; The context menu without a right mouse button.
-  (context-menu-mode 1)
-
-  ;; Typing replaces the selection, like Android text fields.
-  (delete-selection-mode 1)
-
-  ;; Key hints for chords assembled through the modifier bar.
-  (which-key-mode 1)
-
-  ;; The profile question as buttons: a completing-read on a phone
-  ;; means typing a word into a field the system keyboard fights for.
-  (setq yeah-product-profile-asker #'yeah-touch--choose-profile)
-
-  ;; Finger selection: whole words, resumable, with an echo-area
-  ;; preview of the line around point.
-  (setq touch-screen-word-select t
-        touch-screen-extend-selection t
-        touch-screen-preview-select t
-        touch-screen-delay 0.5)
-
-  ;; The port intercepts C-SPC before the input method, so set-mark
-  ;; works out of the box; C-; is the fallback for keyboards and
-  ;; input methods that hide the chord.
-  (define-key key-translation-map (kbd "C-;") (kbd "C-SPC"))
-
-  ;; Winner keeps the screen history: a swipe back rolls the layout
-  ;; to the previous state instead of cycling buffers, and the
-  ;; mode-line taps join the same history (the walk of 2026-12-21).
-  (winner-mode 1)
-  (setq touch-screen-enable-hscroll nil)
-  (global-set-key [mode-line mouse-1] #'winner-undo)
-  (global-set-key [mode-line mouse-3] #'winner-redo)
-  (global-set-key [header-line mouse-1] #'winner-undo)
-  (global-set-key [header-line mouse-3] #'winner-redo)
-
-  ;; The agent tool bar everywhere: one global set, the same six
-  ;; buttons in the journal, in the settings, on the splash.
-  (setq-default tool-bar-map (yeah-touch--build-tool-bar-map))
-  (add-hook 'context-menu-functions #'yeah-mobile-context-menu)
-
-  ;; Prompt composer: the system input method (swipe, voice,
-  ;; prediction) and the keyboard raised at once.  The default
-  ;; `text-conversion-style' is nil, which disables the input method
-  ;; entirely, so composition buffers opt in explicitly.
-  (add-hook 'yeah-compose-mode-hook
-            (lambda ()
-              (setq-local text-conversion-style t)
-              (setq-local touch-screen-display-keyboard t)))
-
-  ;; C-c C-c from the journal rides to the composer: the draft sends
-  ;; from there, and an empty composer just opens.
-  (with-eval-after-load 'yeah-journal
-    (define-key yeah-journal-mode-map (kbd "C-c C-c")
-                #'yeah-mobile-send-command))))
+    (setq yeah-touch--errors nil)
+    ;; 1. the tool bar: the mode and the map -- the reason this layer
+    ;;    exists, therefore the first thing to run
+    (yeah-touch--safe
+     "tool-bar"
+     (lambda ()
+       (tool-bar-mode 1)
+       (setq-default tool-bar-map (yeah-touch--build-tool-bar-map))))
+    (yeah-touch--safe
+     "bar-position"
+     (lambda ()
+       (modifier-bar-mode 1)
+       (when (boundp 'tool-bar-position)
+         (setopt tool-bar-position 'bottom))
+       (yeah-touch--style-tool-bar)))
+    (yeah-touch--safe
+     "theme-hook"
+     (lambda ()
+       (add-hook 'enable-theme-functions
+                 (lambda (_theme)
+                   (setq-default tool-bar-map
+                                 (yeah-touch--build-tool-bar-map))
+                   (yeah-touch--style-tool-bar)))))
+    ;; 2. the screen history: winner-mode, and the horizontal swipes
+    ;;    -- the touch layer drives horizontal drags through
+    ;;    scroll-left/scroll-right, so on the phone those two become
+    ;;    the screen history: swipe left rolls back, swipe right
+    ;;    rolls forward
+    (yeah-touch--safe
+     "winner"
+     (lambda ()
+       (winner-mode 1)
+       (setq touch-screen-enable-hscroll t)
+       (defun scroll-left (&optional _arg _set-margin) (winner-redo))
+       (defun scroll-right (&optional _arg _set-margin) (winner-undo))
+       (global-set-key [mode-line mouse-1] #'winner-undo)
+       (global-set-key [mode-line mouse-3] #'winner-redo)
+       (global-set-key [header-line mouse-1] #'winner-undo)
+       (global-set-key [header-line mouse-3] #'winner-redo)))
+    ;; 3. decorations, each guarded separately
+    (yeah-touch--safe
+     "mode-line"
+     (lambda () (setopt mode-line-compact t)))
+    (yeah-touch--safe
+     "events"
+     (lambda ()
+       (add-hook 'yeah-events-write-functions
+                 #'yeah-mobile--notify-turn-end)))
+    (yeah-touch--safe
+     "pixel-scroll"
+     (lambda ()
+       (pixel-scroll-precision-mode 1)
+       (setq touch-screen-precision-scroll t)))
+    (yeah-touch--safe
+     "context-menu"
+     (lambda ()
+       (context-menu-mode 1)
+       (add-hook 'context-menu-functions #'yeah-mobile-context-menu)))
+    (yeah-touch--safe
+     "delete-selection"
+     (lambda () (delete-selection-mode 1)))
+    (yeah-touch--safe
+     "which-key"
+     (lambda () (which-key-mode 1)))
+    (yeah-touch--safe
+     "profile-asker"
+     (lambda ()
+       (setq yeah-product-profile-asker #'yeah-touch--choose-profile)))
+    (yeah-touch--safe
+     "touch-vars"
+     (lambda ()
+       (setq touch-screen-word-select t
+             touch-screen-extend-selection t
+             touch-screen-preview-select t
+             touch-screen-delay 0.5)))
+    (yeah-touch--safe
+     "key-translation"
+     (lambda ()
+       (define-key key-translation-map (kbd "C-;") (kbd "C-SPC"))))
+    (yeah-touch--safe
+     "composer"
+     (lambda ()
+       (add-hook 'yeah-compose-mode-hook
+                 (lambda ()
+                   (setq-local text-conversion-style t)
+                   (setq-local touch-screen-display-keyboard t)))))
+    (yeah-touch--safe
+     "journal-key"
+     (lambda ()
+       (with-eval-after-load 'yeah-journal
+         (define-key yeah-journal-mode-map (kbd "C-c C-c")
+                     #'yeah-mobile-send-command))))))
 
 (yeah-touch-activate)
 (add-hook 'window-setup-hook #'yeah-touch-activate)

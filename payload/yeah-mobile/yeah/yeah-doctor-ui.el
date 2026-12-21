@@ -232,7 +232,14 @@ Each check has `:name', `:status', `:detail' and optional `:action'."
              (items 0))
         (when (keymapp map)
           (map-keymap (lambda (_e _b) (setq items (1+ items))) map))
-        (add "Tool bar"
+        (add "Touch activation"
+           (if (and (boundp 'yeah-touch--errors) yeah-touch--errors)
+               :warning
+             :ok)
+           (if (and (boundp 'yeah-touch--errors) yeah-touch--errors)
+               (mapconcat #'identity (reverse yeah-touch--errors) " | ")
+             "Every activation step ran clean"))
+      (add "Tool bar"
              (if (and tool-bar-mode (> items 0)) :ok :action)
              (format "mode %s, %d items, icons %s"
                      (if tool-bar-mode "on" "off") items
