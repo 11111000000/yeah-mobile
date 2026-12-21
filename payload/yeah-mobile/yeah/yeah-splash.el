@@ -110,6 +110,10 @@ stamp."
 
 (defun yeah-splash--version-line ()
   "One line of reference: the build, its date, Emacs and the machine."
+  ;; version.el rides stamped in the payload (yeah/version.el): a
+  ;; splash that says «Сборка dev» on a release build named no build
+  ;; at all (the walk of 2026-12-21, v0.41).
+  (load (expand-file-name "yeah/version.el" yeah-mobile-home) t)
   (format "Сборка %s%s · Emacs %s · %s%s"
           (if (boundp 'yeah-mobile-version)
               yeah-mobile-version
@@ -482,6 +486,17 @@ between them.")
   "Open the wizard: the choice of the API dialect first."
   (interactive)
   (switch-to-buffer (get-buffer-create "*Yeah мастер*"))
+  ;; The road home in the header line: the preset picker had no way
+  ;; back to the dashboard but the tool bar (the walk of 2026-12-21,
+  ;; v0.41).
+  (setq-local header-line-format
+              (propertize " ← Назад на главную "
+                          'face 'link
+                          'mouse-face 'highlight
+                          'keymap (let ((map (make-sparse-keymap)))
+                                    (define-key map [header-line mouse-1]
+                                                #'yeah-splash-show)
+                                    map)))
   (let ((inhibit-read-only t))
     (erase-buffer)
     (setq-local text-conversion-style t)
@@ -536,6 +551,18 @@ fence answers as (BEGIN . END)."
                   (stringp gptel-api-key)
                   gptel-api-key)))
     (switch-to-buffer (get-buffer-create "*Yeah мастер*"))
+    ;; The road home lives in the header line: the form is long, a
+    ;; back button at the bottom sat below the fold, and a person who
+    ;; came by accident had no visible way out (the walk of
+    ;; 2026-12-21, v0.41).
+    (setq-local header-line-format
+                (propertize " ← Назад на главную "
+                            'face 'link
+                            'mouse-face 'highlight
+                            'keymap (let ((map (make-sparse-keymap)))
+                                      (define-key map [header-line mouse-1]
+                                                  #'yeah-splash-show)
+                                      map)))
     (let ((inhibit-read-only t))
       (erase-buffer)
       (setq-local text-conversion-style t)
@@ -717,9 +744,16 @@ the agent setup failed, on the screen the person returns to."
       (yeah-splash--insert-button "  Настроить ключ  "
                                   #'yeah-splash--wizard-open t))
     (insert "\n\n")
-    (yeah-splash--button-row
-     "  Открыть агента  " #'yeah-splash--continue
-     "  Настройки  " #'yeah-settings-open)
+    ;; Every label on the screen names a different action: a row that
+    ;; repeated the primary button drew two «Открыть агента», and the
+    ;; dead twin ate the taps (the walk of 2026-12-21, v0.41).
+    (if key
+        (yeah-splash--button-row
+         "  Настройки  " #'yeah-settings-open
+         "  Провайдер и модели  " #'yeah-splash--wizard-open)
+      (yeah-splash--button-row
+       "  Открыть агента  " #'yeah-splash--continue
+       "  Настройки  " #'yeah-settings-open))
     (insert "\n\n")
     (yeah-splash--button-row
      "  Тема  " #'yeah-mobile--theme-toggle

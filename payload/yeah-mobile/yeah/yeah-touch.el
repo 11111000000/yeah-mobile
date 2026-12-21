@@ -162,8 +162,12 @@ inside a recursive edit, and the buttons leave it."
          (config (current-window-configuration))
          (buffer (get-buffer-create "*Yeah профиль*")))
     (with-current-buffer buffer
-      (erase-buffer)
+      ;; The writable comes first: the view of a previous question
+      ;; stays on the disk read-only, and an erase against it answered
+      ;; «Buffer is read-only» instead of a second question (the walk
+      ;; of 2026-12-21, v0.41).
       (setq buffer-read-only nil)
+      (erase-buffer)
       (insert "Выберите профиль сессии:\n\n")
       (dolist (choice choices)
         (insert-button
@@ -179,8 +183,14 @@ inside a recursive edit, and the buttons leave it."
       (goto-char (point-min))
       (setq buffer-read-only t))
     (switch-to-buffer buffer)
-    (recursive-edit)
-    (set-window-configuration config)
+    ;; Whatever exits the question -- a variant button, the system
+    ;; back, a quit -- the view never lingers read-only on the road:
+    ;; a lingering view turned every later open of the agent into the
+    ;; read-only error above.
+    (unwind-protect
+        (recursive-edit)
+      (ignore-errors (kill-buffer buffer))
+      (set-window-configuration config))
     (or answer "build")))
 
 (defun yeah-touch--tool-bar-item (map key label command icon)
@@ -248,6 +258,52 @@ the answer has arrived."
      :body "Ответ готов — ход завершён."
      :urgency 'normal)))
 
+(defvar yeah-touch--panel-items
+  '(("Агент" . yeah-mobile-agent-command)
+    ("Сессии" . yeah-sidebar-toggle)
+    ("Ввод" . yeah-mobile-input-command)
+    ("Отправить" . yeah-mobile-send-command)
+    ("Стоп" . yeah-journal-cancel-command)
+    ("Назад" . winner-undo)
+    ("Сплэш" . yeah-splash-show))
+  "The custom tool bar of the phone: every main action, one tap.
+The native `tool-bar-mode' never drew its buttons on the port, so
+the bar is plain Emacs text -- the same insert-button the splash
+taps -- in a one-line window at the top of the frame.  «Назад» is
+the screen history (winner-undo), as the walk asked.")
+
+(defun yeah-touch--panel-render ()
+  "Render the one-line button strip into *Yeah панель*."
+  (let ((buffer (get-buffer-create "*Yeah панель*")))
+    (with-current-buffer buffer
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (dolist (pair yeah-touch--panel-items)
+          (insert-button
+           (car pair)
+           'face '(:height 1.0 :box (:line-width 1 :color "#3D3D6B"))
+           'mouse-face 'highlight
+           'action (lambda (_button)
+                     (interactive)
+                     (call-interactively (cdr pair))))
+          (insert "  ")))
+      (goto-char (point-min))
+      (setq buffer-read-only t
+            mode-line-format nil
+            header-line-format nil))
+    buffer))
+
+(defun yeah-touch--panel-show ()
+  "Show the one-line panel of buttons at the top of the frame."
+  (yeah-touch--panel-render)
+  (let ((buffer (get-buffer "*Yeah панель*")))
+    (unless (get-buffer-window buffer)
+      (display-buffer
+       buffer
+       '(display-buffer-in-side-window
+         (side . top) (slot . -100) (window-height . 1))))
+    buffer))
+
 (defvar yeah-touch--active nil
   "Non-nil once the touch layer has been activated this session.")
 
@@ -266,28 +322,19 @@ nothing on the screen named it."
              (not yeah-touch--active))
     (setq yeah-touch--active t)
     (setq yeah-touch--errors nil)
-    ;; 1. the tool bar: the mode and the map -- the reason this layer
-    ;;    exists, therefore the first thing to run
+    ;; 1. the tool bar: the custom one-line panel of real Emacs
+    ;;    buttons.  The native `tool-bar-mode' never drew its buttons
+    ;;    on the port -- three releases of an invisible bar -- so the
+    ;;    bar is text now, the thing this port always renders, and it
+    ;;    carries every main action plus «Назад» (the screen history).
     (yeah-touch--safe
      "tool-bar"
      (lambda ()
-       (tool-bar-mode 1)
-       (setq-default tool-bar-map (yeah-touch--build-tool-bar-map))))
+       (tool-bar-mode -1)
+       (yeah-touch--panel-show)))
     (yeah-touch--safe
-     "bar-position"
-     (lambda ()
-       (modifier-bar-mode 1)
-       (when (boundp 'tool-bar-position)
-         (setopt tool-bar-position 'bottom))
-       (yeah-touch--style-tool-bar)))
-    (yeah-touch--safe
-     "theme-hook"
-     (lambda ()
-       (add-hook 'enable-theme-functions
-                 (lambda (_theme)
-                   (setq-default tool-bar-map
-                                 (yeah-touch--build-tool-bar-map))
-                   (yeah-touch--style-tool-bar)))))
+     "modifier-bar"
+     (lambda () (modifier-bar-mode 1)))
     ;; 2. the screen history: winner-mode, and the horizontal swipes
     ;;    -- the touch layer drives horizontal drags through
     ;;    scroll-left/scroll-right, so on the phone those two become
