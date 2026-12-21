@@ -13,10 +13,16 @@
 ;; install updates them.  The Elisp payload does not have to wait:
 ;; it lives in the data directory (lib/yeah, lib/gptel, lib/compat,
 ;; lib/transient, lib/nerd-icons) and the same files are published on
-;; GitHub.  The update downloads payload/yeah-mobile of the main
-;; branch into a staging tree, verifies every file against the size
-;; the GitHub tree reports, swaps lib/ with one rename and reloads
-;; the Elisp in place.  settings.el stands outside lib/ and survives
+;; GitHub.  The update asks GitHub for the LATEST RELEASE, pins its
+;; commit, downloads payload/yeah-mobile of that pinned commit into
+;; a staging tree, and verifies every file against the sha256
+;; manifest that travels in the payload (MANIFEST.sha256) with an
+;; external hasher -- sha256sum or the busybox applet -- so the
+;; digest is not computed by the very Elisp it judges: a file that
+;; differs by one byte fails the update, while a size that happens
+;; to match proves nothing.  Then lib/ is swapped with one rename
+;; and the Elisp is reloaded in place.  settings.el stands outside
+;; lib/ and survives
 ;; every update; a lib.bak of the previous payload stays for manual
 ;; recovery.  The download is one curl at a time through make-process:
 ;; nothing here blocks the editor, and a watchdog (yeah-update-timeout)
@@ -29,9 +35,6 @@
 
 (defconst yeah-update--repo "11111000000/yeah-mobile"
   "The GitHub repository that publishes the payload.")
-
-(defconst yeah-update--branch "main"
-  "The branch the payload update follows.")
 
 (defconst yeah-update--packages
   '("yeah" "gptel" "compat" "transient" "nerd-icons")
@@ -134,12 +137,12 @@ first so a hash-table parse or another caller stays honest."
                      (format "GitHub ответил не JSON: %S" err))))))))))
 
 (defun yeah-update--raw-url (rel)
-  "The raw URL of the payload file REL inside the package layout."
+  "The raw URL of the payload file REL at the pinned commit."
   (concat "https://raw.githubusercontent.com/" yeah-update--repo "/"
-          yeah-update--branch "/payload/yeah-mobile/" rel))
+          (plist-get yeah-update--state :sha) "/payload/yeah-mobile/" rel))
 
 (defun yeah-update--start ()
-  "Begin the update: commit metadata first, then the file tree."
+  "Begin the update: the latest release first, then its commit."
   (let ((home yeah-mobile-home)
         (api-file (make-temp-file "yeah-update-api")))
     (setq yeah-update--state
@@ -151,21 +154,29 @@ first so a hash-table parse or another caller stays honest."
       (when (file-directory-p stage)
         (delete-directory stage 'recursive))
       (make-directory (expand-file-name "lib" stage) t))
-    (yeah-update--log "Обновление payload: запрашиваю GitHub…")
-    (yeah-update--api
-     (concat "commits/" yeah-update--branch)
-     #'yeah-update--got-commit)))
+    (yeah-update--log "Обновление payload: запрашиваю последний релиз GitHub…")
+    (yeah-update--api "releases/latest" #'yeah-update--got-release)))
+
+(defun yeah-update--got-release (json)
+  "Keep the release tag of JSON, then ask for the commit it names."
+  (let ((tag (yeah-update--jget json "tag_name")))
+    (if (and (stringp tag) (not (string-empty-p tag)))
+        (progn
+          (plist-put yeah-update--state :tag tag)
+          (yeah-update--api (concat "commits/tags/" tag)
+                            #'yeah-update--got-commit))
+      (yeah-update--fail "в ответе GitHub нет тега релиза"))))
 
 (defun yeah-update--got-commit (json)
   "Keep the commit SHA and date, then ask for the root tree."
-  (plist-put yeah-update--state :sha
-             (yeah-update--jget json "sha"))
-  (plist-put yeah-update--state :date
-             (yeah-update--jget
-              (yeah-update--jget
-               (yeah-update--jget json "commit") "committer")
-              "date"))
-  (yeah-update--api "git/trees/main" #'yeah-update--got-root))
+  (let ((sha (yeah-update--jget json "sha")))
+    (plist-put yeah-update--state :sha sha)
+    (plist-put yeah-update--state :date
+               (yeah-update--jget
+                (yeah-update--jget
+                 (yeah-update--jget json "commit") "committer")
+                "date"))
+    (yeah-update--api (concat "git/trees/" sha) #'yeah-update--got-root)))
 
 (defun yeah-update--got-root (json)
   "Find the payload tree in the repository root."
@@ -200,19 +211,27 @@ first so a hash-table parse or another caller stays honest."
             (yeah-update--jget json "tree"))))
       (if (null files)
           (yeah-update--fail "дерево payload пусто")
-        (let ((queue
+        (let ((manifest
+               (cl-find "MANIFEST.sha256" files
+                        :key (lambda (e) (yeah-update--jget e "path"))
+                        :test #'equal))
+              (queue
                (mapcar (lambda (e)
                          (list :rel (yeah-update--jget e "path")
                                :size (yeah-update--jget e "size")))
                        files)))
-          (plist-put yeah-update--state :sizes (copy-sequence queue))
-          (plist-put yeah-update--state :queue queue)
-          (plist-put yeah-update--state :total (length queue))
-          (yeah-update--log "Обновление payload %s от %s: файлов %d"
-                            (substring (plist-get yeah-update--state :sha) 0 7)
-                            (plist-get yeah-update--state :date)
-                            (length queue))
-          (yeah-update--next-download))))))
+          (if (null manifest)
+              (yeah-update--fail "в payload нет MANIFEST.sha256")
+            (plist-put yeah-update--state :sizes (copy-sequence queue))
+            (plist-put yeah-update--state :queue queue)
+            (plist-put yeah-update--state :total (length queue))
+            (yeah-update--log
+             "Обновление payload %s (релиз %s) от %s: файлов %d"
+             (substring (plist-get yeah-update--state :sha) 0 7)
+             (plist-get yeah-update--state :tag)
+             (plist-get yeah-update--state :date)
+             (length queue))
+            (yeah-update--next-download)))))))
 
 (defun yeah-update--next-download ()
   "Download the next file of the queue, or move to verification."
@@ -242,25 +261,93 @@ first so a hash-table parse or another caller stays honest."
                (yeah-update--next-download)))))))))
 
 (defun yeah-update--verify ()
-  "Check every staged file against the size the tree reported."
-  (let ((bad nil) (seen 0))
-    (pcase-dolist (`(:rel ,rel :size ,size)
-                   (plist-get yeah-update--state :sizes))
-      (let ((path (expand-file-name
-                   (concat "lib/" rel)
-                   (plist-get yeah-update--state :stage))))
-        (if (and (file-exists-p path)
-                 (= (file-attribute-size (file-attributes path)) size))
-            (setq seen (1+ seen))
-          (push rel bad))))
-    (if (and (null bad)
-             (= seen (plist-get yeah-update--state :total)))
+  "Hash every staged file and answer the payload manifest."
+  (let* ((stage-lib (expand-file-name
+                     "lib" (plist-get yeah-update--state :stage)))
+         (rels (mapcar (lambda (e) (plist-get e :rel))
+                       (plist-get yeah-update--state :sizes)))
+         (hash-args (remove "MANIFEST.sha256" rels))
+         (argv (yeah-update--hasher)))
+    (when argv
+      (let ((default-directory (file-name-as-directory stage-lib)))
+        (setq yeah-update--busy
+              (make-process
+               :name "yeah-update-hash"
+               :buffer " *yeah-update sha256sum*"
+               :command (append argv hash-args)
+               :stderr (get-buffer-create "*Yeah update stderr*")
+               :sentinel (lambda (proc _event)
+                           (when (memq (process-status proc) '(exit signal))
+                             (if (/= (process-exit-status proc) 0)
+                                 (yeah-update--fail
+                                  (format "sha256sum не прошёл (%d)"
+                                          (process-exit-status proc)))
+                               (yeah-update--verify-hashes stage-lib))))))))))
+
+(defun yeah-update--hasher ()
+  "Return the argv of the external sha256 hasher, or nil (failed)."
+  (cond ((executable-find "sha256sum")
+         (list (executable-find "sha256sum")))
+        ((executable-find "busybox")
+         (list (executable-find "busybox") "sha256sum"))
+        (t
+         (yeah-update--fail
+          "не найден sha256sum — проверка целостности невозможна")
+         nil)))
+
+(defun yeah-update--manifest-entries (manifest-file)
+  "Return the alist (REL . HASH) of the sha256sum MANIFEST-FILE."
+  (with-temp-buffer
+    (insert-file-contents manifest-file)
+    (goto-char (point-min))
+    (let ((alist nil))
+      (while (re-search-forward
+              "^\\([0-9a-f]\\{64\\}\\)[ *]\\(.+\\)$" nil t)
+        (let* ((hash (match-string 1))
+               (rel (string-trim (match-string 2))))
+          (when (string-prefix-p "./" rel)
+            (setq rel (substring rel 2)))
+          (push (cons rel hash) alist)))
+      (nreverse alist))))
+
+(defun yeah-update--hash-lines ()
+  "Return the alist (REL . HASH) of the sha256sum output buffer."
+  (with-current-buffer (get-buffer-create " *yeah-update sha256sum*")
+    (goto-char (point-min))
+    (let ((alist nil))
+      (while (re-search-forward
+              "^\\([0-9a-f]\\{64\\}\\)[ *]\\(.+\\)$" nil t)
+        (let* ((hash (match-string 1))
+               (rel (string-trim (match-string 2))))
+          (when (string-prefix-p "./" rel)
+            (setq rel (substring rel 2)))
+          (push (cons rel hash) alist)))
+      (nreverse alist))))
+
+(defun yeah-update--manifest-diff (expected actual)
+  "Return the mismatches of EXPECTED against ACTUAL: (REL WHY)."
+  (let ((bad nil))
+    (pcase-dolist (`(,rel . ,hash) expected)
+      (let ((found (cdr (assoc rel actual #'equal))))
+        (unless (equal found hash)
+          (push (list rel "хэш не сходится") bad))))
+    (pcase-dolist (`(,rel . ,_) actual)
+      (unless (assoc rel expected #'equal)
+        (push (list rel "нет в манифесте") bad)))
+    (nreverse bad)))
+
+(defun yeah-update--verify-hashes (stage-lib)
+  "Compare the manifest and the hashes of the staged files."
+  (let* ((manifest (expand-file-name "MANIFEST.sha256" stage-lib))
+         (expected (yeah-update--manifest-entries manifest))
+         (actual (yeah-update--hash-lines))
+         (bad (yeah-update--manifest-diff expected actual)))
+    (if (null bad)
         (yeah-update--swap)
       (yeah-update--fail
-       (format "проверка размеров: %d из %d, проблемы: %s"
-               seen (plist-get yeah-update--state :total)
-               (if bad (mapconcat #'identity (nreverse bad) ", ")
-                 "нет"))))))
+       (format "sha256: не сошлись %d из %d: %s"
+               (length bad) (length expected)
+               (mapconcat (lambda (b) (car b)) bad ", "))))))
 
 (defun yeah-update--swap ()
   "Swap the staged tree into lib/ with one rename, keep lib.bak."
@@ -301,6 +388,7 @@ first so a hash-table parse or another caller stays honest."
   (let* ((home (plist-get yeah-update--state :home))
          (sha (plist-get yeah-update--state :sha))
          (date (plist-get yeah-update--state :date))
+         (tag (plist-get yeah-update--state :tag))
          (failed (yeah-update--reload home)))
     (with-temp-file (expand-file-name "payload-id" home)
       (insert sha " " (or date "") "\n"))
@@ -317,8 +405,9 @@ first so a hash-table parse or another caller stays honest."
          "Payload %s установлен, но не перечитался: %s"
          (substring sha 0 7)
          (mapconcat #'file-name-nondirectory failed ", "))
-      (yeah-update--log "Payload обновлён до %s от %s и перечитан"
-                        (substring sha 0 7) date)
+      (yeah-update--log
+       "Payload обновлён до %s (релиз %s) от %s и перечитан"
+       (substring sha 0 7) tag date)
       (when (fboundp 'yeah-splash-show)
         (yeah-splash-show)))))
 
