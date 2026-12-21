@@ -37,6 +37,17 @@
 (defun yeah-mobile--journal-buffer ()
   "Return a live Yeah journal buffer, the selected one first."
   (or (and (derived-mode-p 'yeah-journal-mode) (current-buffer))
+      ;; The displayed window comes before the buffer list: a prompt
+      ;; belongs to the session the person reads on the screen, and a
+      ;; journal opened in the background must not steal the ask (the
+      ;; walk of 2026-12-21 -- the second prompt went to a session
+      ;; whose journal was not the displayed one, and its answer
+      ;; never appeared where it was awaited).
+      (cl-find-if (lambda (buffer)
+                    (and (buffer-live-p buffer)
+                         (with-current-buffer buffer
+                           (derived-mode-p 'yeah-journal-mode))))
+                  (mapcar #'window-buffer (window-list)))
       (cl-find-if (lambda (buffer)
                     (and (buffer-live-p buffer)
                          (with-current-buffer buffer

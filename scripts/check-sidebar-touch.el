@@ -22,6 +22,27 @@
     (unless (lookup-key map [header-line mouse-3])
       (error "the header button misses the stylus button"))))
 
+(require 'yeah-doctor-ui)
+(let ((report (with-temp-buffer
+                (let ((inhibit-read-only t))
+                  (insert (yeah-doctor-ui--render
+                           (list (list :name "Probe" :status :ok
+                                       :detail "d")))))
+                (buffer-string))))
+  (unless (and (string-match "Probe" report)
+                (string-match "— OK" report)
+                (< (string-match "Probe" report)
+                   (string-match "— OK" report)))
+    (error "the doctor prints its status before the text: %S" report)))
+
+(let ((displayed (get-buffer-create "*test-displayed-journal*")))
+  (with-current-buffer displayed
+    (setq major-mode 'yeah-journal-mode))
+  (set-window-buffer nil displayed)
+  (with-current-buffer "*scratch*"
+    (unless (eq (yeah-mobile--journal-buffer) displayed)
+      (error "the ask does not target the journal on the screen"))))
+
 (with-temp-buffer
   (setq major-mode 'yeah-journal-mode)
   (let ((strip (yeah-touch--header-strip)))

@@ -246,6 +246,18 @@ Each check has `:name', `:status', `:detail' and optional `:action'."
              "The custom bar is not on the screen")
            (and (not (get-buffer-window "*Yeah панель*"))
                 "The native tool bar never drew its buttons on the port; the custom panel of yeah-touch replaces it")))
+      (add "Tool bar frame"
+           (if (> (or (frame-parameter nil 'tool-bar-lines) 0) 0)
+               :ok :action)
+           (format "mode %s · position %s · frame lines %s · map items %s"
+                   (if tool-bar-mode "on" "off")
+                   (or (frame-parameter nil 'tool-bar-position) "default")
+                   (or (frame-parameter nil 'tool-bar-lines) 0)
+                   items)
+           "The probe of 2026-12-21: lines 0 with mode on means the
+frame holds no tool-bar window at all -- the port's rendering side;
+lines above 0 with an empty screen name a draw that never reaches
+the pixels")
       (add "Debrief"
            :ok
            "M-x yeah-debrief reports recent errors and stalls as one copyable report")
@@ -273,8 +285,11 @@ CHECKS are the diagnostics that were run."
              (label (yeah-doctor-ui--status-label status))
              (action (plist-get check :action)))
         (concat
-         (propertize (format "%-14s" (car label)) 'face (cdr label))
-         (format " %s\n" (plist-get check :name))
+         ;; The text leads and the verdict follows: the walk of
+         ;; 2026-12-21 read the status before it knew which check
+         ;; the status was about.
+         (format "%s\n" (plist-get check :name))
+         (propertize (format "  — %s\n" (car label)) 'face (cdr label))
          (format "  %s\n" (plist-get check :detail))
          (when action
            (format "  Next: %s\n" action))
