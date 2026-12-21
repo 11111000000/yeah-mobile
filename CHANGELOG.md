@@ -9,6 +9,13 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.48 — 2026-12-21
+
+- The build answers its artifact: the stage is born empty on every build, the APK carries a manifest written from the files it actually ships, and a new gate after signing checks the packaged APK itself — payload byte for byte, manifest, no nested layer, every elisp parses — before the build may say OK. v0.47 was built twice in one stage and the phone read the stale layer: «End of file during parsing» on every start.
+- The phone verifies its own payload: the bootstrap hashes the copied tree against the APK's manifest and, when a file differs, writes an init that says so instead of dying nameless; logcat tag YeahMobile names every broken file.
+- The init file is written atomically — to a temporary file, checked for the IO errors PrintWriter swallows, then swapped into place — so a killed write can no longer leave half an init behind.
+- Installs as a regular update over v0.47 — the key and the sessions stay. Reinstalling v0.47 does not help: the broken file is inside that APK.
+
 ## v0.47 — 2026-12-21
 
 - The wizard repairs a broken settings file: when settings.el does not read — the unbalanced file of the walk answered «Открыть агента» with a bracket error, and the wizard answered «файл не менялся» — the wizard now writes a fresh file from the template with the typed key, and keeps the broken one as settings.el.broken-TIME.
