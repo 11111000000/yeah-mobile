@@ -130,6 +130,27 @@
       "register": "fact",
       "control": "sed -i 's/(define-key map \\[header-line mouse-3\\] command)//' payload/yeah-mobile/yeah/yeah-touch.el",
       "waiver": null
+    },
+    {
+      "id": "the-apk-answers-its-sources",
+      "text": "every packaged APK answers its sources: the payload of the repository rides in the APK byte for byte, the manifest of the APK answers the files it carries, no nested layer hides a stale copy, and every elisp asset of the APK parses",
+      "scope": [ "scripts/", "payload/", "artifacts/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "high",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "python3 scripts/check-apk-assets.py artifacts/yeah-mobile-v0.48-arm64.apk"
+        }
+      ],
+      "falsifier": "an APK whose asset differs from the payload of the repository by one byte, whose manifest does not answer its files, whose payload is nested inside a stale layer, or whose elisp does not parse",
+      "register": "fact",
+      "control": "python3 scripts/break-apk-assets-control.py artifacts/yeah-mobile-v0.48-arm64.apk",
+      "waiver": null
     }
   ]
 }
