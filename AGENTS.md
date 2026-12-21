@@ -87,3 +87,20 @@ mathc run
 
 Every verb: mathc help mathc init mathc goal mathc add mathc run mathc map mathc next mathc context mathc waive mathc record mathc install mathc doctor mathc compact mathc adopt mathc import-adr mathc import-junit mathc authorize mathc approve mathc re-evaluate mathc review-source mathc review-decision mathc migrate mathc mcp mathc archive mathc bundle mathc amend mathc dormant mathc activate
 <!-- math-coding:end -->
+
+## Проверка перед PR — для человека и любого агента
+
+Дорога одна, из какого бы агента вы ни пришли (Yeah, Codex, Claude
+или другой): claim в `spec.json` через `mathc add` с верификатором и
+контролем, который меняет предмет; затем pre-flight на своём железе:
+
+```sh
+./scripts/check-update.sh   # манифест payload + компаратор обновления
+mathc --root . run          # метод: зелёный, оба негативных контроля доказаны
+```
+
+Изменённый Elisp байт-компилируется без новых предупреждений
+(`emacs -Q --batch --eval '(byte-compile-file "...")'`). Правила те же,
+что в ядре: pre-flight — экономия, станция перепроверяет; человек
+подписывает; unknown — не pass. Полный контракт: `docs/CONTRIBUTING.md`
+родительского репозитория.
