@@ -226,6 +226,22 @@ Each check has `:name', `:status', `:detail' and optional `:action'."
            (if (or (featurep 'nerd-icons) (locate-library "nerd-icons"))
                "Optional nerd-icons are available"
              "Text labels will be used; nerd-icons is optional"))
+      ;; the walk of 2026-12-21 drew a tool bar with no buttons at
+      ;; all: this check names the state -- mode, map items, icons
+      (let* ((map (default-value 'tool-bar-map))
+             (items 0))
+        (when (keymapp map)
+          (map-keymap (lambda (_e _b) (setq items (1+ items))) map))
+        (add "Tool bar"
+             (if (and tool-bar-mode (> items 0)) :ok :action)
+             (format "mode %s, %d items, icons %s"
+                     (if tool-bar-mode "on" "off") items
+                     (if (and (fboundp 'yeah-touch--icon)
+                              (yeah-touch--icon "yeah-agent"))
+                         "resolve"
+                       "do NOT resolve"))
+             (and (or (not tool-bar-mode) (<= items 0))
+                  "The tool bar has no items: yeah-touch did not build the map")))
       (add "Debrief"
            :ok
            "M-x yeah-debrief reports recent errors and stalls as one copyable report")

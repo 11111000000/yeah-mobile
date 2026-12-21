@@ -164,8 +164,36 @@ When the file is absent it is created with just NEW-LINE."
                             (replace-regexp-in-string
                              pattern new-line content t t)
                           (concat content "\n" new-line "\n"))))
-          (with-temp-file settings (insert updated)))
+          (yeah-splash--settings-write updated))
       (with-temp-file settings (insert new-line "\n")))))
+
+(defun yeah-splash--settings-write (content)
+  "Write CONTENT to settings.el atomically: temp file, then rename.
+A truncated settings.el is a broken start -- the direct write can
+lose the file when the process dies mid-write, which is exactly the
+Invalid read syntax the splash of 2026-12-21 answered with."
+  (let* ((settings (expand-file-name "settings.el" yeah-mobile-home))
+         (tmp (concat settings ".tmp")))
+    (with-temp-file tmp (insert content))
+    (rename-file tmp settings t)))
+
+(defun yeah-splash--settings-reset ()
+  "Create fresh settings.el from the template and open the wizard.
+The current file, when present, is kept as settings.el.broken-TIME:
+a broken settings file is still the person's data -- the wizard
+rewrites its block, but the key line lives only in the old file."
+  (interactive)
+  (let ((settings (expand-file-name "settings.el" yeah-mobile-home))
+        (template (expand-file-name
+                   "lib/settings-template.el" yeah-mobile-home)))
+    (when (file-exists-p settings)
+      (let ((bak (concat settings ".broken-"
+                         (format-time-string "%Y%m%d-%H%M%S"))))
+        (rename-file settings bak t)
+        (message "Старые настройки сохранены в %s"
+                 (file-name-nondirectory bak))))
+    (copy-file template settings t)
+    (yeah-splash--wizard-open)))
 
 (defun yeah-mobile--key-form-open ()
   "Open the key form: a plain input field instead of a lisp file."
@@ -577,16 +605,26 @@ not load is an error named, never a pretend success."
                                  (format "(setq gptel-api-key %S)\n" key))))
              (updated (yeah-splash--settings-replace-block
                        with-key
-                       (yeah-splash--wizard-block preset host endpoint models))))
-        (with-temp-file settings (insert updated))
+                       (yeah-splash--wizard-block preset host endpoint models)))
+             (tmp (concat settings ".tmp")))
+        ;; the candidate is validated before it replaces the file: a
+        ;; settings file that does not load never reaches the disk --
+        ;; the broken file of the 2026-12-21 walk came out of a write
+        ;; that trusted its own content
+        (with-temp-file tmp (insert updated))
         (if (condition-case nil
-                (progn (load settings nil t) t)
+                (progn (load tmp nil t) t)
               (error nil))
             (progn
               (when (stringp gptel-api-key)
                 (setq gptel-api-key (string-trim gptel-api-key)))
+              (when (file-exists-p settings)
+                (copy-file settings (concat settings ".bak") t))
+              (rename-file tmp settings t)
+              (load settings nil t)
               (message "Мастер: провайдер записан и загружен"))
-          (message "settings.el не читается после записи -- откройте его и исправьте")))))))
+          (ignore-errors (delete-file tmp))
+          (message "Мастер: содержимое не читается -- файл не менялся")))))))
 
 (defun yeah-splash-show (&optional error-text)
   "Display the Yeah Mobile dashboard in the selected window.
@@ -634,6 +672,9 @@ the agent setup failed, on the screen the person returns to."
     (insert "\n\n")
     (yeah-splash--insert-button "  Провайдер и модели  "
                                 #'yeah-splash--wizard-open)
+    (insert "\n\n")
+    (yeah-splash--insert-button "  Новые настройки  "
+                                #'yeah-splash--settings-reset)
     (insert "\n\n")
     (yeah-splash--insert-button "  Диагностика  " #'yeah-splash--doctor)
     (insert "\n\n")

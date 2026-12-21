@@ -9,6 +9,14 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.36 — 2026-12-21
+
+- The tool bar keeps its buttons even when the images are missing: items fall back to text labels, and the map is rebuilt at activation and after every theme change — the 2026-12-21 walk drew a bar with no buttons at all.
+- «Новые настройки» on the splash: a broken settings.el is backed up with a timestamp and recreated from the template, and the provider wizard opens.
+- The provider wizard validates its candidate before it replaces the file and keeps the old file when the candidate does not load; every settings write is atomic (temp file, then rename).
+- The doctor names the tool bar state: mode, map items, whether the icons resolve.
+- The settings template carries the lexical-binding cookie.
+
 ## v0.35 — 2026-12-21
 
 - The tool bar reads its icons on every theme: the bar is the brand-coloured stage and the white glyphs sit on it — on a light bar they drowned into six plain squares (the walk of 2026-12-21).

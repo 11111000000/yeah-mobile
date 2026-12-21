@@ -1,4 +1,5 @@
-;; Yeah Mobile — настройки нейросети (впишите ключ и сохраните: C-x C-s).
+;;; settings.el --- Yeah Mobile settings -*- lexical-binding: t; -*-
+;; Настройки нейросети (впишите ключ и сохраните: C-x C-s).
 (setq gptel-api-key "ВСТАВЬТЕ-КЛЮЧ-GLM")
 (setq gptel-backend
       (gptel-make-openai "GLM" :key gptel-api-key :host "api.z.ai"
