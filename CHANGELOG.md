@@ -9,6 +9,11 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.40 — 2026-12-21
+
+- The journal no longer fills with hours-long «main-thread-stall» records on every return to the app: the phone's OS hides the window before it suspends the process, and the heartbeat (the 0.5-second refresh timer) now says nothing across a hidden window — a real freeze of a visible screen is still named, with its milliseconds.
+- «Открыть агента» opens the agent as a whole screen now: the session list shows beside the transcript, the input field shows under it, and the cursor waits in the input — the system keyboard rises at once, resumed sessions included.
+
 ## v0.39 — 2026-12-21
 
 - The touch activation is bulletproof: the tool bar map and its mode run first, every decoration is guarded separately, and failures are named in the doctor — one failing step used to abort the whole activation, and the bar drew with no items at all.
