@@ -9,6 +9,18 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.37 — 2026-12-21
+
+- The wizard is a form now: fields draw as inputs between brand brackets and accept typing — the buffer-level read-only made every tap answer «Buffer is read-only», so the key could not be entered at all; the fence markers grow with the text.
+- «Настройки ключа» opens the wizard; the raw elisp file keeps its own «Файл настроек» button; splash buttons sit two per row so more of them fit on the launch board.
+- A visual settings screen rides in the payload: theme, the C-SPC owner, the long-press delay and turn notifications — each row applies at once and persists; the raw file stays one tap away.
+- The wizard validates its candidate before the file changes; every settings write is atomic (temp file, then rename) and stamps the lexical-binding cookie.
+- The tool bar gains «Сплэш» and re-derives its window on every style pass; buttons without an image stay textual, and the map is rebuilt at activation and after every theme change.
+- winner-mode is on by default: the mode-line taps undo and redo the screen history instead of cycling buffers.
+- The doctor names the tool bar state: mode, map items, whether the icons resolve.
+- The update fetch retries three times before naming GitHub silent.
+- Installs as a regular update over v0.36 — the key and the sessions stay.
+
 ## v0.36 — 2026-12-21
 
 - The tool bar keeps its buttons even when the images are missing: items fall back to text labels, and the map is rebuilt at activation and after every theme change — the 2026-12-21 walk drew a bar with no buttons at all.
