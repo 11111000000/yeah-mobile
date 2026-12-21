@@ -81,15 +81,37 @@ the backup -- live here, one section among the editing verbs."
   menu)
 
 (defun yeah-touch--icon (name)
-  "The PNG spec of the shipped Yeah Mobile icon NAME.
-The icons live in assets/etc/images/yeah as PNG files only, and
-`tool-bar-local-item' builds its candidates from XPM, PBM and XBM
-only -- with it the images resolve to nil and the bar draws six
-invisible buttons, which is exactly the empty bar of v0.32.  The
-spec is explicit, so the PNG is the one thing it looks for."
-  (find-image (list (list :type 'png
-                          :file (concat "yeah/" name ".png")
-                          :ascent 'center))))
+  "The image spec of the shipped Yeah Mobile icon NAME.
+The payload icons under lib/yeah/icons travel with every OTA
+update, so they win; the APK assets under etc/images/yeah are the
+fallback that only a new APK install refreshes (the v0.34 index
+fix).  PNG only: `tool-bar-local-item' builds its candidates from
+XPM, PBM and XBM only -- with it the images resolve to nil and the
+bar draws six invisible buttons, which is exactly the empty bar of
+v0.32.  The spec is explicit, so the PNG is the one thing it looks
+for."
+  (or (let ((file (expand-file-name
+                   (concat "yeah-mobile/lib/yeah/icons/" name ".png")
+                   user-emacs-directory)))
+        (and (file-exists-p file)
+             (list :type 'png :file file :ascent 'center)))
+      (find-image (list (list :type 'png
+                              :file (concat "yeah/" name ".png")
+                              :ascent 'center)))))
+
+(defconst yeah-touch--brand "#3D3D6B"
+  "The stage of the tool bar; the same value as `yeah-splash--brand'.
+The white glyphs need a dark stage: on a light tool bar they were
+invisible, which is the plain squares of the 2026-12-21 walk.")
+
+(defun yeah-touch--style-tool-bar ()
+  "Give the tool bar the brand stage of the white glyphs.
+A light tool bar swallowed the white PNG glyphs (the plain squares
+of the 2026-12-21 walk); a theme load repaints the face, so the
+theme hook re-asserts the style after every enable-theme."
+  (set-face-attribute 'tool-bar nil
+                      :background yeah-touch--brand
+                      :foreground "white"))
 
 (defun yeah-mobile-send-command ()
   "Send the draft, or open the composer when somewhere else.
@@ -208,6 +230,13 @@ layer -- that was the no-tool-bar session of v0.32."
   (modifier-bar-mode 1)
   (when (boundp 'tool-bar-position)
     (setopt tool-bar-position 'bottom))
+
+  ;; The brand stage under the white glyphs, again after every theme
+  ;; change: enable-theme repaints the tool bar face with the theme's
+  ;; light or dark background, and the glyphs would drown again.
+  (yeah-touch--style-tool-bar)
+  (add-hook 'enable-theme-functions
+            (lambda (_theme) (yeah-touch--style-tool-bar)))
 
   ;; Pixel scrolling for touch gestures.
   (pixel-scroll-precision-mode 1)
