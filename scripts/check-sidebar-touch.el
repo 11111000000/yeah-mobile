@@ -1,0 +1,47 @@
+;;; check-sidebar-touch.el --- the phone answers its own windows -*- lexical-binding: t; -*-
+;;
+;; The verifier of the claim `the-phone-answers-its-own-window': a
+;; session line opens on a tap, the sidebar header carries Обновить and
+;; Закрыть, the agent window keeps its four buttons, a foreign window
+;; rides no strip, and a header button answers the stylus button.
+
+(require 'yeah-sidebar)
+(require 'yeah-touch)
+
+(let ((line (yeah-sidebar--line
+             (list :id "s1" :title "Test" :status 'completed :mtime nil)
+             nil)))
+  (let ((map (get-text-property 0 'keymap line)))
+    (unless (and (keymapp map)
+                 (lookup-key map [mouse-1])
+                 (lookup-key map [mouse-3]))
+      (error "a session line does not answer a tap: %S" map))))
+
+(let ((btn (yeah-touch--header-button "X" #'ignore)))
+  (let ((map (get-text-property 0 'keymap btn)))
+    (unless (lookup-key map [header-line mouse-3])
+      (error "the header button misses the stylus button"))))
+
+(with-temp-buffer
+  (setq major-mode 'yeah-journal-mode)
+  (let ((strip (yeah-touch--header-strip)))
+    (unless (and (string-match-p "Сессии" strip)
+                 (string-match-p "Ввод" strip)
+                 (string-match-p "Стоп" strip)
+                 (string-match-p "Меню" strip))
+      (error "the agent window lost its own buttons: %S" strip))))
+
+(with-temp-buffer
+  (setq major-mode 'fundamental-mode)
+  (let ((strip (yeah-touch--header-strip)))
+    (unless (string-empty-p strip)
+      (error "a foreign window rides the strip: %S" strip))))
+
+(with-temp-buffer
+  (yeah-sidebar-mode)
+  (let ((header (format "%s" header-line-format)))
+    (unless (and (string-match-p "Закрыть" header)
+                 (string-match-p "Обновить" header))
+      (error "the sidebar header misses its buttons: %S" header))))
+
+(message "check-sidebar-touch: the phone answers its own windows")

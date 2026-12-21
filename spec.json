@@ -109,6 +109,27 @@
       "register": "fact",
       "control": "python3 scripts/break-agent-version-control.py artifacts/yeah-mobile-v0.45-arm64.apk",
       "waiver": null
+    },
+    {
+      "id": "the-phone-answers-its-own-window",
+      "text": "The phone answers its own windows: a session line opens on a tap of finger or stylus, the sidebar header carries Обновить and Закрыть, the agent window keeps its four buttons and a foreign window rides no strip, and a header button answers both mouse buttons",
+      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-sidebar-touch.el"
+        }
+      ],
+      "falsifier": "a session line or a header button answers one mouse button only, or the agent window loses a button, or a foreign window rides the strip, or the sidebar header misses Закрыть",
+      "register": "fact",
+      "control": "sed -i 's/(define-key map \\[header-line mouse-3\\] command)//' payload/yeah-mobile/yeah/yeah-touch.el",
+      "waiver": null
     }
   ]
 }

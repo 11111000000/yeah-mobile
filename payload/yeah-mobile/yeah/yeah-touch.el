@@ -282,16 +282,37 @@ the tappable menu of the journal commands.")
               'mouse-face 'highlight
               'keymap (let ((map (make-sparse-keymap)))
                         (define-key map [header-line mouse-1] command)
+                        ;; The stylus of the walk of 2026-12-21 tapped
+                        ;; the strip and nothing happened: a pen tap on
+                        ;; the port can arrive as mouse-3, and the
+                        ;; global header-line mouse-3 (the screen
+                        ;; history) swallowed it.  A button answers on
+                        ;; both buttons and on the press itself.
+                        (define-key map [header-line mouse-3] command)
+                        (define-key map [header-line down-mouse-1] command)
                         map)))
 
+(defvar yeah-touch--agent-strip
+  '(("Сессии" . yeah-sidebar-toggle)
+    ("Ввод" . yeah-mobile-input-command)
+    ("Стоп" . yeah-journal-cancel-command)
+    ("Меню" . yeah-touch--journal-menu-open))
+  "The buttons of the agent window: only what manages THIS window.")
+
 (defun yeah-touch--header-strip ()
-  "Return the tool strip for a header line: every main action."
-  (mapconcat
-   (lambda (pair) (yeah-touch--header-button (car pair) (cdr pair)))
-   (if (memq (window-system) '(nil android))
-       yeah-touch--strip-items
-     (remove '("Назад" . winner-undo) yeah-touch--strip-items))
-   " "))
+  "Return the strip of the current window: what THIS window needs.
+The agent window carries its own four buttons; a foreign window
+carries none -- the buttons of one window must not ride in every
+window (the walk of 2026-12-21).  Surfaces that build their own
+header -- the splash, the settings, the sidebar, the composer --
+override the default and are never seen here."
+  (if (and (memq (window-system) '(nil android))
+           (derived-mode-p 'yeah-journal-mode))
+      (mapconcat
+       (lambda (pair) (yeah-touch--header-button (car pair) (cdr pair)))
+       yeah-touch--agent-strip
+       " ")
+    ""))
 
 (defconst yeah-touch--qwerty-cyrillic
   '((?й . "q") (?ц . "w") (?у . "e") (?к . "r") (?е . "t") (?н . "y")
@@ -415,9 +436,15 @@ nothing on the screen named it."
        (setq-default tool-bar-map (yeah-touch--build-tool-bar-map))
        (when (boundp 'tool-bar-position)
          (setopt tool-bar-position 'bottom))
-       (tool-bar-mode 1)
-       (when (frame-live-p (selected-frame))
-         (redraw-frame (selected-frame)))))
+      ;; The bar of the walk of 2026-12-21 stayed invisible with the
+      ;; map set and the mode on: the port builds its tool-bar view
+      ;; once, and a map that changed afterwards never re-renders.
+      ;; One full off-on cycle forces the port to build the view over
+      ;; the finished map.
+      (tool-bar-mode -1)
+      (tool-bar-mode 1)
+      (when (frame-live-p (selected-frame))
+        (redraw-frame (selected-frame)))))
     (yeah-touch--safe
      "header-strip"
      (lambda ()
@@ -439,12 +466,10 @@ nothing on the screen named it."
      (lambda ()
        (winner-mode 1)
        (setq touch-screen-enable-hscroll t)
-       (defun scroll-left (&optional _arg _set-margin) (winner-redo))
-       (defun scroll-right (&optional _arg _set-margin) (winner-undo))
-       (global-set-key [mode-line mouse-1] #'winner-undo)
-       (global-set-key [mode-line mouse-3] #'winner-redo)
-       (global-set-key [header-line mouse-1] #'winner-undo)
-       (global-set-key [header-line mouse-3] #'winner-redo)))
+      (defun scroll-left (&optional _arg _set-margin) (winner-redo))
+      (defun scroll-right (&optional _arg _set-margin) (winner-undo))
+      (global-set-key [mode-line mouse-1] #'winner-undo)
+      (global-set-key [mode-line mouse-3] #'winner-redo)))
     ;; 3. decorations, each guarded separately
     (yeah-touch--safe
      "mode-line"
