@@ -258,51 +258,90 @@ the answer has arrived."
      :body "Ответ готов — ход завершён."
      :urgency 'normal)))
 
-(defvar yeah-touch--panel-items
+(defvar yeah-touch--strip-items
   '(("Агент" . yeah-mobile-agent-command)
     ("Сессии" . yeah-sidebar-toggle)
     ("Ввод" . yeah-mobile-input-command)
-    ("Отправить" . yeah-mobile-send-command)
-    ("Стоп" . yeah-journal-cancel-command)
+    ("Меню" . yeah-touch--journal-menu-open)
     ("Назад" . winner-undo)
     ("Сплэш" . yeah-splash-show))
-  "The custom tool bar of the phone: every main action, one tap.
-The native `tool-bar-mode' never drew its buttons on the port, so
-the bar is plain Emacs text -- the same insert-button the splash
-taps -- in a one-line window at the top of the frame.  «Назад» is
-the screen history (winner-undo), as the walk asked.")
+  "The tool strip of the phone: every main action, one tap.
+It lives in the header line -- the one thing this port always
+renders; a side window of buttons and the native tool bar both
+stayed invisible on the phone (the walks of 2026-12-21, v0.41 and
+v0.42).  «Назад» is the screen history (winner-undo); «Меню» opens
+the tappable menu of the journal commands.")
 
-(defun yeah-touch--panel-render ()
-  "Render the one-line button strip into *Yeah панель*."
-  (let ((buffer (get-buffer-create "*Yeah панель*")))
+(defun yeah-touch--header-button (label command)
+  "Return the header-line segment LABEL that runs COMMAND on a tap."
+  (propertize (concat " " label " ")
+              'face '(:box (:line-width 1 :color "#3D3D6B"))
+              'mouse-face 'highlight
+              'keymap (let ((map (make-sparse-keymap)))
+                        (define-key map [header-line mouse-1] command)
+                        map)))
+
+(defun yeah-touch--header-strip ()
+  "Return the tool strip for a header line: every main action."
+  (mapconcat
+   (lambda (pair) (yeah-touch--header-button (car pair) (cdr pair)))
+   (if (memq (window-system) '(nil android))
+       yeah-touch--strip-items
+     (remove '("Назад" . winner-undo) yeah-touch--strip-items))
+   " "))
+
+(defun yeah-touch--journal-menu-open ()
+  "Open the tappable menu of the journal commands.
+The transient menu of the desktop needs a keyboard and a popup the
+port struggles with; the phone answers with buttons -- the same road
+as the profile question (the walk of 2026-12-21, v0.42)."
+  (interactive)
+  (let* ((groups '(("Ход" . (("Спросить" . yeah-journal-ask-command)
+                             ("Ввод" . yeah-journal-toggle-composer-command)
+                             ("Правка" . yeah-journal-steer-command)
+                             ("Стоп" . yeah-journal-cancel-command)))
+                   ("Просмотр" . (("Дальше" . yeah-journal-goto-next)
+                                  ("Раньше" . yeah-journal-goto-previous)
+                                  ("Обновить" . yeah-journal-refresh)
+                                  ("Вид" . yeah-journal-toggle-view)
+                                  ("Экспорт" . yeah-journal-export)
+                                  ("Diff" . yeah-journal-diff)))
+                   ("Прочее" . (("Спрятать" . yeah-journal-bury)))))
+         (answer nil)
+         (config (current-window-configuration))
+         (buffer (get-buffer-create "*Yeah меню*")))
     (with-current-buffer buffer
+      ;; the titles carry their own read-only property; the buttons
+      ;; ride beside them, so the whole render runs with the guard up
       (let ((inhibit-read-only t))
+        (setq buffer-read-only nil)
         (erase-buffer)
-        (dolist (pair yeah-touch--panel-items)
-          (insert-button
-           (car pair)
-           'face '(:height 1.0 :box (:line-width 1 :color "#3D3D6B"))
-           'mouse-face 'highlight
-           'action (lambda (_button)
-                     (interactive)
-                     (call-interactively (cdr pair))))
-          (insert "  ")))
-      (goto-char (point-min))
-      (setq buffer-read-only t
-            mode-line-format nil
-            header-line-format nil))
-    buffer))
-
-(defun yeah-touch--panel-show ()
-  "Show the one-line panel of buttons at the top of the frame."
-  (yeah-touch--panel-render)
-  (let ((buffer (get-buffer "*Yeah панель*")))
-    (unless (get-buffer-window buffer)
-      (display-buffer
-       buffer
-       '(display-buffer-in-side-window
-         (side . top) (slot . -100) (window-height . 1))))
-    buffer))
+        (insert "Меню журнала:\n\n")
+        (pcase-dolist (`(,title . ,commands) groups)
+          (insert (propertize (concat title "\n")
+                              'face '(:weight bold) 'read-only t))
+          (dolist (pair commands)
+            (insert-button
+             (concat "  " (car pair) "  ")
+             'face '(:height 1.2 :box (:line-width 1 :color "#3D3D6B"))
+             'mouse-face 'highlight
+             'action (lambda (_button)
+                       (setq answer (cdr pair))
+                       (kill-buffer buffer)
+                       (exit-recursive-edit)))
+            (insert " "))
+          (insert "\n\n"))
+        (insert (propertize "Ничего печатать не нужно -- нажмите действие."
+                            'face 'shadow))
+        (goto-char (point-min))
+        (setq buffer-read-only t)))
+    (switch-to-buffer buffer)
+    (unwind-protect
+        (recursive-edit)
+      (ignore-errors (kill-buffer buffer))
+      (set-window-configuration config))
+    (when answer
+      (call-interactively answer))))
 
 (defvar yeah-touch--active nil
   "Non-nil once the touch layer has been activated this session.")
@@ -328,10 +367,14 @@ nothing on the screen named it."
     ;;    bar is text now, the thing this port always renders, and it
     ;;    carries every main action plus «Назад» (the screen history).
     (yeah-touch--safe
-     "tool-bar"
+     "header-strip"
      (lambda ()
        (tool-bar-mode -1)
-       (yeah-touch--panel-show)))
+       (setq-default header-line-format
+                     '(:eval (yeah-touch--header-strip)))
+       (when (fboundp 'yeah-journal-menu)
+         (define-key yeah-journal-mode-map (kbd "?")
+                     #'yeah-touch--journal-menu-open))))
     (yeah-touch--safe
      "modifier-bar"
      (lambda () (modifier-bar-mode 1)))

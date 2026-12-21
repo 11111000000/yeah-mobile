@@ -105,16 +105,10 @@
       ;; way out but the tool bar, and the person who taps looks at
       ;; the buffer, not the bar (the walk of 2026-12-21, v0.41).
       (setq-local header-line-format
-                  (propertize " ← Назад на главную "
-                              'face 'link
-                              'mouse-face 'highlight
-                              'keymap (let ((map (make-sparse-keymap)))
-                                        (define-key map [header-line mouse-1]
-                                                    (lambda ()
-                                                      (interactive)
-                                                      (require 'yeah-splash)
-                                                      (yeah-splash-show)))
-                                        map)))
+                  (concat (yeah-touch--header-button
+                           "← Главная" #'yeah-splash-show)
+                          " "
+                          (yeah-touch--header-strip)))
       (let ((inhibit-read-only t))
         (erase-buffer)
         (setq-local text-conversion-style t)

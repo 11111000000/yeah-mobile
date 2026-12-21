@@ -9,6 +9,13 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.42 — 2026-12-21
+
+- The button strip lives in the header line of every screen now — Агент · Сессии · Ввод · Меню · Назад · Сплэш, always at the top: the header line is the one thing this port renders reliably («← Назад» appeared there), while the native tool bar and a side-window panel both stayed invisible.
+- The bottom «← Назад» duplicate in the provider wizard is gone: the header road home is the one road.
+- «?» inside the agent opens a tappable menu (Спросить, Ввод, Правка, Стоп, Просмотр, Прочее) instead of the transient that errored on the phone — every journal command is one tap now.
+- Installs as a regular update over v0.41 — the key and the sessions stay.
+
 ## v0.41 — 2026-12-21
 
 - Every screen is re-enterable now: the profile question («Выберите профиль сессии») kills its view whatever exits it — a stale read-only view used to turn every later «Открыть агента» into «Buffer is read-only».
