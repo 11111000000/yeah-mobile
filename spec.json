@@ -151,6 +151,27 @@
       "register": "fact",
       "control": "python3 scripts/break-apk-assets-control.py artifacts/yeah-mobile-v0.48-arm64.apk",
       "waiver": null
+    },
+    {
+      "id": "the-pinch-stops-at-the-walls",
+      "text": "The text scale of the phone stops at the walls: the pinch and the menu items Крупнее and Мельче cannot carry the transcript past 8 steps up or 4 steps down from the normal height, and the same gesture that pushed the text away brings it back",
+      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-pinch-text-scale-bounds.el"
+        }
+      ],
+      "falsifier": "an unbounded pinch still carries the text to a gigantic or a microscopic height, or an honest zoom inside the walls lands elsewhere than it was asked",
+      "register": "fact",
+      "control": "sed -i 's/yeah-touch-text-scale-max 8/yeah-touch-text-scale-max 1000/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "waiver": null
     }
   ]
 }
