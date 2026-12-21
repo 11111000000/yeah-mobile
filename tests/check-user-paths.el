@@ -334,9 +334,11 @@ Return non-nil when the tap happened."
     (yeah-check--note-nil "the stale view after the new question"
                           (get-buffer "*Yeah профиль*"))))
 
-;; P11: the tool strip lives in the header line: every main action
-;; one tap, «Назад» is the screen history, «Меню» the tappable menu.
-(let ((strip (yeah-touch--header-strip)))
+;; P11: the tool strip serves the window it is in: the agent window
+;; carries its own four buttons; a foreign window carries none.
+(let ((strip (with-temp-buffer
+               (setq major-mode 'yeah-journal-mode)
+               (yeah-touch--header-strip))))
   (let ((commands nil) (pos 0) (limit (length strip)))
     (while (< pos limit)
       (if (get-text-property pos 'keymap strip)
@@ -356,15 +358,16 @@ Return non-nil when the tap happened."
     (dolist (pair commands)
       (yeah-check--note-true (commandp (cdr pair))
                              (format "the strip %S: not a command" (car pair))))
-    (dolist (label '("Агент" "Сессии" "Ввод" "Меню" "Назад" "Сплэш"))
+    (dolist (label '("Сессии" "Ввод" "Стоп" "Меню"))
       (yeah-check--note-true (cl-find-if
                               (lambda (pair) (string= (car pair) label))
                               commands)
                              (format "the strip has no %S" label)))
-    (let ((back (cl-find-if
-                 (lambda (pair) (string= (car pair) "Назад")) commands)))
-      (yeah-check--note-equal "the strip «Назад»"
-                              (and back (cdr back)) #'winner-undo))))
+    (let ((foreign (with-temp-buffer
+                     (setq major-mode 'fundamental-mode)
+                     (yeah-touch--header-strip))))
+      (yeah-check--note-true "a foreign window rides the strip"
+                             (string-empty-p foreign)))))
 
 ;; the «Меню» strip button opens the tappable menu of the journal
 (let ((menu-ran nil))
