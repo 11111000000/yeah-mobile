@@ -9,6 +9,13 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.47 — 2026-12-21
+
+- The wizard repairs a broken settings file: when settings.el does not read — the unbalanced file of the walk answered «Открыть агента» with a bracket error, and the wizard answered «файл не менялся» — the wizard now writes a fresh file from the template with the typed key, and keeps the broken one as settings.el.broken-TIME.
+- The phone stops buzzing: the half-second refresh timer stays silent on a hidden frame and swallows an error in one beat — the error bell no longer rings every half second after the app is closed, until a force stop.
+- The header strip cannot break redisplay: an error inside it renders an empty strip, never an error loop.
+- Installs as a regular update over v0.46 — the key and the sessions stay.
+
 ## v0.46 — 2026-12-21
 
 - The session list answers a tap: a session opens where it is tapped — finger or stylus alike (the list answered only a keyboard RET, which the phone does not have, so the same session hung on the screen for ever).
