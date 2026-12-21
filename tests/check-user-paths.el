@@ -26,6 +26,7 @@
 (require 'button)
 (require 'winner)
 (require 'yeah)
+(require 'yeah-doctor-ui)
 (require 'yeah-splash)
 (require 'yeah-settings)
 (require 'yeah-touch)
@@ -396,6 +397,46 @@ Return non-nil when the tap happened."
   (yeah-check--note-equal "a style pass moved the tool bar"
                           (frame-parameter (selected-frame) 'tool-bar-position)
                           before))
+
+;; P13: the splash reads the stamped versions from the phone layout.
+;; The bootstrap puts the APK stamp at lib/yeah/version.el; the walk
+;; of 2026-12-22 saw «Сборка dev · Агент неизвестно» on a v0.48 phone
+;; because the splash looked beside lib/.  The check stages the file
+;; where the phone keeps it and walks the real load, not a variable
+;; defined by the test.
+(let ((version-dir (expand-file-name "lib/yeah" yeah-mobile-home)))
+  (make-directory version-dir t)
+  (with-temp-file (expand-file-name "version.el" version-dir)
+    (insert "(defconst yeah-mobile-version \"v0.48-check\")\n")
+    (insert "(defconst yeah-agent-version \"0.16.0-check\")\n")
+    (insert "(provide 'yeah-mobile-version)\n"))
+  (let ((line (yeah-splash--version-line)))
+    (yeah-check--note-true
+     "the splash lost the mobile build version"
+     (and (stringp line) (string-match-p "Сборка v0.48-check" line)))
+    (yeah-check--note-true
+     "the splash lost the agent version"
+     (and (stringp line) (string-match-p "Агент 0.16.0-check" line)))))
+
+;; P14: the doctor renders its whole report.  The walk of 2026-12-22
+;; died inside the tool bar probe -- «Symbol's value as variable is
+;; void: items» -- and every diagnostic after the probe was lost.
+(let ((report (condition-case err
+                  (yeah-doctor-ui--report)
+                (error
+                 (push (format "the doctor report died: %s"
+                               (error-message-string err))
+                       yeah-check--failures)
+                 nil))))
+  (let ((probe (and (listp report)
+                    (cl-find-if (lambda (check)
+                                  (equal (plist-get check :name)
+                                         "Tool bar frame"))
+                                report))))
+    (yeah-check--note-true
+     "the doctor lost the tool bar frame probe"
+     (and probe (string-match-p "map items"
+                                (plist-get probe :detail))))))
 
 ;; cleanup: the buffers of the walk, then the fake key
 (dolist (buffer (buffer-list))
