@@ -9,6 +9,13 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.49 — 2026-12-21
+
+- The splash names the build and the Agent again: the stamp rides at lib/yeah/version.el, where the bootstrap puts it, but the splash read it from beside lib/ since v0.41 — every release phone answered «Сборка dev · Агент неизвестно» while its APK carried both stamps. The user-paths gate stages the stamp where the phone keeps it now, so the gate walks the real load.
+- The diagnostics render to the end: the tool bar probe counted its items in a scope that closed before the frame line read them, and the doctor died with «Symbol's value as variable is void: items»; both probes ride in one scope now.
+- The doctor's «Tool bar» line answers the native bar again — it looked for the custom panel v0.41 removed and always asked for action on a healthy build.
+- Installs as a regular update over v0.48 — the key and the sessions stay.
+
 ## v0.48 — 2026-12-21
 
 - The build answers its artifact: the stage is born empty on every build, the APK carries a manifest written from the files it actually ships, and a new gate after signing checks the packaged APK itself — payload byte for byte, manifest, no nested layer, every elisp parses — before the build may say OK. v0.47 was built twice in one stage and the phone read the stale layer: «End of file during parsing» on every start.
