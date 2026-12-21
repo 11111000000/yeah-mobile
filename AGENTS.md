@@ -6,6 +6,33 @@ project is [11111000000/yeah](https://github.com/11111000000/yeah);
 the build method is math-coding: the goal and the claims live in
 `spec.json`, the waves in `waves/`, the plan in [PLAN.md](PLAN.md).
 
+## The working tree
+
+**The main checkout never leaves `main`.**  `/home/az/Projects/yeah-mobile`
+is one working tree shared by every agent and by the owner's terminal:
+a branch that moves under a running build or a running Emacs kills the
+process mid-read.  Branch work happens in `git worktree add` -- for
+example `git worktree add ~/.paseo/worktrees/<slug> -b fix/<name> main`
+-- and never in `git checkout` or `git switch` of this checkout.
+`main` merges, pushes, the releases and the installation run here,
+because this checkout stays on `main` forever.
+
+A worktree sees none of the untracked state the build needs: the
+compiled tree of Emacs and the NDK dependencies live in `build/`, the
+signing key in `keystore/`, the artifacts in `artifacts/`.  A worktree
+that builds links them in once, as symlinks to this checkout, instead
+of rebuilding Emacs from scratch:
+
+```sh
+ln -s /home/az/Projects/yeah-mobile/build build
+ln -s /home/az/Projects/yeah-mobile/keystore keystore
+ln -s /home/az/Projects/yeah-mobile/artifacts artifacts
+```
+
+The signing key is deliberately outside git and must never be
+regenerated: builds signed with a new key cannot update over the
+builds every installed phone already carries.
+
 ## The release of a build
 
 A build goes out only as a GitHub Release.  GitHub counts downloads of
