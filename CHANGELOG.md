@@ -9,6 +9,12 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.45 — 2026-12-21
+
+- The splash names the Agent beside the build: «Сборка v0.45 · Агент 0.16.0 · Emacs 31.1 …» — the person sees which kernel the payload carries without opening the doctor; the splash gate refuses a build whose version.el lost the agent stamp or whose splash stopped rendering it.
+- Updates work again: the payload manifest matches the files it lists — v0.41–v0.44 shipped a stale manifest and the updater honestly refused every update (default-safe did its job; a v0.44 phone was stuck on the last good payload until this build).
+- Installs as a regular update over v0.44 — the key and the sessions stay.
+
 ## v0.44 — 2026-12-21
 
 - Key combinations work with the Russian layout now: the letter rides the layout, the chord rides the position — Yeah Mobile translates each Cyrillic chord to the Latin key of the same physical spot (C-с becomes C-c, C-ц becomes C-w), so Ctrl/Meta chords from the modifier bar and from a physical keyboard fire in both layouts; plain Russian text carries no modifiers and stays text.

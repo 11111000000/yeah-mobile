@@ -153,8 +153,19 @@ cp "$HERE"/branding/icons/yeah-*.png assets/etc/images/yeah/
 # uncompressed: the loader expects to mmap the raw table.
 rm -f assets/directory-tree
 "$SRC/lib-src/asset-directory-tool" assets assets/directory-tree
-printf '(defconst yeah-mobile-version "%s" "Yeah Mobile release version.")\n(defconst yeah-mobile-built "%s" "The UTC date the build was made.")\n(provide (quote yeah-mobile-version))\n' \
-  "$VER" "$(date -u +%F)" > assets/yeah-mobile/yeah/version.el
+# The splash names the Agent beside the build: the version rides in the
+# header of the payload's yeah.el, and a payload without it cannot be
+# built -- a splash that names the build but not the agent hides the
+# one number a person compares against the parent's releases
+# (the request of 2026-12-21).
+AGENT_VER="$(sed -n 's/^;; Version: //p' "$PAYLOAD/yeah/yeah.el" | head -n1)"
+if [ -z "$AGENT_VER" ]; then
+  echo "ERROR: payload/yeah-mobile/yeah/yeah.el carries no ';; Version:' header" >&2
+  echo "The splash would name the build but not the agent; refusing to stamp." >&2
+  exit 1
+fi
+printf '(defconst yeah-mobile-version "%s" "Yeah Mobile release version.")\n(defconst yeah-agent-version "%s" "The version of the Yeah agent this payload carries.")\n(defconst yeah-mobile-built "%s" "The UTC date the build was made.")\n(provide (quote yeah-mobile-version))\n' \
+  "$VER" "$AGENT_VER" "$(date -u +%F)" > assets/yeah-mobile/yeah/version.el
 nix-shell -p zip --run "zip -qr $OUT/yeah-mobile-$VER-arm64.apk . -x resources.arsc -x assets/directory-tree && zip -q0 $OUT/yeah-mobile-$VER-arm64.apk resources.arsc assets/directory-tree" >/dev/null
 "$BT/zipalign" -f 4 "$OUT/yeah-mobile-$VER-arm64.apk" "$OUT/aligned.apk"
 nix-shell -p jdk17 --run "$BT/apksigner sign --ks $KEYSTORE --ks-pass pass:$KEYPASS --out $OUT/yeah-mobile-$VER-arm64.apk $OUT/aligned.apk" >/dev/null
