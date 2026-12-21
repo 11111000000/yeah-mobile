@@ -45,6 +45,27 @@
   "Function called with a session id when RET opens a session.
 Interactive use leaves it nil and opens through `yeah-product'.")
 
+(defvar yeah-sidebar--line-keymap
+  (let ((map (make-sparse-keymap)))
+    (define-key map [mouse-1] #'yeah-sidebar-open-at-event)
+    ;; The stylus of the walk of 2026-12-21 arrived as mouse-3 on the
+    ;; port, and a line bound to mouse-1 alone answered only a finger.
+    (define-key map [mouse-3] #'yeah-sidebar-open-at-event)
+    map)
+  "Keymap of a session line: a tap -- finger or stylus -- opens it.")
+
+(defun yeah-sidebar-open-at-event (event)
+  "Open the session line under the mouse EVENT.
+The command of a tap: the point of a mouse-3 click does not move
+first, so the position rides in the event."
+  (interactive "e")
+  (when-let* ((position (posn-point (event-end event)))
+              (buffer (window-buffer (posn-window (event-end event)))))
+    (with-current-buffer buffer
+      (save-excursion
+        (goto-char position)
+        (yeah-sidebar-open-session)))))
+
 (defun yeah-sidebar--open-session-1 (id)
   "Open session ID through this sidebar's opener or the product."
   (if (functionp yeah-sidebar--open)
@@ -114,6 +135,8 @@ CURRENT-P marks the session the journal is reading."
            (propertize when 'face 'yeah-faces-dimmed))))
     (propertize (concat text "\n")
                 'yeah-sidebar--id id
+                'keymap yeah-sidebar--line-keymap
+                'mouse-face 'highlight
                 'rear-nonsticky t)))
 
 (defun yeah-sidebar--render (buffer)
@@ -139,6 +162,19 @@ Return the number of sessions listed."
                      session (equal (plist-get session :id) current)))))
         (goto-char (point-min))))
     (length sessions)))
+
+(defun yeah-sidebar--header-button (label command)
+  "Return the sidebar header segment LABEL that runs COMMAND.
+The button answers a finger and a stylus alike: both mouse buttons
+and the press carry the command (the walk of 2026-12-21)."
+  (propertize (concat " " label " ")
+              'face '(:box (:line-width 1 :color "#3D3D6B"))
+              'mouse-face 'highlight
+              'keymap (let ((map (make-sparse-keymap)))
+                        (define-key map [header-line mouse-1] command)
+                        (define-key map [header-line mouse-3] command)
+                        (define-key map [header-line down-mouse-1] command)
+                        map)))
 
 (defun yeah-sidebar--buffer (&optional root)
   "Return the sidebar buffer for ROOT, creating it if needed."
@@ -243,6 +279,10 @@ stays closed -- navigation follows the person, not the other way."
   (setq buffer-read-only t)
   (setq header-line-format
         (list (propertize "Yeah sessions" 'face 'mode-line-emphasis)
+              "  "
+              (yeah-sidebar--header-button "Обновить" #'yeah-sidebar-refresh)
+              " "
+              (yeah-sidebar--header-button "Закрыть" #'yeah-sidebar-toggle)
               "  "
               (propertize "RET open · g · q"
                           'face 'shadow

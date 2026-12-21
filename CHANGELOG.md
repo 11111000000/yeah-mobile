@@ -9,6 +9,18 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.46 — 2026-12-21
+
+- The session list answers a tap: a session opens where it is tapped — finger or stylus alike (the list answered only a keyboard RET, which the phone does not have, so the same session hung on the screen for ever).
+- The sidebar carries its own «Обновить» and «Закрыть» buttons in its header line.
+- The strip stops following every window: the agent window keeps its own four buttons — Сессии, Ввод, Стоп, Меню — and a foreign window carries none; the splash, the settings, the composer and the sidebar keep their own headers.
+- The stylus is answered: every header button binds both mouse buttons and the press, and the global header-line winner binding that swallowed pen taps is gone (the strip buttons only worked by finger).
+- The native tool bar gets one full off-on cycle after the map is finished — the port builds its tool-bar view once, and v0.43–v0.45 stayed invisible on the phone despite the green doctor.
+- The doctor speaks text first and its verdict second, and carries a tool-bar probe: mode, position, frame lines and map items in one line — lines 0 with the mode on mean the frame holds no tool-bar window at all.
+- The ask follows the screen: «Ввод» takes the composer to the journal displayed in the window, not to whichever journal sits first in the buffer list — the second prompt of the walk of 2026-12-21 went to a session the screen was not showing, which is why its answer never appeared until the session was reopened.
+- Tapping a session in the sidebar switches the agent window to that session.
+- Installs as a regular update over v0.45 — the key and the sessions stay.
+
 ## v0.45 — 2026-12-21
 
 - The splash names the Agent beside the build: «Сборка v0.45 · Агент 0.16.0 · Emacs 31.1 …» — the person sees which kernel the payload carries without opening the doctor; the splash gate refuses a build whose version.el lost the agent stamp or whose splash stopped rendering it.
