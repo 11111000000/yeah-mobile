@@ -123,10 +123,22 @@ cd "$SRC"
 make
 
 STAGE="$BUILD/stage-$VER"
+# A reused stage is a stale stage: v0.47 was built twice in one stage
+# and the second cp -r nested the fixed payload inside the broken
+# layer (assets/yeah-mobile/yeah-mobile/...), so the phone read the
+# stale file and answered «End of file during parsing» on every start.
+# The stage is born empty, or the build does not run.
+if [ -d "$STAGE" ]; then
+  rm -rf "$STAGE"
+fi
 mkdir -p "$STAGE"
 cd "$STAGE"
 nix-shell -p unzip --run "unzip -qo $SRC/java/emacs-31.1-22-arm64-v8a.apk" >/dev/null
 cp -r "$PAYLOAD" assets/yeah-mobile
+if [ -d assets/yeah-mobile/yeah-mobile ]; then
+  echo "ERROR: assets/yeah-mobile/yeah-mobile/ exists: the payload nested instead of replacing a stale stage" >&2
+  exit 1
+fi
 mkdir -p assets/fonts
 cp "$HERE"/branding/fonts/*.ttf assets/fonts/
 
@@ -166,10 +178,20 @@ if [ -z "$AGENT_VER" ]; then
 fi
 printf '(defconst yeah-mobile-version "%s" "Yeah Mobile release version.")\n(defconst yeah-agent-version "%s" "The version of the Yeah agent this payload carries.")\n(defconst yeah-mobile-built "%s" "The UTC date the build was made.")\n(provide (quote yeah-mobile-version))\n' \
   "$VER" "$AGENT_VER" "$(date -u +%F)" > assets/yeah-mobile/yeah/version.el
+# The manifest answers the artifact, not the source: it is written
+# from the staged files themselves (payload + stamped version + the
+# CA bundle), so the phone verifies what it actually carries and a
+# stale layer cannot pass for a fresh one.
+( cd assets/yeah-mobile
+  find . -type f ! -name MANIFEST.sha256 -print0 | sort -z \
+    | xargs -0 sha256sum > MANIFEST.sha256 )
 nix-shell -p zip --run "zip -qr $OUT/yeah-mobile-$VER-arm64.apk . -x resources.arsc -x assets/directory-tree && zip -q0 $OUT/yeah-mobile-$VER-arm64.apk resources.arsc assets/directory-tree" >/dev/null
 "$BT/zipalign" -f 4 "$OUT/yeah-mobile-$VER-arm64.apk" "$OUT/aligned.apk"
 nix-shell -p jdk17 --run "$BT/apksigner sign --ks $KEYSTORE --ks-pass pass:$KEYPASS --out $OUT/yeah-mobile-$VER-arm64.apk $OUT/aligned.apk" >/dev/null
 nix-shell -p jdk17 --run "$BT/apksigner verify $OUT/yeah-mobile-$VER-arm64.apk" >/dev/null
+
+echo "== 4.7 apk assets: the artifact answers its sources =="
+python3 "$HERE/scripts/check-apk-assets.py" "$OUT/yeah-mobile-$VER-arm64.apk"
 
 echo "== 4.5 user paths: каждый основной путь тапается =="
 emacs -Q --batch -L "$PAYLOAD/yeah" -L "$PAYLOAD/gptel" \
