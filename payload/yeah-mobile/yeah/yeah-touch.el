@@ -162,8 +162,12 @@ inside a recursive edit, and the buttons leave it."
          (config (current-window-configuration))
          (buffer (get-buffer-create "*Yeah профиль*")))
     (with-current-buffer buffer
-      (erase-buffer)
+      ;; The writable comes first: the view of a previous question
+      ;; stays on the disk read-only, and an erase against it answered
+      ;; «Buffer is read-only» instead of a second question (the walk
+      ;; of 2026-12-21, v0.41).
       (setq buffer-read-only nil)
+      (erase-buffer)
       (insert "Выберите профиль сессии:\n\n")
       (dolist (choice choices)
         (insert-button
@@ -179,8 +183,14 @@ inside a recursive edit, and the buttons leave it."
       (goto-char (point-min))
       (setq buffer-read-only t))
     (switch-to-buffer buffer)
-    (recursive-edit)
-    (set-window-configuration config)
+    ;; Whatever exits the question -- a variant button, the system
+    ;; back, a quit -- the view never lingers read-only on the road:
+    ;; a lingering view turned every later open of the agent into the
+    ;; read-only error above.
+    (unwind-protect
+        (recursive-edit)
+      (ignore-errors (kill-buffer buffer))
+      (set-window-configuration config))
     (or answer "build")))
 
 (defun yeah-touch--tool-bar-item (map key label command icon)

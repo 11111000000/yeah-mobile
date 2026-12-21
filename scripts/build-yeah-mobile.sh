@@ -158,6 +158,11 @@ nix-shell -p zip --run "zip -qr $OUT/yeah-mobile-$VER-arm64.apk . -x resources.a
 nix-shell -p jdk17 --run "$BT/apksigner sign --ks $KEYSTORE --ks-pass pass:$KEYPASS --out $OUT/yeah-mobile-$VER-arm64.apk $OUT/aligned.apk" >/dev/null
 nix-shell -p jdk17 --run "$BT/apksigner verify $OUT/yeah-mobile-$VER-arm64.apk" >/dev/null
 
+echo "== 4.5 user paths: каждый основной путь тапается =="
+emacs -Q --batch -L "$PAYLOAD/yeah" -L "$PAYLOAD/gptel" \
+  -L "$PAYLOAD/compat" -L "$PAYLOAD/transient" -L "$PAYLOAD/nerd-icons" \
+  -l "$HERE/tests/check-user-paths.el"
+
 echo "== 5. splash gate: каждая сборка несёт splash =="
 python3 "$HERE/scripts/check-splash.py" "$OUT/yeah-mobile-$VER-arm64.apk" "$VER"
 

@@ -1,0 +1,345 @@
+;;; check-user-paths.el --- the main paths of the phone, tapped -*- lexical-binding: t; no-byte-compile: t -*-
+;;
+;; Copyright (C) 2026  Petr Kosov
+;;
+;; This file is part of Yeah.
+
+;;; Commentary:
+
+;; The walk of 2026-12-21 on the phone found three defects no unit
+;; test saw: two «Открыть агента» buttons on one screen, a profile
+;; question whose stale read-only view turned every second open of
+;; the agent into «Buffer is read-only», and a wizard whose only way
+;; home sat below the fold.  This check walks the main paths of the
+;; app the way the person does -- by tapping the real buttons of the
+;; real screens -- and holds the invariants of a reliable interface:
+;; every button carries an action, no screen names two buttons with
+;; one label, every screen has a visible road back and is
+;; re-enterable, the open of the agent is the whole screen with the
+;; cursor in the input, and a typed prompt reaches the journal.
+
+;; Exit codes: 0 -- every path walks; 1 -- something does not.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'button)
+(require 'yeah)
+(require 'yeah-splash)
+(require 'yeah-settings)
+(require 'yeah-touch)
+(require 'yeah-layout)
+(require 'yeah-compose)
+
+(defvar yeah-check--failures nil)
+
+(defun yeah-check--note-true (what value)
+  "Note a failure unless VALUE is non-nil."
+  (unless value
+    (push what yeah-check--failures)))
+
+(defun yeah-check--note-equal (what actual expected)
+  "Note a failure unless ACTUAL equals EXPECTED."
+  (unless (equal actual expected)
+    (push (format "%s: got %S, expected %S" what actual expected)
+          yeah-check--failures)))
+
+(defun yeah-check--note-nil (what value)
+  "Note a failure unless VALUE is nil."
+  (unless (null value)
+    (push (format "%s: not nil: %S" what value) yeah-check--failures)))
+
+(defun yeah-check--buttons (buffer)
+  "Return ((LABEL . ACTION) ...) of every button in BUFFER.
+The splash screens use `insert-button', whose buttons live in
+overlays, not in text properties -- the scan reads the overlays."
+  (let ((out nil))
+    (with-current-buffer buffer
+      (dolist (overlay (overlays-in (point-min) (point-max)))
+        (when (overlay-get overlay 'button)
+          (push (cons (string-trim
+                       (buffer-substring-no-properties
+                        (overlay-start overlay) (overlay-end overlay)))
+                      (overlay-get overlay 'action))
+                out))))
+    (nreverse out)))
+
+(defun yeah-check--labels (buffer)
+  "Return the button labels of BUFFER."
+  (mapcar #'car (yeah-check--buttons buffer)))
+
+(defun yeah-check--note-unique (buffer)
+  "Note a failure when BUFFER names two buttons with one label."
+  (let ((seen nil))
+    (dolist (label (yeah-check--labels buffer))
+      (when (member label seen)
+        (push (format "%S names two buttons with one label: %S"
+                      (buffer-name buffer) label)
+              yeah-check--failures))
+      (push label seen))))
+
+(defun yeah-check--note-touchable (buffer)
+  "Note a failure when a button of BUFFER carries no action."
+  (dolist (pair (yeah-check--buttons buffer))
+    (unless (functionp (cdr pair))
+      (push (format "%S: the button %S has no action"
+                    (buffer-name buffer) (car pair))
+            yeah-check--failures))))
+
+(defun yeah-check--tap (buffer label-contains)
+  "Press the first button of BUFFER whose label contains LABEL-CONTAINS.
+An empty pattern presses the first button of the buffer.
+Return non-nil when the tap happened."
+  (let ((pair (cl-find-if
+               (lambda (pair)
+                 (string-match-p (regexp-quote label-contains) (car pair)))
+               (yeah-check--buttons buffer))))
+    (if pair
+        (progn (funcall (cdr pair) (get-buffer buffer)) t)
+      (push (format "%S: no button matching %S"
+                    (buffer-name buffer) label-contains)
+            yeah-check--failures)
+      nil)))
+
+(defun yeah-check--counts (session type)
+  "Return how many records of TYPE the SESSION carries."
+  (cl-count-if
+   (lambda (record)
+     (equal (plist-get record :type) type))
+   (yeah-session-records session)))
+
+(defun yeah-check--splash ()
+  "Show the dashboard and return the splash buffer."
+  (yeah-splash-show)
+  (get-buffer "*splash*"))
+
+(defun yeah-check--opens-of (buffer)
+  "Return how many «Открыть агента» buttons BUFFER carries."
+  (cl-count-if
+   (lambda (pair) (string-match-p "Открыть агента" (car pair)))
+   (yeah-check--buttons buffer)))
+
+(defun yeah-check--tap-second-profile-variant ()
+  "Tap the second variant of the profile question."
+  (let* ((buffer (get-buffer "*Yeah профиль*"))
+         (buttons (and buffer
+                       (with-current-buffer buffer
+                         (cl-remove-if-not
+                          (lambda (overlay)
+                            (overlay-get overlay 'button))
+                          (overlays-in (point-min) (point-max)))))))
+    (when (cdr buttons)
+      (funcall (overlay-get (cadr buttons) 'action) (cadr buttons)))))
+
+;;;; the world of the walk: temp homes, then every path
+
+(defvar yeah-mobile-home (make-temp-file "yeah-paths-home-" t))
+(defvar yeah-mobile-settings
+  (expand-file-name "settings.el" yeah-mobile-home))
+(setq yeah-data-home (make-temp-file "yeah-paths-data-" t))
+(defvar gptel-api-key nil)
+(defvar gptel-backend nil)
+
+;; P1: the fresh splash of a phone without a key.
+(let ((splash (yeah-check--splash)))
+  (yeah-check--note-unique splash)
+  (yeah-check--note-touchable splash)
+  (yeah-check--note-equal "fresh splash open buttons"
+                          (yeah-check--opens-of splash) 1)
+  (yeah-check--note-true "fresh splash has «Настроить ключ»"
+                         (member "Настроить ключ" (yeah-check--labels splash))))
+
+;; P2: tap «Настроить ключ» -- the wizard picker with the road home.
+(yeah-check--tap (get-buffer "*splash*") "Настроить ключ")
+(let ((wizard (get-buffer "*Yeah мастер*")))
+  (yeah-check--note-true wizard "the wizard picker did not open")
+  (when wizard
+    (yeah-check--note-unique wizard)
+    (yeah-check--note-touchable wizard)
+    (yeah-check--note-true (buffer-local-value 'header-line-format wizard)
+                           "the wizard picker has no header road home")
+    (let ((keymap (get-text-property 0 'keymap
+                                     (buffer-local-value 'header-line-format wizard))))
+      (yeah-check--note-equal "the picker header road"
+                              (and keymap (lookup-key keymap [header-line mouse-1]))
+                              #'yeah-splash-show))))
+
+;; P3: tap the first provider -- the form: «Сохранить», «Назад», road.
+(yeah-check--tap (get-buffer "*Yeah мастер*") "")
+(let ((form (get-buffer "*Yeah мастер*")))
+  (yeah-check--note-true (member "Сохранить" (yeah-check--labels form))
+                         "the wizard form has no «Сохранить»")
+  (yeah-check--note-true (cl-find-if
+                          (lambda (pair) (string-match-p "Назад" (car pair)))
+                          (yeah-check--buttons form))
+                         "the wizard form has no «Назад»")
+  (yeah-check--note-true (buffer-local-value 'header-line-format form)
+                         "the wizard form has no header road home")
+  (with-current-buffer form
+    (let ((fence (cdr (assoc :key yeah-splash--wizard-fields))))
+      (goto-char (car fence))
+      (delete-region (car fence) (cdr fence))
+      (insert "test-key-123")))
+  (yeah-check--tap form "Сохранить"))
+
+;; P4: the wizard wrote and loaded the settings; the splash came back
+;; with the key configured and ONE open button.
+(yeah-check--note-true (file-exists-p yeah-mobile-settings)
+                       "the wizard wrote no settings.el")
+(yeah-check--note-true (and (stringp gptel-api-key)
+                            (not (string-empty-p gptel-api-key)))
+                       "the wizard left the key unset")
+(let ((splash (yeah-check--splash)))
+  (yeah-check--note-unique splash)
+  (yeah-check--note-equal "configured splash open buttons"
+                          (yeah-check--opens-of splash) 1))
+
+;; P5-P7: tap «Открыть агента» -- the whole screen; the same tap
+;; again; then wizard, back home, open again.  Every open ends with
+;; the cursor in the input.
+(cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t))
+          ((symbol-function 'yeah-product--choose-profile)
+           (lambda () "build")))
+  (yeah-check--tap (get-buffer "*splash*") "Открыть агента")
+  (let ((composer (yeah-layout-composer-window))
+        (main (yeah-layout--main-window))
+        (sidebar (get-buffer-window "*Yeah Sidebar*")))
+    (yeah-check--note-true (window-live-p main) "the open left no main window")
+    (when main
+      (yeah-check--note-true (with-current-buffer (window-buffer main)
+                               (derived-mode-p 'yeah-journal-mode))
+                             "the main window is not the transcript"))
+    (yeah-check--note-true (window-live-p sidebar)
+                           "the open left no sidebar window")
+    (yeah-check--note-true (window-live-p composer)
+                           "the open left no composer window")
+    (yeah-check--note-true (eq (selected-window) composer)
+                           "the cursor is not in the input"))
+  (yeah-check--tap (get-buffer "*splash*") "Открыть агента")
+  (let ((composer (yeah-layout-composer-window)))
+    (yeah-check--note-true (window-live-p composer)
+                           "the second open left no composer window")
+    (yeah-check--note-true (eq (selected-window) composer)
+                           "the second open left the cursor outside the input"))
+  (yeah-check--tap (get-buffer "*splash*") "Провайдер и модели")
+  (let ((wizard (get-buffer "*Yeah мастер*")))
+    (yeah-check--note-true wizard
+                           "the wizard did not open from the configured splash")
+    (when wizard
+      (let ((keymap (get-text-property 0 'keymap
+                                       (buffer-local-value 'header-line-format wizard))))
+        (yeah-check--note-equal "the wizard header road"
+                                (and keymap
+                                     (lookup-key keymap [header-line mouse-1]))
+                                #'yeah-splash-show))))
+  (yeah-splash-show)
+  (yeah-check--tap (get-buffer "*splash*") "Открыть агента")
+  (let ((composer (yeah-layout-composer-window)))
+    (yeah-check--note-true (window-live-p composer)
+                           "the third open left no composer window")
+    (yeah-check--note-true (eq (selected-window) composer)
+                           "the third open left the cursor outside the input"))
+  ;; P8: a typed prompt reaches the journal of the session.
+  (let* ((project default-directory)
+         (session-id (plist-get
+                      (car (last (yeah-sessions-index
+                                  (yeah-product-session-root project))))
+                      :id))
+         (session-buffer (yeah-product-open
+                          project
+                          (lambda (_prompt callback)
+                            (funcall callback "the answer"))
+                          #'yeah-approval-policy-decision
+                          nil nil nil "build" session-id t))
+         (session (with-current-buffer session-buffer
+                    (yeah-control-session yeah-product--control)))
+         (before (yeah-check--counts session "user-message")))
+    ;; the resume already opened the input of this session: send now
+    (let ((composer (yeah-layout-composer-window)))
+      (yeah-check--note-true (window-live-p composer)
+                             "the resumed open left no composer window")
+      (when (window-live-p composer)
+        (with-current-buffer (window-buffer composer)
+          (erase-buffer)
+          (insert "проверка пути отправки")
+          (yeah-compose-send)))
+      (sit-for 1.5)
+      ;; the kernel may nudge a stray first answer and re-ask, so the
+      ;; journal carries at least one user-message and an assistant
+      ;; message by the end
+      (yeah-check--note-true
+       (>= (yeah-check--counts session "user-message") (1+ before))
+       "the sent prompt never reached the journal")
+      (yeah-check--note-true
+       (>= (yeah-check--counts session "assistant-message") 1)
+       "the provider answer never became an assistant message"))))
+
+;; P9: the settings screen and its road home.
+(yeah-check--tap (get-buffer "*splash*") "Настройки")
+(let ((settings (get-buffer "*Yeah настройки*")))
+  (yeah-check--note-true settings "the settings screen did not open")
+  (when settings
+    (yeah-check--note-unique settings)
+    (yeah-check--note-touchable settings)
+    (yeah-check--note-true (buffer-local-value 'header-line-format settings)
+                           "the settings screen has no header road home")
+    (let ((keymap (get-text-property 0 'keymap
+                                     (buffer-local-value 'header-line-format settings))))
+      (yeah-check--note-true
+       (and keymap (commandp (lookup-key keymap [header-line mouse-1])))
+       "the settings header road is not a command"))
+    (yeah-splash-show)
+    (yeah-check--note-true (get-buffer "*splash*")
+                           "the settings road home landed nowhere")))
+
+;; P10: the profile question of the phone is re-enterable: exited
+;; without an answer, it answers the default and never leaves a stale
+;; read-only view behind.
+(cl-letf (((symbol-function 'recursive-edit) (lambda (&optional _level) nil))
+          ((symbol-function 'exit-recursive-edit) (lambda (&rest _) nil)))
+  (let ((answer (yeah-touch--choose-profile)))
+    (yeah-check--note-equal "the unanswered profile question" answer "build")
+    (yeah-check--note-nil "the unanswered profile view"
+                          (get-buffer "*Yeah профиль*"))))
+(cl-letf (((symbol-function 'recursive-edit)
+           (lambda (&optional _level)
+             (yeah-check--tap-second-profile-variant)))
+          ((symbol-function 'exit-recursive-edit) (lambda (&rest _) nil)))
+  (let ((answer (yeah-touch--choose-profile)))
+    (yeah-check--note-equal "the tapped profile variant" answer "plan")
+    (yeah-check--note-nil "the answered profile view"
+                          (get-buffer "*Yeah профиль*"))))
+(let ((stale (get-buffer-create "*Yeah профиль*")))
+  (with-current-buffer stale
+    (erase-buffer)
+    (insert "старый вопрос")
+    (setq buffer-read-only t)))
+(cl-letf (((symbol-function 'recursive-edit) (lambda (&optional _level) nil))
+          ((symbol-function 'exit-recursive-edit) (lambda (&rest _) nil)))
+  (let ((answer (yeah-touch--choose-profile)))
+    (yeah-check--note-equal "the question after a stale view" answer "build")
+    (yeah-check--note-nil "the stale view after the new question"
+                          (get-buffer "*Yeah профиль*"))))
+
+;; cleanup: the buffers of the walk, then the fake key
+(dolist (buffer (buffer-list))
+  (when (and (buffer-live-p buffer)
+             (or (with-current-buffer buffer
+                   (derived-mode-p 'yeah-journal-mode))
+                 (with-current-buffer buffer
+                   (derived-mode-p 'yeah-compose-mode))
+                 (with-current-buffer buffer
+                   (derived-mode-p 'yeah-sidebar-mode))
+                 (string-match-p "\\`\\*Yeah" (buffer-name buffer))))
+    (ignore-errors (kill-buffer buffer))))
+(setq gptel-api-key nil
+      gptel-backend nil)
+
+(dolist (failure yeah-check--failures)
+  (message "user-paths: %s" failure))
+(if yeah-check--failures
+    (kill-emacs 1)
+  (message "user-paths: every main path walked green")
+  (kill-emacs 0))
+
+;;; check-user-paths.el ends here
