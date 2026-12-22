@@ -816,6 +816,14 @@ the agent setup failed, on the screen the person returns to."
 			'face '(:height 0.9)) "\n")
     (insert (propertize "© 2026 Пётр Косов · Yeah · Apache 2.0"
 			'face '(:height 0.9))))
+  ;; The dashboard opens at its top: the logo is the first thing
+  ;; the person names, and a small screen that starts at the bottom
+  ;; of the render answers with a screen the person cannot
+  ;; recognize (the walk of 2026-12-22 -- the start showed the key
+  ;; note, not the logo).
+  (goto-char (point-min))
+  (when (window-live-p (selected-window))
+    (set-window-start (selected-window) (point-min)))
   (setq buffer-read-only t))
 
 (defun yeah-splash-run ()
