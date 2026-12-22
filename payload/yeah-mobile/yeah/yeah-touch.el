@@ -30,9 +30,63 @@
 
 (require 'cl-lib)
 (require 'easymenu)
+(require 'face-remap)
 (require 'subr-x)
 
 (declare-function yeah-journal-cancel-command "yeah-journal" ())
+
+(defgroup yeah-touch nil
+  "The touch layer of the Yeah Mobile UI."
+  :group 'yeah)
+
+(defcustom yeah-touch-text-scale-min -4
+  "The smallest text scale the zoom of the phone may reach.
+-4 is about half the normal height (`text-scale-mode-step' of 1.2
+to the power of -4); anything smaller stops being a text a person
+can read back to a normal size with the pinch it came from."
+  :type 'integer
+  :group 'yeah-touch)
+
+(defcustom yeah-touch-text-scale-max 8
+  "The largest text scale the zoom of the phone may reach.
+8 is about four times the normal height; anything larger turns one
+line of the transcript into a screen, and the pinch loses its road
+back (the walk of 2026-12-22: two careless fingers put the
+transcript at a gigantic or a microscopic height)."
+  :type 'integer
+  :group 'yeah-touch)
+
+(defvar yeah-touch--clamping nil
+  "Non-nil while the clamp itself runs `text-scale-set'.
+The clamp sits on `text-scale-set' with an advice, and the advice
+hears the clamp's own call too -- without this flag the clamp
+would answer itself forever.")
+
+(defun yeah-touch--clamp-text-scale (&rest _)
+  "Clamp this buffer's text scale into the phone's bounds.
+The built-in pinch of the port multiplies the scale with no bound,
+and the menu items Крупнее and Мельче walk the same road.  The
+clamp sits on `text-scale-set' -- the one road every zoom of the
+phone takes -- and answers an out-of-bounds amount with the bound
+itself, so the zoom stops at the wall and the same gesture that
+put the text away brings it back."
+  (when (and (not yeah-touch--clamping)
+             text-scale-mode
+             (numberp text-scale-mode-amount))
+    (let ((yeah-touch--clamping t)
+          (amount text-scale-mode-amount))
+      (cond
+       ((< amount yeah-touch-text-scale-min)
+        (text-scale-set yeah-touch-text-scale-min))
+       ((> amount yeah-touch-text-scale-max)
+        (text-scale-set yeah-touch-text-scale-max))))))
+
+(defun yeah-touch--install-zoom-clamp ()
+  "Put the text-scale clamp on `text-scale-set', once.
+`advice-add' with the same function and the same place replaces
+the old advice, so an activation that runs again after a new frame
+answers nothing and adds nothing."
+  (advice-add 'text-scale-set :after #'yeah-touch--clamp-text-scale))
 
 (defun yeah-mobile--journal-buffer ()
   "Return a live Yeah journal buffer, the selected one first."
@@ -501,6 +555,10 @@ nothing on the screen named it."
      (lambda ()
        (pixel-scroll-precision-mode 1)
        (setq touch-screen-precision-scroll t)))
+    (yeah-touch--safe
+     "zoom-clamp"
+     (lambda ()
+       (yeah-touch--install-zoom-clamp)))
     (yeah-touch--safe
      "context-menu"
      (lambda ()
