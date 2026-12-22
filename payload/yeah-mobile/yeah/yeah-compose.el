@@ -87,8 +87,14 @@ called again (wave i104)."
 (defvar yeah-compose--send-keymap
   (let ((map (make-sparse-keymap)))
     (define-key map [header-line mouse-1] #'yeah-compose-send)
+    (define-key map [header-line mouse-3] #'yeah-compose-send)
+    (define-key map [header-line down-mouse-1] #'yeah-compose-send)
     map)
-  "Keymap of the Send button in the composer's header line.")
+  "Keymap of the Send button in the composer's header line.
+The button answers every pointer the phone carries -- the finger
+presses down-mouse-1 first and the stylus answers mouse-3 -- one
+pointer that answers one button only is a button half the phone
+cannot press.")
 
 (defun yeah-compose--buffer-name (session kind)
   "Return the buffer name of the SESSION composer of KIND."
@@ -99,27 +105,28 @@ called again (wave i104)."
 
 (defun yeah-compose--send-button ()
   "Return the Send button of the composer's header line.
-The button does what C-c C-c does; its label stays readable text
-when the icon package is absent, and the key hint stays beside it."
-  (propertize (yeah-faces-label 'success "Send")
-              'keymap yeah-compose--send-keymap
-              'mouse-face 'highlight
-              'help-echo "Send the prompt (C-c C-c)"))
+The button does what C-c C-c does, and says so in plain words: the
+label is the verb the person wants -- Отправить -- right-aligned at
+the edge of the input window, because a phone has no keyboard to
+press the key with."
+  (yeah-touch--button "Отправить" #'yeah-compose-send
+                      "Отправить промпт (C-c C-c)"))
 
 (defun yeah-compose--header ()
   "Return the header line for the current composer."
   (let ((kind (if (eq yeah-compose--kind :steering) "Steering" "New prompt"))
         (file (plist-get yeah-compose--context :file))
         (buffer (plist-get yeah-compose--context :buffer)))
-    (list
-     (yeah-compose--send-button)
+    (concat
      (propertize (format "Yeah %s" kind) 'face 'mode-line-emphasis)
      (when file
        (concat "  " (yeah-compose--pill 'file "file" file)))
      (when buffer
        (concat "  " (yeah-compose--pill 'buffer "buffer" buffer)))
-     (concat "  " (propertize "C-c C-c send · C-c C-k cancel"
-                               'face 'help-key-binding)))))
+     (yeah-touch--right-align-space 14)
+     (yeah-compose--send-button)
+     " "
+     (yeah-touch--button "✕" #'yeah-compose-cancel "Отменить ввод"))))
 
 (defun yeah-compose--pill (kind label value)
   "Return one context pill: the semantic KIND, its LABEL and the VALUE.

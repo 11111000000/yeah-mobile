@@ -357,6 +357,65 @@ the tappable menu of the journal commands.")
                         (define-key map [header-line down-mouse-1] command)
                         map)))
 
+(defvar yeah-touch--menu-editing nil
+  "Non-nil while the journal menu sits in its recursive edit.
+The ✕ of the menu answers the edit: a screen that is a recursive
+edit closes by ending the edit, not by burying the buffer.")
+
+(defun yeah-touch--close-keymap (command)
+  "Return the keymap of a header button answering every pointer.
+The stylus answers mouse-3, the finger presses down-mouse-1 first --
+one pointer that answers one button only is a button half the phone
+cannot press (the walk of 2026-12-21)."
+  (let ((map (make-sparse-keymap)))
+    (define-key map [header-line mouse-1] command)
+    (define-key map [header-line mouse-3] command)
+    (define-key map [header-line down-mouse-1] command)
+    map))
+
+(defun yeah-touch--close-screen ()
+  "Close the current screen the way the screen kind closes.
+A Yeah screen of the phone is an overlay over the agent screen: the
+composer hides, the journal returns to the launch board, the menu
+ends its edit, and every other screen buries itself -- the window
+history (winner-mode rides the touch layer) answers the road back."
+  (interactive)
+  (cond
+   ((derived-mode-p 'yeah-compose-mode)
+    (yeah-compose-cancel))
+   ((derived-mode-p 'yeah-journal-mode)
+    (yeah-splash-show))
+   (yeah-touch--menu-editing
+    (exit-recursive-edit))
+   (t
+    (quit-window nil (selected-window)))))
+
+(defun yeah-touch--button (label command &optional help)
+  "Return LABEL as one header button running COMMAND."
+  (propertize label
+              'face '(:box (:line-width 1 :color "#3D3D6B"))
+              'mouse-face 'highlight
+              'help-echo (or help label)
+              'keymap (yeah-touch--close-keymap command)))
+
+(defun yeah-touch--right-align-space (columns)
+  "Return the space that ends COLUMNS short of the right edge.
+What follows the space sits at the right border of the header
+line -- the touch road to a button the keyboard never reaches."
+  (propertize " " 'display `((space :align-to (- right ,columns)))))
+
+(defun yeah-touch--close-button (&optional command label columns)
+  "Return the right-aligned close segment of a window's header line.
+LABEL defaults to ✕; COMMAND defaults to closing the screen the way
+`yeah-touch--close-screen' closes it; COLUMNS defaults to 3 -- the
+room the ✕ keeps from the right border.  The touch interface closes
+each screen from itself, not from a keyboard."
+  (concat
+   (yeah-touch--right-align-space (or columns 3))
+   (yeah-touch--button (or label "✕")
+                       (or command #'yeah-touch--close-screen)
+                       "Закрыть экран")))
+
 (defvar yeah-touch--agent-strip
   '(("Сессии" . yeah-sidebar-toggle)
     ("Ввод" . yeah-mobile-input-command)
@@ -377,11 +436,13 @@ override the default and are never seen here."
   (condition-case nil
       (if (and (memq (window-system) '(nil android))
                (derived-mode-p 'yeah-journal-mode))
-          (mapconcat
-           (lambda (pair)
-             (yeah-touch--header-button (car pair) (cdr pair)))
-           yeah-touch--agent-strip
-           " ")
+          (concat
+           (mapconcat
+            (lambda (pair)
+              (yeah-touch--header-button (car pair) (cdr pair)))
+            yeah-touch--agent-strip
+            " ")
+           (yeah-touch--close-button #'yeah-splash-show nil 3))
         "")
     (error "")))
 
@@ -466,8 +527,17 @@ as the profile question (the walk of 2026-12-21, v0.42)."
         (goto-char (point-min))
         (setq buffer-read-only t)))
     (switch-to-buffer buffer)
+    ;; The header carries the close of the screen: the menu is a
+    ;; recursive edit, and the ✕ ends the edit the way a button press
+    ;; ends the screen on the phone.
+    (setq-local header-line-format
+                (concat (yeah-touch--header-button
+                         "Закрыть" #'exit-recursive-edit)
+                        (yeah-touch--close-button
+                         #'exit-recursive-edit nil 3)))
     (unwind-protect
-        (recursive-edit)
+        (let ((yeah-touch--menu-editing t))
+          (recursive-edit))
       (ignore-errors (kill-buffer buffer))
       (set-window-configuration config))
     (when answer

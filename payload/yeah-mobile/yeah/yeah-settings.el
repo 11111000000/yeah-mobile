@@ -108,7 +108,9 @@
                   (concat (yeah-touch--header-button
                            "← Главная" #'yeah-splash-show)
                           " "
-                          (yeah-touch--header-strip)))
+                          (yeah-touch--header-strip)
+                          (yeah-touch--close-button
+                           #'yeah-splash-show nil 3)))
       (let ((inhibit-read-only t))
         (erase-buffer)
         (setq-local text-conversion-style t)
