@@ -194,12 +194,14 @@ echo "== 4.7 apk assets: the artifact answers its sources =="
 python3 "$HERE/scripts/check-apk-assets.py" "$OUT/yeah-mobile-$VER-arm64.apk"
 
 echo "== 4.5 user paths: каждый основной путь тапается =="
-emacs -Q --batch -L "$PAYLOAD/yeah" -L "$PAYLOAD/gptel" \
+# The checks read branding/ and tests/ from the project root, and the
+# script already cd-ed into the stage: run them from $HERE.
+( cd "$HERE" && emacs -Q --batch -L "$PAYLOAD/yeah" -L "$PAYLOAD/gptel" \
   -L "$PAYLOAD/compat" -L "$PAYLOAD/transient" -L "$PAYLOAD/nerd-icons" \
-  -l "$HERE/tests/check-user-paths.el"
+  -l "$HERE/tests/check-user-paths.el" )
 
 echo "== 4.6 chords: аккорды переживают русскую раскладку =="
-emacs -Q --batch -L "$PAYLOAD/yeah" -l "$HERE/tests/check-chord-translation.el"
+( cd "$HERE" && emacs -Q --batch -L "$PAYLOAD/yeah" -l "$HERE/tests/check-chord-translation.el" )
 
 echo "== 5. splash gate: каждая сборка несёт splash =="
 python3 "$HERE/scripts/check-splash.py" "$OUT/yeah-mobile-$VER-arm64.apk" "$VER"
