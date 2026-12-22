@@ -499,7 +499,9 @@ between them.")
               (concat (yeah-touch--header-button
                        "← Главная" #'yeah-splash-show)
                       " "
-                      (yeah-touch--header-strip)))
+                      (yeah-touch--header-strip)
+                      (yeah-touch--close-button
+                       #'yeah-splash-show nil 3)))
   (let ((inhibit-read-only t))
     (erase-buffer)
     (setq-local text-conversion-style t)
@@ -747,6 +749,10 @@ ERROR-TEXT, when non-nil, rides under the version line: the reason
 the agent setup failed, on the screen the person returns to."
   (interactive)
   (switch-to-buffer (get-buffer-create "*splash*"))
+  ;; The dashboard closes to the agent: even the launch board answers
+  ;; the touch contract -- every window carries its own close.
+  (setq-local header-line-format
+              (yeah-touch--close-button #'yeah-mobile-agent-command nil 3))
   (let ((inhibit-read-only t)
         (key (yeah-splash--key-present-p)))
     (erase-buffer)

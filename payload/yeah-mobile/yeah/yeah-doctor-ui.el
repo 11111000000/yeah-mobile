@@ -322,7 +322,11 @@ CHECKS are the diagnostics that were run."
       (let ((inhibit-read-only t))
         (erase-buffer)
         (insert (yeah-doctor-ui--render checks)))
-      (goto-char (point-min)))
+      (goto-char (point-min))
+      (setq-local header-line-format
+                  (concat "Yeah Doctor"
+                          (yeah-touch--close-button
+                           #'quit-window nil 3))))
     ;; the report is read whole: it takes the main window instead of
     ;; sharing it with scratch -- on a 24-row terminal the bottom
     ;; window showed three checks of eleven

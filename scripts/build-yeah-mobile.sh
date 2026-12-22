@@ -176,7 +176,7 @@ if [ -z "$AGENT_VER" ]; then
   echo "The splash would name the build but not the agent; refusing to stamp." >&2
   exit 1
 fi
-printf '(defconst yeah-mobile-version "%s" "Yeah Mobile release version.")\n(defconst yeah-agent-version "%s" "The version of the Yeah agent this payload carries.")\n(defconst yeah-mobile-built "%s" "The UTC date the build was made.")\n(provide (quote yeah-mobile-version))\n' \
+printf ';;; version.el --- the build and the agent stamps -*- lexical-binding: t; -*-\n(defconst yeah-mobile-version "%s" "Yeah Mobile release version.")\n(defconst yeah-agent-version "%s" "The version of the Yeah agent this payload carries.")\n(defconst yeah-mobile-built "%s" "The UTC date the build was made.")\n(provide (quote yeah-mobile-version))\n' \
   "$VER" "$AGENT_VER" "$(date -u +%F)" > assets/yeah-mobile/yeah/version.el
 # The manifest answers the artifact, not the source: it is written
 # from the staged files themselves (payload + stamped version + the

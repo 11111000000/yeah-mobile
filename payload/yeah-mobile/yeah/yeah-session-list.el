@@ -157,7 +157,12 @@ ON-OPEN is called with the id of a selected session."
       (yeah-session-list-mode)
       (setq yeah-session-list--root (file-truename (directory-file-name root))
             yeah-session-list--open on-open)
-      (yeah-session-list--populate sessions))
+      (yeah-session-list--populate sessions)
+      ;; The tabulated header carries the columns; the ✕ rides beside
+      ;; them at the right border, because the phone has no `q'.
+      (setq header-line-format
+            (concat header-line-format
+                    (yeah-touch--close-button#'quit-window nil  3))))
     (yeah-layout-show buffer t)
     buffer))
 
