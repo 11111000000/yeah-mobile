@@ -144,12 +144,54 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "python3 scripts/check-apk-assets.py artifacts/yeah-mobile-v0.48-arm64.apk"
+          "spec": "python3 scripts/check-apk-assets.py artifacts/yeah-mobile-v0.49-arm64.apk"
         }
       ],
       "falsifier": "an APK whose asset differs from the payload of the repository by one byte, whose manifest does not answer its files, whose payload is nested inside a stale layer, or whose elisp does not parse",
       "register": "fact",
-      "control": "python3 scripts/break-apk-assets-control.py artifacts/yeah-mobile-v0.48-arm64.apk",
+      "control": "python3 scripts/break-apk-assets-control.py artifacts/yeah-mobile-v0.49-arm64.apk",
+      "waiver": null
+    },
+    {
+      "id": "the-splash-versions-ride-the-phone-layout",
+      "text": "the splash reads the stamped version.el from the payload layout the bootstrap writes (lib/yeah/version.el) and names both the mobile build and the Agent; the user-paths walk stages the stamp where the phone keeps it and walks the real load, never a variable the test defines",
+      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-user-paths.el"
+        }
+      ],
+      "falsifier": "the splash falls back to «Сборка dev · Агент неизвестно» on a phone whose APK carries the stamp, or the check passes by defining the version variable instead of loading the file",
+      "register": "fact",
+      "control": "sed -i 's#lib/yeah/version.el#yeah/version.el#' payload/yeah-mobile/yeah/yeah-splash.el",
+      "waiver": null
+    },
+    {
+      "id": "the-doctor-renders-its-tool-bar-probe",
+      "text": "the doctor report renders to the end: both tool bar probes count the map items inside one scope, and the «Tool bar» line answers the native bar's mode and items instead of the custom panel v0.41 removed",
+      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-user-paths.el"
+        }
+      ],
+      "falsifier": "the report dies with «Symbol's value as variable is void: items», or the tool bar line reports the removed panel and cries wolf on a healthy build",
+      "register": "fact",
+      "control": "sed -i 's/(items 0))/)/' payload/yeah-mobile/yeah/yeah-doctor-ui.el",
       "waiver": null
     }
   ]
