@@ -160,12 +160,16 @@ fix).  PNG only: `tool-bar-local-item' builds its candidates from
 XPM, PBM and XBM only -- with it the images resolve to nil and the
 bar draws six invisible buttons, which is exactly the empty bar of
 v0.32.  The spec is explicit, so the PNG is the one thing it looks
-for."
+for.  Both branches return an `(image ...)' spec, the shape the
+native tool bar tests with `imagep' before drawing a button: a bare
+`:type'/`:file' plist is not an image and every item that carries
+one is silently skipped."
   (or (let ((file (expand-file-name
                    (concat "yeah-mobile/lib/yeah/icons/" name ".png")
                    user-emacs-directory)))
         (and (file-exists-p file)
-             (list :type 'png :file file :ascent 'center)))
+             (find-image (list (list :type 'png :file file
+                                     :ascent 'center)))))
       (find-image (list (list :type 'png
                               :file (concat "yeah/" name ".png")
                               :ascent 'center)))))

@@ -398,6 +398,39 @@ Return non-nil when the tap happened."
                           (frame-parameter (selected-frame) 'tool-bar-position)
                           before))
 
+;; P12b: the payload branch of the icon lookup must hand the native bar
+;; a real image object.  The v0.50 phone showed an empty tool bar while
+;; the check above stayed green: the payload PNGs resolved to a bare
+;; `(:type png :file ...)' plist, which `imagep' rejects in the display
+;; engine, so all seven items were skipped.  Stage the icons where the
+;; phone keeps them and inspect the map the display engine receives.
+(let* ((home (file-name-as-directory (make-temp-file "yeah-toolbar-" t)))
+       (icons (expand-file-name "yeah-mobile/lib/yeah/icons/" home))
+       (user-emacs-directory home)
+       (names '("yeah-agent" "yeah-sessions" "yeah-compose" "yeah-send"
+                "yeah-stop" "yeah-menu" "yeah-splash")))
+  (make-directory icons t)
+  (dolist (name names)
+    (copy-file (expand-file-name (concat "branding/icons/" name ".png")
+                                 default-directory)
+               (expand-file-name (concat name ".png") icons)
+               t))
+  (unwind-protect
+      (let ((map (yeah-touch--build-tool-bar-map))
+            (seen 0))
+        (map-keymap
+         (lambda (key binding)
+           (setq seen (1+ seen))
+           (let ((image (plist-get (nthcdr 3 binding) :image)))
+             (yeah-check--note-true
+              (format "the tool bar %S handed a non-image to the renderer: %S"
+                      key image)
+              (imagep image))))
+         map)
+        (yeah-check--note-equal "the staged tool bar lost its image items"
+                                seen (length names)))
+    (delete-directory home t)))
+
 ;; P13: the splash reads the stamped versions from the phone layout.
 ;; The bootstrap puts the APK stamp at lib/yeah/version.el; the walk
 ;; of 2026-12-22 saw «Сборка dev · Агент неизвестно» on a v0.48 phone
