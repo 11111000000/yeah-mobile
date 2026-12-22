@@ -130,7 +130,8 @@
 
   ;; 5. One question to the live model; the answer must land in the
   ;;    journal the person reads.
-  (message "day: control=%S failures=%S" (not (null control)) (length yeah-day--failures))
+  (message "day: control=%S failures=%S"
+           (not (null control)) (length yeah-day--failures))
   (when (and control (not yeah-day--failures))
     (condition-case err
         (progn
@@ -149,15 +150,17 @@
                  (answers
                   (cl-remove-if-not
                    (lambda (record)
-                     (and (equal "message" (plist-get record :type))
-                          (equal "assistant" (plist-get record :role))))
+                     (and (equal "assistant-message"
+                                 (plist-get record :type))
+                          (not (plist-get record :progress))))
                    (or records nil)))
                  (answer
                   (and answers
-                       (plist-get (car (last answers)) :content))))
+                       (plist-get (car (last answers)) :payload))))
             (cond
              ((not (cl-some (lambda (record)
-                              (equal "message" (plist-get record :type)))
+                              (member (plist-get record :type)
+                                      '("user-message" "assistant-message")))
                             (or records nil)))
               (yeah-day--fail "the journal holds no message records"))
              ((not answers)
@@ -165,22 +168,24 @@
              ((or (not (stringp answer))
                   (string-empty-p (string-trim answer)))
               (yeah-day--fail "the assistant answer is empty"))))
-          (when (buffer-live-p (current-buffer))
-            (with-current-buffer (current-buffer)
+          (when (buffer-live-p buffer)
+            (with-current-buffer buffer
               (yeah-product-render))
-              (let ((text (buffer-substring-no-properties
-                           (point-min) (point-max))))
-                (unless (cl-some
-                         (lambda (record)
-                           (and (equal "message" (plist-get record :type))
-                                (equal "assistant" (plist-get record :role))
-                                (stringp (plist-get record :content))
-                                (> (length (plist-get record :content)) 0)))
-                         (or (and session (yeah-session-records session))
-                             nil))
-                  (yeah-day--fail "the journal shows no live answer"))))))
+            (let ((text (buffer-substring-no-properties
+                         (point-min) (point-max))))
+              (unless (cl-some
+                       (lambda (record)
+                         (and (equal "assistant-message"
+                                     (plist-get record :type))
+                              (not (plist-get record :progress))
+                              (stringp (plist-get record :payload))
+                              (> (length (plist-get record :payload)) 0)))
+                       (or (and session (yeah-session-records session))
+                           nil))
+                (yeah-day--fail "the journal shows no live answer")))))
       (error
        (yeah-day--fail "the live turn answered: %S" (cdr err)))))
+
 
   ;; 6. The doctor, the sidebar, the journal menu.
   (condition-case err
