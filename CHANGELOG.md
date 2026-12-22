@@ -9,6 +9,12 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.51 — 2026-12-22
+
+- The agent inside is v0.17.0: a model request whose origin buffer died while it ran — a cancel, a temporary continuation — is settled with one structured error in the records instead of «Selecting deleted buffer» crashing a process sentinel; the request now walks a persistent buffer of its own.
+- An error the provider names reaches the journal as the error it is: an `(error . "message")` of gptel passes through instead of wrapping into «unsupported gptel response shape».
+- Installs as a regular update over v0.50 — the key and the sessions stay.
+
 ## v0.50 — 2026-12-22
 
 - The pinch of the phone stops at the walls: the text scale now cannot leave -4…+8 steps, so a careless two-finger zoom no longer puts the transcript at a gigantic or a microscopic height with no way named back.
