@@ -663,6 +663,7 @@ nothing on the screen named it."
       ;; the finished map.
       (tool-bar-mode -1)
       (tool-bar-mode 1)
+      (yeah-touch--style-tool-bar)
       (when (frame-live-p (selected-frame))
         (redraw-frame (selected-frame)))))
     (yeah-touch--safe
@@ -765,6 +766,17 @@ nothing on the screen named it."
        (with-eval-after-load 'yeah-journal
          (define-key yeah-journal-mode-map (kbd "C-c C-c")
                      #'yeah-mobile-send-command))))))
+
+(defun yeah-touch--style-tool-bar-after-theme (&optional _theme)
+  "Re-assert the brand stage of the tool bar after a theme loads.
+A theme load repaints the `tool-bar' face with the theme's own
+background, and the white glyphs drown on it again -- the stage is
+the one thing between the icons and the plain squares of the
+2026-12-21 walk."
+  (when (eq window-system 'android)
+    (yeah-touch--style-tool-bar)))
+
+(add-hook 'enable-theme-functions #'yeah-touch--style-tool-bar-after-theme)
 
 (yeah-touch-activate)
 (add-hook 'window-setup-hook #'yeah-touch-activate)

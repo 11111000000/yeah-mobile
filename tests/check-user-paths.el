@@ -428,8 +428,41 @@ Return non-nil when the tap happened."
               (imagep image))))
          map)
         (yeah-check--note-equal "the staged tool bar lost its image items"
-                                seen (length names)))
+                                seen (length names))
+        ;; The icons are white glyphs on a transparent stage: without
+        ;; the brand background they drown on the port's light bar --
+        ;; the blank buttons of v0.51.  The paint must answer here,
+        ;; where the staged icons meet the real map.
+        (yeah-touch--style-tool-bar)
+        (yeah-check--note-equal
+         "the staged tool bar kept the light stage: the brand paint never ran"
+         (face-attribute 'tool-bar :background) yeah-touch--brand))
     (delete-directory home t)))
+
+;; P12d: the activation itself wires the brand stage.  The style
+;; function existed since the 2026-12-21 walk, but only this check
+;; called it -- the v0.51 phone drew the bar with seven blank buttons.
+;; The wiring lives in the source: the style call rides the same
+;; step that turns the mode on, and a theme load re-asserts it.
+(let* ((source (with-temp-buffer
+                 (insert-file-contents
+                  (expand-file-name
+                   "yeah-touch.el"
+                   (file-name-directory (locate-library "yeah-touch"))))
+                 (buffer-string)))
+       (mode-on (string-search "(tool-bar-mode 1)" source))
+       (step-end (and mode-on
+                      (string-search "(yeah-touch--safe" source mode-on)))
+       (paint (and step-end
+                   (string-search "(yeah-touch--style-tool-bar)"
+                                  source mode-on)))
+       (theme (string-search "enable-theme-functions" source)))
+  (yeah-check--note-true
+   "the activation turns the bar on without painting the brand stage"
+   (and mode-on step-end paint (< paint step-end)))
+  (yeah-check--note-true
+   "a theme load never re-asserts the brand stage"
+   theme))
 
 ;; P13: the splash reads the stamped versions from the phone layout.
 ;; The bootstrap puts the APK stamp at lib/yeah/version.el; the walk
