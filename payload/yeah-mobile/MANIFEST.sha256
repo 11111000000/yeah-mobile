@@ -55,6 +55,7 @@ b2fd2c5f3e021933325bc80e31c7683f9abbe9f4dce22ca0be0aaf01f7254f8a  ./yeah/icons/y
 566d18bb8962de34ce552d8d512512837d0bf37783c0af392d17cc20556914c3  ./yeah/icons/yeah-zoom-in.png
 17aa35322b000383d18c729ab78caab97bc1b028eb04c53a66b5a65b15614bfa  ./yeah/icons/yeah-zoom-out.png
 74581b7b4a8c28fae7db44753eb02c23c87793000e31d662a0d39c200e3a2d9e  ./yeah/logo.png
+e5c08c4a2a2d81b8c67fcf9178ba846a0a6f78247e49a2877a35613e44386fd1  ./yeah/yeah-accounts.el
 d60b53f3e0d9ec72f0dce27920d70799e7236a5499968b2d5537722051bc3027  ./yeah/yeah-acp-vocabulary.el
 e302c92aa22a2a89c570e01b74b6f3ba1ed30de66eafb03d259b56306acc0194  ./yeah/yeah-acp.el
 d188b922c300732a343e3e4448ad46ceeb175c57d57d9f8f94c9985eb83deca0  ./yeah/yeah-agent.el
@@ -62,15 +63,15 @@ d188b922c300732a343e3e4448ad46ceeb175c57d57d9f8f94c9985eb83deca0  ./yeah/yeah-ag
 45bcee931f57a0e65db0a1f2de4939064bd971c6da26cfc70062bfa859acbacf  ./yeah/yeah-approval-ui.el
 dd947eb405b137712761c001d3102cb68076005c688256db9a95884e431f59d6  ./yeah/yeah-approval.el
 f65e9da178cb181fd6818e5920be03c1ef0cceb19882496051155269926ccc3b  ./yeah/yeah-bridge.el
-fc02ec822f3432c6f58f9935208e7e83d259c601c04feb71786b43e2fe48d800  ./yeah/yeah-builtins.el
+c6dd4e1613a2557d9ea7ad2c6df3ec9bea7f3086bdd4378e08419f77038da507  ./yeah/yeah-builtins.el
 f1d098a19435e7ce2ca8adcbb083b3aa5bf230225cf17f1d2a597535a771a94a  ./yeah/yeah-client.el
 fa6582cd8e9d3ffb09d648e56092a6daba86f80492278729cddd46b17516d78d  ./yeah/yeah-codes.el
 fe28c5dd3ca03e56945bb04d538da1ed1ad5d35e0e5747c3185a1d35c1c321c7  ./yeah/yeah-compact.el
 5d20a95b4cc30c7791c54dac06559603836207619d55594710c438af0bba1649  ./yeah/yeah-compose.el
-03262235f591404d7378493aa92f1e17899121e2e9da8ad5b68560c754854a43  ./yeah/yeah-configure.el
+09ec678f53d96f3eb4dc53b00953464e18c2b209b8bb8f9b3a1fa5602e026651  ./yeah/yeah-configure.el
 6fd2e9b6a7e57ccb9944c6fda3ad5235b85fed50c0b373db23e13d377fbe58a3  ./yeah/yeah-context.el
 6130667ae175987958f58547d66681ff89ff107014a69b1f0416800e3f89c780  ./yeah/yeah-control.el
-a369ce8266dac26d95ee7e848ea5d208772348b40fc77d16f2e456fd54e8bef9  ./yeah/yeah-debrief.el
+d91f6c1f15b0db25be2b74c7243f69eeeac01a8e829ba2f16f9179c38edbab85  ./yeah/yeah-debrief.el
 ac6207b23e70d03a2899dbde8949e2c16eef3222ed2b8064c269439df4509e83  ./yeah/yeah-debug.el
 1f8711e3ca7057bfae3c6a72e4f441b84847cd8fc74d1b8c1c07e1dd3042a88a  ./yeah/yeah-delegate.el
 2289773dc234a794688470b43154a12c4915c00f1d5462db01fbdf5bc0c7196d  ./yeah/yeah-delivery-health.el
@@ -78,7 +79,7 @@ ac6207b23e70d03a2899dbde8949e2c16eef3222ed2b8064c269439df4509e83  ./yeah/yeah-de
 f3fad8c11e04f4a0015d23fa82c2b7bdc710ea80299eff293fadcd1aa749ea1e  ./yeah/yeah-diff.el
 ff7d0edcbb511ae6f911b49f7baeffbb31e36ee636295cef3fdbcc38e58dca15  ./yeah/yeah-digest.el
 88ba76eb45f44ab5af9070688f46c3b3f02993e5e6e9ded0b97efa64a13cae45  ./yeah/yeah-disciplines.el
-8f20b8b5a3955f397c3a46ef241c5f94857229d98b81db72e79cb91cf7c2b9f4  ./yeah/yeah-doctor-ui.el
+32bbd992939a4a5e0a978b85387b7b58b3036f2e3335098d8a2e451b09808d31  ./yeah/yeah-doctor-ui.el
 faa2b61f93d55e8aa0cba219bec5e670c746f5a3a8589b68c18a7adb7a2ddec4  ./yeah/yeah-edit.el
 c39e16892df64e20b8aa2eaf29616dee5b8f4c9ab424e1a0c815bd29c420bab7  ./yeah/yeah-emacs.el
 251c3b7a59afe342aa05294fbabba2d6cd970517507f278975bac071424d37b9  ./yeah/yeah-emcp.el
@@ -88,10 +89,11 @@ cd10e91b0068803bb1574a6544de4e5ef7a8f8e28a2482ff12696b22af7fbf5a  ./yeah/yeah-ex
 d51047ed006d9689929683f79590b73ee7bf55f8e280f3e0ca8b7158048e3434  ./yeah/yeah-fetch.el
 eab792805f065773e3e2c1e704dc4d4d15cec83faf144adbf7162f8c707fcc5b  ./yeah/yeah-files.el
 f61b8bc1902f60dbad25037d10d59c46f66e8ebfce61d45240ad59ee043cac97  ./yeah/yeah-git.el
-0de1e65f5cb51e84bb8fa9e423a71412fdbe70ce2697aee0679caaf5a7e3fbf9  ./yeah/yeah-gptel.el
+6a655001f654197856c76ae987e6a208708f3bca8a731aae80d7263fbbd6b602  ./yeah/yeah-gptel-providers.el
+c42a8e838dff095083cf94ff41919e27b462390358504f046aa7eecdb9fba8ba  ./yeah/yeah-gptel.el
 a030494bf34a90509b0f9b4438e82b5d0f39421b5b118c8fe957977d7a461d0c  ./yeah/yeah-input.el
 e37f208e7871760d3101d1941136d03c20cc4242399549051a43de044406df05  ./yeah/yeah-journal-query.el
-dded6c020759b1f88214841c4c2c059b933954bfb11d60824db9b822d674e87c  ./yeah/yeah-journal.el
+29c3b0649d5005cb09417c2de3696558e5d88df1876c81542fcf35e43a1ecda8  ./yeah/yeah-journal.el
 04ff265a9dce014d38494cf3f5c9a668a0cb62521da80c4eca02dea2c5e9ab2b  ./yeah/yeah-json-query.el
 ae2281e7bcfcf0bd5cdd348083192be9a9d47f539e68abfc928497a47547d44d  ./yeah/yeah-layout.el
 5abd914df785bd238afbe94f6a78f8a987b16ad44b001b6471a93ec2955aee37  ./yeah/yeah-life.el
@@ -109,7 +111,7 @@ ea812cb96b2db213d92ebe11a9d15b23e6517328d53ac0d43b5af3f78ecbe0cb  ./yeah/yeah-ma
 a666fee196eceb1359ee61ee7d49a5837da6d77cb0cf291af0dfb7af9e8b3672  ./yeah/yeah-platform.el
 6c10f7deb15a05db600ab9a76d081fa986a96051eee4e8469fffaabff8aa0b48  ./yeah/yeah-proc.el
 35fc06d4bd27c304ec4644ba7db85ec127bebeaa00553ee35cddf7431f17a0f3  ./yeah/yeah-process.el
-d294d93aad672afe1a2c7f530118c59ad87beb6fa8a81ea1e131c915a904c89a  ./yeah/yeah-product.el
+006b92b15b237e8a6018aa95eebf348d2b4686324815f9b37d539528e18f7906  ./yeah/yeah-product.el
 15a4956083fe41ace1be5377e9990fd5603653c5dde4fb9f77eaf69d25350fb5  ./yeah/yeah-refactor.el
 6f324d7cb40160b85b762f6bd8aec5e5ebb6a9bcbbeee359c82a4fadffdf9d0e  ./yeah/yeah-result.el
 cca55cd9ef38c51a7a8ffa834df6cfe6dcfdbb21f80f12ee077da0c596d58349  ./yeah/yeah-risk.el
@@ -129,7 +131,7 @@ f5edd980e35219b155e8c894afffe785941ac86ee72a37c396f9f80b5c460cc0  ./yeah/yeah-se
 63369c21262b65f2ee46cc5498eb4bfd77662a5fa56dad8b2b59f2bc522c84e8  ./yeah/yeah-settings.el
 4e5207f843b4e96824157973496010a9fda1134713cb6172a8d86b1ed2ae9094  ./yeah/yeah-shell-guard.el
 05f6ec8f936b1b4dec07aea11a2e5ecb8230fdeb676efadbe758a164411f2ee5  ./yeah/yeah-shell.el
-24703c18e907d239f5aa3908623e1adda4a5243913886703b4e3beb7c70e6eee  ./yeah/yeah-sidebar.el
+d67c7538f8e01a0baf49ad69b691891d21a95daed37821bdf4a8a9bfeacd917e  ./yeah/yeah-sidebar.el
 70d64755a1a850c885b2b97dbca287117a2545a86d4f23f31c9eae440db8615a  ./yeah/yeah-skill.el
 43e4e466abd93d046143fdda84ccb8f940095e77eb125bf6506db3106011439b  ./yeah/yeah-splash.el
 3ca91ab65dc2e9103c4e54a45e05f68ee2c6739c3e98de1f21a92b365969e859  ./yeah/yeah-state-diagram.el

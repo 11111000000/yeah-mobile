@@ -529,21 +529,8 @@ input, and the input is what opens."
                        (lambda ()
                          (when (buffer-live-p (yeah-journal-buffer journal))
                            (with-current-buffer (yeah-journal-buffer journal)
-                             ;; A hidden frame does no work: the OS
-                             ;; froze the process in the background.
-                             ;; An error in one beat is swallowed --
-                             ;; the error bell of the walk of
-                             ;; 2026-12-21 rang every half second
-                             ;; after the app closed, and only a force
-                             ;; stop silenced it.
-                             (unless (eq (frame-visible-p
-                                          (selected-frame))
-                                         'icon)
-                               (condition-case nil
-                                   (progn
-                                     (yeah-product--note-beat)
-                                     (yeah-product--refresh))
-                                 (error nil)))))))))
+                             (yeah-product--note-beat)
+                             (yeah-product--refresh)))))))
     ;; A fresh session has nothing to read yet: the composer is the first
     ;; screen.  A resumed session opens the transcript the person left --
     ;; and an explicit COMPOSE opens the input over any transcript.

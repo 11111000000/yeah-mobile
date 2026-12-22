@@ -184,12 +184,8 @@ copies keeps its own shape."
   (propertize text 'wrap-prefix "  " 'line-prefix "  "))
 
 (defun yeah-journal--turn-rule ()
-  "Return the dim rule that separates one turn from the next.
-The rule stays ASCII on Android: the system font lacks the
-box-drawing glyph, and a line of tofu is not a rule (the live run of
-2026-12-19)."
-  (propertize (make-string 64 (if (featurep 'android) ?- ?─))
-              'face 'yeah-faces-metadata))
+  "Return the dim rule that separates one turn from the next."
+  (propertize (make-string 64 ?─) 'face 'yeah-faces-metadata))
 
 (defun yeah-journal--render-tool (tool &optional level)
   "Return the rendered text of TOOL as an outline heading at LEVEL.
@@ -550,9 +546,14 @@ heading itself stays visible, and a message body is never touched."
   "Replace the block ID in JOURNAL with TEXT.
 FONTIFY runs the optional Markdown fontification over the new text;
 FOLD hides the body of the machinery heading that begins it."
-  (let* ((buffer (yeah-journal-buffer journal))
-         (entry (gethash id (yeah-journal-blocks journal)))
-         (state (yeah-journal--save-window-state buffer)))
+  (let ((buffer (yeah-journal-buffer journal)))
+    ;; The journal of record is the file on the disk; a display buffer
+    ;; the person closed takes no paint and answers no signal (the
+    ;; live report of 2026-12-22 04:41).
+    (if (not (buffer-live-p buffer))
+        journal
+      (let* ((entry (gethash id (yeah-journal-blocks journal)))
+             (state (yeah-journal--save-window-state buffer)))
     (with-current-buffer buffer
       (let ((inhibit-read-only t))
         (if entry
@@ -577,17 +578,20 @@ FOLD hides the body of the machinery heading that begins it."
                   (end-marker (copy-marker (point))))
               (puthash id (list text start-marker end-marker)
                        (yeah-journal-blocks journal)))))))
-    (yeah-journal--restore-window-state buffer state nil)))
+    (yeah-journal--restore-window-state buffer state nil)
+    journal))))
 
 (defun yeah-journal--append-block (journal id text &optional fontify fold)
   "Append TEXT as block ID in JOURNAL.
 FONTIFY runs the optional Markdown fontification over the new text;
 FOLD hides the body of the machinery heading that begins it."
-  (let* ((buffer (yeah-journal-buffer journal))
-         (state (yeah-journal--save-window-state buffer))
-         (following
-          (with-current-buffer buffer
-            (>= (point) (1- (point-max))))))
+  (let ((buffer (yeah-journal-buffer journal)))
+    (if (not (buffer-live-p buffer))
+        journal
+      (let* ((state (yeah-journal--save-window-state buffer))
+             (following
+              (with-current-buffer buffer
+                (>= (point) (1- (point-max))))))
     (with-current-buffer buffer
       (let ((inhibit-read-only t))
         (goto-char (point-max))
@@ -602,10 +606,16 @@ FOLD hides the body of the machinery heading that begins it."
                 (end-marker (copy-marker (point))))
             (puthash id (list text start-marker end-marker)
                      (yeah-journal-blocks journal))))))
-    (yeah-journal--restore-window-state buffer state following)))
+    (yeah-journal--restore-window-state buffer state following)
+    journal))))
 
 (defun yeah-journal--apply-view (journal view)
-  "Apply VIEW to JOURNAL immediately."
+  "Apply VIEW to JOURNAL immediately.
+A display buffer the person closed takes no paint and answers no
+signal: the journal of record is the file on the disk (the live
+report of 2026-12-22 04:41)."
+  (if (not (buffer-live-p (yeah-journal-buffer journal)))
+      journal
   (let* ((blocks (yeah-journal--visible-blocks view))
          (view-chat
           (with-current-buffer (yeah-journal-buffer journal)
@@ -634,13 +644,12 @@ FOLD hides the body of the machinery heading that begins it."
     (setf (yeah-journal-view journal) view)
     (with-current-buffer (yeah-journal-buffer journal)
       (setq header-line-format
-            (list '(:eval (yeah-touch--header-strip))
-                  '(:eval (yeah-journal--header
-                           (yeah-journal-view (yeah-journal--current))
-                           (yeah-journal--header-width)))))
+            '(:eval (yeah-journal--header
+                     (yeah-journal-view (yeah-journal--current))
+                     (yeah-journal--header-width))))
       (force-mode-line-update))
     (yeah-journal--spinner-sync journal)
-    journal))
+    journal)))
 
 (defun yeah-journal--flush-pending (journal)
   "Apply JOURNAL's pending view, if any."
@@ -730,6 +739,8 @@ the run is alive, then the state, the model and the human usage."
 
 (defun yeah-journal--spinner-sync (journal)
   "Start or stop the live indicator of JOURNAL from its view's state."
+  (if (not (buffer-live-p (yeah-journal-buffer journal)))
+      journal
   (with-current-buffer (yeah-journal-buffer journal)
     (let ((live (and yeah-journal-spinner
                      (not noninteractive)
@@ -747,13 +758,15 @@ the run is alive, then the state, the model and the human usage."
               (run-at-time 1 1 #'yeah-journal--spinner-tick journal)))
        (yeah-journal--spinner-timer
         (yeah-journal--spinner-stop journal))))
-    journal))
+    journal)))
 
 (defun yeah-journal-full-render (journal &optional view)
   "Render VIEW, or the current view, from scratch in JOURNAL."
   (let* ((buffer (yeah-journal-buffer journal))
-         (view (or view (yeah-journal-view journal)))
-         (state (yeah-journal--save-window-state buffer)))
+         (view (or view (yeah-journal-view journal))))
+    (if (not (buffer-live-p buffer))
+        journal
+      (let ((state (yeah-journal--save-window-state buffer)))
     (with-current-buffer buffer
       (let ((inhibit-read-only t))
         (erase-buffer)
@@ -767,7 +780,7 @@ the run is alive, then the state, the model and the human usage."
         (force-mode-line-update)))
     (yeah-journal--apply-view journal view)
     (yeah-journal--restore-window-state buffer state nil)
-    journal))
+    journal))))
 
 ;;;; The driver of the buffer
 
