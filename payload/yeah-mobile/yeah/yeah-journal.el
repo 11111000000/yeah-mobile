@@ -244,6 +244,41 @@ what the truth is."
               (and (> tail 0)
                    (substring result (- (length result) tail)))))))
 
+(defvar yeah-journal--fold-keymap
+  (let ((map (make-sparse-keymap)))
+    (define-key map [mouse-1] #'yeah-journal--toggle-at-point)
+    (define-key map [down-mouse-1] #'yeah-journal--toggle-at-point)
+    (define-key map [mouse-3] #'yeah-journal--toggle-at-point)
+    map)
+  "The keymap of a foldable heading of the journal.
+A tap answers finger and stylus alike: the heading opens its body
+and closes it again, the fold the phone could not open at all
+before (the walk of 2026-12-22).")
+
+(defun yeah-journal--toggle-at-point (event)
+  "Toggle the fold of the heading tapped in EVENT."
+  (interactive "e")
+  (mouse-set-point event)
+  (let ((inhibit-read-only t))
+    (outline-toggle-children)))
+
+(defun yeah-journal--make-heading-tappable (start)
+  "Make the heading line at START answer a tap with its fold.
+The body of a machinery block hides behind its heading; a phone
+has no TAB, so the heading itself becomes the button."
+  (save-excursion
+    (goto-char start)
+    (put-text-property start (line-end-position)
+                       'keymap yeah-journal--fold-keymap)))
+
+(defvar yeah-journal--approval-keymap
+  (let ((map (make-sparse-keymap)))
+    (define-key map [mouse-1] #'yeah-approval-ui-raise)
+    (define-key map [down-mouse-1] #'yeah-approval-ui-raise)
+    (define-key map [mouse-3] #'yeah-approval-ui-raise)
+    map)
+  "The keymap of the Ответить button of a pending approval record.")
+
 (defun yeah-journal--render-approval (approval &optional level)
   "Return the rendered text of APPROVAL as an outline heading at LEVEL."
   (let* ((level (or level 2))
@@ -263,7 +298,15 @@ what the truth is."
      " "
      (yeah-faces-label 'pending "Approval")
      "\n"
-     (propertize text 'face 'yeah-faces-pending))))
+     (propertize text 'face 'yeah-faces-pending)
+     (when (member state '("pending" "waiting" "open"))
+       (concat "\n"
+               (propertize "  Ответить  "
+                           'face '(:height 1.2
+                                   :box (:line-width 1 :color "#3D3D6B"))
+                           'mouse-face 'highlight
+                           'help-echo "Поднять вопрос разрешения"
+                           'keymap yeah-journal--approval-keymap))))))
 
 (defun yeah-journal--render-activity (activity)
   "Return the rendered text of ACTIVITY and its children."
@@ -571,7 +614,8 @@ FOLD hides the body of the machinery heading that begins it."
               (when fontify
                 (yeah-markdown-fontify-region start (point)))
               (when fold
-                (yeah-journal--fold-machinery start (point)))
+                (yeah-journal--fold-machinery start (point))
+                (yeah-journal--make-heading-tappable start))
               (set-marker start-marker start)
               (set-marker end-marker (point)))
           (goto-char (point-max))
@@ -605,7 +649,8 @@ FOLD hides the body of the machinery heading that begins it."
           (when fontify
             (yeah-markdown-fontify-region start (point)))
           (when fold
-            (yeah-journal--fold-machinery start (point)))
+            (yeah-journal--fold-machinery start (point))
+            (yeah-journal--make-heading-tappable start))
           (let ((start-marker (copy-marker start))
                 (end-marker (copy-marker (point))))
             (puthash id (list text start-marker end-marker)

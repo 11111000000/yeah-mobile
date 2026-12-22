@@ -87,6 +87,17 @@ A session's name is a line, not a whole prompt."
         (funcall yeah-session-list--open id)
       (user-error "No session opener is configured"))))
 
+(defun yeah-session-list--tap (event)
+  "Open the session of the row tapped in EVENT.
+A tap answers finger and stylus alike; the list of sessions is a
+touch screen, and RET is a key the phone does not carry (the walk
+of 2026-12-22)."
+  (interactive "e")
+  (mouse-set-point event)
+  (when-let* ((entry (tabulated-list-get-entry))
+              (open yeah-session-list--open))
+    (funcall open entry)))
+
 (defvar yeah-session-list-mode-map
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "RET") #'yeah-session-list-open-session)
@@ -115,7 +126,13 @@ column that answers no question."
 (define-derived-mode yeah-session-list-mode tabulated-list-mode "Yeah-Sessions"
   "List the sessions of one Yeah project."
   (setq-local mode-line-format (yeah-mode-line-plain "sessions"))
-  (setq-local tabulated-list-padding 1))
+  (setq-local tabulated-list-padding 1)
+  (define-key yeah-session-list-mode-map [mouse-1]
+              #'yeah-session-list--tap)
+  (define-key yeah-session-list-mode-map [down-mouse-1]
+              #'yeah-session-list--tap)
+  (define-key yeah-session-list-mode-map [mouse-3]
+              #'yeah-session-list--tap))
 
 (defun yeah-session-list--populate (sessions)
   "Fill the current list buffer with SESSIONS.

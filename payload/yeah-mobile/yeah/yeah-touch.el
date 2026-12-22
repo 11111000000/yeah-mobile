@@ -416,6 +416,75 @@ each screen from itself, not from a keyboard."
                        (or command #'yeah-touch--close-screen)
                        "Закрыть экран")))
 
+(defcustom yeah-touch-composer-always t
+  "When non-nil, the input of an active session is never a hunt.
+The journal of the session shows with the composer below it, on
+every open and every refresh; the ✕ of the composer clears the
+draft, and the window returns on the next journal display.  The
+person asked for minimum taps: the input is the one window the
+agent always needs (the walk of 2026-12-22)."
+  :type 'boolean
+  :group 'yeah-touch)
+
+(defvar yeah-touch--composer-restoring nil
+  "Non-nil while the composer window is being restored.
+Restoring the composer changes windows, and the restore must not
+answer itself.")
+
+(defvar yeah-touch--winner-gesture nil
+  "The tool of the gesture that already took its winner step.
+One horizontal swipe walks one screen of the history: a drag that
+called winner per column jumped a dozen layouts at once and read
+as buffers changing on their own (the walk of 2026-12-22).")
+
+(defun yeah-touch--winner-step (command)
+  "Run COMMAND once, for a decisively horizontal gesture.
+The port opens the hscroll road as soon as one column of drift
+crosses a character width, and its own gate -- less than one
+vertical line scrolled -- lets a fast top-edge or diagonal swipe
+through, so a pull from the top changed the layout nobody asked to
+change (the walk of 2026-12-22).  The step demands a quiet vertical
+accumulator, and answers once per gesture: the history follows the
+swipe, not every column of it."
+  (let ((tool (and (boundp 'touch-screen-current-tool)
+                   touch-screen-current-tool)))
+    (when (and (listp tool)
+               (let ((vacc (nth 5 tool))
+                     (vlines (nth 7 tool)))
+                 (and (or (not (numberp vlines)) (zerop vlines))
+                      (or (not (numberp vacc))
+                          (< (abs vacc)
+                             (/ (window-default-line-height) 2)))))
+               (not (eq tool yeah-touch--winner-gesture)))
+      (setq yeah-touch--winner-gesture tool)
+      (funcall command))))
+
+(defun yeah-touch--ensure-composer (buffer)
+  "Ensure the composer of the journal BUFFER rides below it.
+The input of an active session is the one window the agent always
+needs; when `yeah-touch-composer-always' stands and no composer
+window lives on this frame, the current session's composer opens
+in the narrow bottom window of the layout.  The restore answers
+nothing when the setting stands down or the buffer is not a
+journal of a session."
+  (when (and yeah-touch-composer-always
+             (not yeah-touch--composer-restoring)
+             (buffer-live-p buffer))
+    (with-current-buffer buffer
+      (when (and (derived-mode-p 'yeah-journal-mode)
+                 (boundp 'yeah-product--control)
+                 yeah-product--control
+                 (not (cl-some
+                       (lambda (window)
+                         (and (window-live-p window)
+                              (with-current-buffer (window-buffer window)
+                                (derived-mode-p 'yeah-compose-mode))))
+                       (window-list))))
+        (let ((yeah-touch--composer-restoring t))
+          (condition-case nil
+              (yeah-journal-ask-command)
+            (error nil)))))))
+
 (defvar yeah-touch--agent-strip
   '(("Сессии" . yeah-sidebar-toggle)
     ("Ввод" . yeah-mobile-input-command)
@@ -437,6 +506,12 @@ override the default and are never seen here."
       (if (and (memq (window-system) '(nil android))
                (derived-mode-p 'yeah-journal-mode))
           (concat
+           (when (and (boundp 'yeah-approval-ui--current)
+                      (listp yeah-approval-ui--current)
+                      yeah-approval-ui--current)
+             (concat (yeah-touch--header-button
+                      "Разрешение" #'yeah-approval-ui-raise)
+                     " "))
            (mapconcat
             (lambda (pair)
               (yeah-touch--header-button (car pair) (cdr pair)))
@@ -607,8 +682,10 @@ nothing on the screen named it."
      (lambda ()
        (winner-mode 1)
        (setq touch-screen-enable-hscroll t)
-      (defun scroll-left (&optional _arg _set-margin) (winner-redo))
-      (defun scroll-right (&optional _arg _set-margin) (winner-undo))
+      (defun scroll-left (&optional _arg _set-margin)
+        (yeah-touch--winner-step #'winner-redo))
+      (defun scroll-right (&optional _arg _set-margin)
+        (yeah-touch--winner-step #'winner-undo))
       (global-set-key [mode-line mouse-1] #'winner-undo)
       (global-set-key [mode-line mouse-3] #'winner-redo)))
     ;; 3. decorations, each guarded separately
@@ -659,7 +736,10 @@ nothing on the screen named it."
        (setq touch-screen-word-select t
              touch-screen-extend-selection t
              touch-screen-preview-select t
-             touch-screen-delay 0.5)))
+             touch-screen-delay 0.5)
+      (when (fboundp 'yeah-layout-show)
+        (advice-add 'yeah-layout-show :after
+                    #'yeah-touch--ensure-composer))))
     (yeah-touch--safe
      "key-translation"
      (lambda ()
