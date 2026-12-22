@@ -184,8 +184,12 @@ copies keeps its own shape."
   (propertize text 'wrap-prefix "  " 'line-prefix "  "))
 
 (defun yeah-journal--turn-rule ()
-  "Return the dim rule that separates one turn from the next."
-  (propertize (make-string 64 ?─) 'face 'yeah-faces-metadata))
+  "Return the dim rule that separates one turn from the next.
+The rule stays ASCII on Android: the system font lacks the
+box-drawing glyph, and a line of tofu is not a rule (the live run of
+2026-12-19)."
+  (propertize (make-string 64 (if (featurep 'android) ?- ?─))
+              'face 'yeah-faces-metadata))
 
 (defun yeah-journal--render-tool (tool &optional level)
   "Return the rendered text of TOOL as an outline heading at LEVEL.
@@ -644,9 +648,10 @@ report of 2026-12-22 04:41)."
     (setf (yeah-journal-view journal) view)
     (with-current-buffer (yeah-journal-buffer journal)
       (setq header-line-format
-            '(:eval (yeah-journal--header
-                     (yeah-journal-view (yeah-journal--current))
-                     (yeah-journal--header-width))))
+            (list '(:eval (yeah-touch--header-strip))
+                  '(:eval (yeah-journal--header
+                           (yeah-journal-view (yeah-journal--current))
+                           (yeah-journal--header-width)))))
       (force-mode-line-update))
     (yeah-journal--spinner-sync journal)
     journal)))
