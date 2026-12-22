@@ -9,6 +9,18 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.50 — 2026-12-22
+
+- The pinch of the phone stops at the walls: the text scale now cannot leave -4…+8 steps, so a careless two-finger zoom no longer puts the transcript at a gigantic or a microscopic height with no way named back.
+- The live turn no longer dies on a raw byte: a stream chunk that splits one multi-byte character used to ride the next request and end the whole run on «json-value-p»; the request road carries valid UTF-8 now, the same wall the journal and the wire already own.
+- The debrief writes its report on Android: the report and the handoff dump go under the platform's temporary directory instead of a hard /tmp the phone does not have, so a half-alive Emacs still leaves the report on the disk.
+- A prompt no longer ends in «Selecting deleted buffer»: the journal takes no paint on a closed display buffer, and a model request whose buffer died is settled with one structured error in the records instead of crashing a process filter.
+- The splash names the build and the Agent again: the stamp rides at lib/yeah/version.el, where the bootstrap puts it, but the splash read it from beside lib/ since v0.41 — every release phone answered «Сборка dev · Агент неизвестно» while its APK carried both stamps; the user-paths gate stages the stamp where the phone keeps it now, so the gate walks the real load.
+- The version stamp is read from the phone layout: the splash, the doctor and the settings answer the version of the build they run, not the one beside lib/ of the APK.
+- The diagnostics render to the end: the tool bar probe counted its items in a scope that closed before the frame line read them, and the doctor died with «Symbol's value as variable is void: items»; both probes ride in one scope now.
+- The doctor's «Tool bar» line answers the native bar again — it looked for the custom panel v0.41 removed and always asked for action on a healthy build.
+- Installs as a regular update over v0.48 — the key and the sessions stay.
+
 ## v0.49 — 2026-12-21
 
 - The splash names the build and the Agent again: the stamp rides at lib/yeah/version.el, where the bootstrap puts it, but the splash read it from beside lib/ since v0.41 — every release phone answered «Сборка dev · Агент неизвестно» while its APK carried both stamps. The user-paths gate stages the stamp where the phone keeps it now, so the gate walks the real load.
