@@ -73,7 +73,7 @@
     },
     {
       "id": "the-payload-update-verifies-content",
-      "text": "the payload update pins the latest release, downloads at the pinned commit, and refuses a staged file whose sha256 differs from the payload manifest",
+      "text": "the payload update pins the head of main, downloads at the pinned commit, and refuses a staged file whose sha256 differs from the payload manifest",
       "scope": [ "payload/", "scripts/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
@@ -84,7 +84,7 @@
       "requirements": [
         { "kind": "verifier", "spec": "scripts/check-update.sh" }
       ],
-      "falsifier": "the update installs a payload whose file differs from its manifest hash, or downloads from a mutable branch head",
+      "falsifier": "the update installs a payload whose file differs from its manifest hash, or reads any payload file from a URL that does not name the pinned commit",
       "register": "fact",
       "control": "printf '\\n;; the control tampers one payload byte\\n' >> payload/yeah-mobile/yeah/yeah.el",
       "waiver": null
