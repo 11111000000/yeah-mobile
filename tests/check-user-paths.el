@@ -620,15 +620,17 @@ Return non-nil when the tap happened."
    "a theme load never re-asserts the brand stage"
    theme))
 
-;; P12e: the agent button is the project mark, not the accidental
-;; glass shape.  The source names the brand disc and the Y; the
-;; rendered PNG is opaque, because the port turns alpha into white.
+;; P12e: the agent button is the bare project mark.  The owner took
+;; the disc off the button on 2026-12-23 -- the round mark cropped the
+;; square button on the phone -- so the source carries the white Y
+;; only; the rendered PNG stays opaque, because the port turns alpha
+;; into white.
 (with-temp-buffer
   (insert-file-contents
    (expand-file-name "branding/icons/agent.svg" default-directory))
   (let ((text (buffer-string)))
-    (yeah-check--note-true "the agent icon lost the brand disc"
-                           (string-search "fill=\"#3D3D6B\"" text))
+    (yeah-check--note-nil "the agent icon kept the brand disc"
+                          (string-search "cx=\"24\" cy=\"24\" r=\"24\"" text))
     (yeah-check--note-true "the agent icon lost the Y mark"
                            (string-search "M9.5 10.5 L24 26.5" text))
     (yeah-check--note-nil "the agent icon kept the glass arcs"
