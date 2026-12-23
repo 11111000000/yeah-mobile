@@ -9,6 +9,15 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.56 — 2026-12-23
+
+- Swiping across the middle of the screen only scrolls: the screen history moved to the edges, where Android keeps it — a drag from the left edge walks back, one from the right edge walks forward, once per gesture.
+- A swipe that starts on a button no longer fires that button: touch buttons answer on the release, and they draw as filled pills instead of outlines whose one-pixel boxes the port drew displaced from their text.
+- Saving the provider wizard returns to the screen the person came from; an error on the form keeps the form for the fix.
+- «Сообщения» opens the message log from the phone's menus — the road that does not touch the minibuffer.
+- The agent inside is v0.17.0: a second pick of the same session focuses its journal instead of opening a twin, stall records stay quiet in the transcript, and icons stay text on Android unless a verified font opts in.
+- Installs as a regular update over v0.55 — the key and the sessions stay.
+
 ## v0.55 — 2026-12-23
 
 - Opening the agent works again after the key is configured: the layout hook now accepts the same two arguments as the road it follows, so setup no longer stops with «Wrong number of arguments».

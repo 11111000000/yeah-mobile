@@ -111,7 +111,13 @@ ICON
 # disc on the surfaces that draw it raw (and on the Android 12+
 # system splash).  The same SVG renders the splash logo of the
 # payload, so the brand carries one circle everywhere.
-nix-shell -p librsvg --run "rsvg-convert -w 192 -h 192 '$LOGO' -o '$SRC/java/res/mipmap/emacs_icon.png'"
+# The devShell carries librsvg (flake.nix); a host whose shell does
+# not falls back to the nix-shell road, which needs NIX_PATH.
+if command -v rsvg-convert >/dev/null 2>&1; then
+  rsvg-convert -w 192 -h 192 "$LOGO" -o "$SRC/java/res/mipmap/emacs_icon.png"
+else
+  nix-shell -p librsvg --run "rsvg-convert -w 192 -h 192 '$LOGO' -o '$SRC/java/res/mipmap/emacs_icon.png'"
+fi
 
 cd "$SRC"
 ./autogen.sh
@@ -133,7 +139,7 @@ if [ -d "$STAGE" ]; then
 fi
 mkdir -p "$STAGE"
 cd "$STAGE"
-nix-shell -p unzip --run "unzip -qo $SRC/java/emacs-31.1-22-arm64-v8a.apk" >/dev/null
+unzip -qo "$SRC/java/emacs-31.1-22-arm64-v8a.apk" >/dev/null
 cp -r "$PAYLOAD" assets/yeah-mobile
 if [ -d assets/yeah-mobile/yeah-mobile ]; then
   echo "ERROR: assets/yeah-mobile/yeah-mobile/ exists: the payload nested instead of replacing a stale stage" >&2
@@ -209,10 +215,13 @@ printf ';;; version.el --- the build and the agent stamps -*- lexical-binding: t
 ( cd assets/yeah-mobile
   find . -type f ! -name MANIFEST.sha256 -print0 | sort -z \
     | xargs -0 sha256sum > MANIFEST.sha256 )
-nix-shell -p zip --run "zip -qr $OUT/yeah-mobile-$VER-arm64.apk . -x resources.arsc -x assets/directory-tree && zip -q0 $OUT/yeah-mobile-$VER-arm64.apk resources.arsc assets/directory-tree" >/dev/null
+zip -qr "$OUT/yeah-mobile-$VER-arm64.apk" . -x resources.arsc -x assets/directory-tree && zip -q0 "$OUT/yeah-mobile-$VER-arm64.apk" resources.arsc assets/directory-tree >/dev/null
 "$BT/zipalign" -f 4 "$OUT/yeah-mobile-$VER-arm64.apk" "$OUT/aligned.apk"
-nix-shell -p jdk17 --run "$BT/apksigner sign --ks $KEYSTORE --ks-pass pass:$KEYPASS --out $OUT/yeah-mobile-$VER-arm64.apk $OUT/aligned.apk" >/dev/null
-nix-shell -p jdk17 --run "$BT/apksigner verify $OUT/yeah-mobile-$VER-arm64.apk" >/dev/null
+"$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass "pass:$KEYPASS" --out "$OUT/yeah-mobile-$VER-arm64.apk" "$OUT/aligned.apk" >/dev/null
+"$BT/apksigner" verify "$OUT/yeah-mobile-$VER-arm64.apk" >/dev/null
+# The intermediate of the sign step does not answer any claim: leaving
+# it in artifacts made the next run copy a dead APK around.
+rm -f "$OUT/aligned.apk"
 
 echo "== 4.7 apk assets: the artifact answers its sources =="
 python3 "$HERE/scripts/check-apk-assets.py" "$OUT/yeah-mobile-$VER-arm64.apk"

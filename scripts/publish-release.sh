@@ -16,13 +16,21 @@ IDSIG="$APK.idsig"
 [ -f "$APK" ] || { echo "ERROR: $APK not found — build first" >&2; exit 2; }
 
 git fetch origin main -q
-# The tag rides the artifacts commit that built this exact APK, so the
-# release points at the source state the build came from — not at
-# whatever HEAD happens to be today.
-COMMIT=$(git log -1 --format=%H -- "artifacts/yeah-mobile-$VER-arm64.apk")
-[ -n "$COMMIT" ] || { echo "ERROR: no commit carries $APK" >&2; exit 2; }
+# The tag rides the commit whose changelog carries this version's
+# section, so the release points at the source state the build came
+# from — not at whatever HEAD happens to be today.  The APK itself
+# never enters git: the local file is the build's output, GitHub
+# Releases is the distribution, and the repository keeps only the
+# sources (the rule of 2026-12-23 — artifacts stopped accumulating
+# in the repository).
+COMMIT=$(git log -1 --format=%H -S "^## $VER " -- CHANGELOG.md)
+[ -n "$COMMIT" ] || { echo "ERROR: no changelog commit carries $VER — write the section and commit it first" >&2; exit 2; }
+git show "$COMMIT:CHANGELOG.md" | grep -q "^## $VER " || {
+  echo "ERROR: the changelog commit $COMMIT lost the $VER section" >&2
+  exit 2
+}
 git merge-base --is-ancestor "$COMMIT" origin/main || {
-  echo "ERROR: the artifacts commit $COMMIT is not on origin/main — commit and push it first" >&2
+  echo "ERROR: the changelog commit $COMMIT is not on origin/main — commit and push it first" >&2
   exit 2
 }
 
@@ -40,7 +48,7 @@ Yeah Mobile $VER — arm64, signed APK.
 
 - sha256: \`$SHA\`
 - size: ${SIZE_MIB} MiB
-- source: the artifacts commit $SHORT
+- source: the changelog commit $SHORT
 - build: \`YEAH_MOBILE_VERSION=$VER nix develop -c ./scripts/build-yeah-mobile.sh\`
 NOTE
 )

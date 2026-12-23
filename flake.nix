@@ -26,6 +26,7 @@
         android.platform-tools
         android.ndk-bundle
         pkgs.gcc pkgs.jdk17 pkgs.zip pkgs.unzip pkgs.imagemagick
+        pkgs.librsvg
         (builtins.head android.platforms)
         (builtins.head android.build-tools)
         pkgs.autoconf

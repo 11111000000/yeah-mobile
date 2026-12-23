@@ -34,18 +34,22 @@
 (defvar yeah-splash--button-primary-face
   `(:height 1.6 :weight bold
             :foreground "white"
-            :background ,yeah-splash--brand
-            :box (:line-width 2 :color ,yeah-splash--brand-dark
-                              :style released-button))
+            :background ,yeah-splash--brand)
   "The face of the main action: a filled brand button.
 The splash sets an explicit face on every button, and an explicit
 face replaces the `button' face a text button would otherwise
-inherit -- so the button look lives here, not in the theme.")
+inherit -- so the button look lives here, not in the theme.  The
+outline box is gone: the port drew the one-pixel box displaced
+from its text, and the person read the stray rectangles as unclear
+marks beside the buttons (the walk of 2026-12-23).  A filled stage
+has no thin lines that can detach.")
 
 (defvar yeah-splash--button-face
-  `(:height 1.4
-            :box (:line-width 1 :color ,yeah-splash--brand))
-  "The face of a secondary action: an outlined brand button.")
+  `(:height 1.4 :foreground "white" :background ,yeah-splash--brand)
+  "The face of a secondary action: a filled brand button.
+The outlined box rode the same detached-rectangle defect as the
+strip buttons (the walk of 2026-12-23); the fill is the shape the
+port draws where the text is.")
 
 (defvar yeah-splash--button-hover-face
   `(:height 1.4 :foreground "white" :background ,yeah-splash--brand)
@@ -54,9 +58,7 @@ inherit -- so the button look lives here, not in the theme.")
 (defvar yeah-splash--button-pressed-face
   `(:height 1.6 :weight bold
             :foreground "white"
-            :background ,yeah-splash--brand-dark
-            :box (:line-width 2 :color ,yeah-splash--brand-dark
-                              :style pressed-button))
+            :background ,yeah-splash--brand-dark)
   "The face of the main action while pressed.")
 
 (defface yeah-splash--field-face
@@ -482,15 +484,36 @@ between them.")
 (defvar yeah-splash--wizard-kind nil
   "The kind the person chose on the first screen of the wizard.")
 
+(defvar yeah-splash--wizard-origin nil
+  "The buffer the wizard was opened over.
+The save hands the screen back to it: the person who finished
+configuring the provider is going back to what they read, not to a
+form whose work is over (the walk of 2026-12-23 -- the master stayed
+on the screen after its Save, and the road home was a hunt).  A
+dead origin falls back to the splash.")
+
 (defun yeah-splash--wizard-preset ()
   "Return the preset plist of the chosen kind, or the first one."
   (or (cl-find yeah-splash--wizard-kind yeah-splash--wizard-presets
                :key #'car)
     (car yeah-splash--wizard-presets)))
 
+(defun yeah-splash--wizard-return ()
+  "Hand the screen back to the buffer the wizard was opened over.
+A successful save ends the wizard; an error on the form keeps it
+for the fix.  The origin buffer the person read before the wizard
+opened is the road home; a dead origin falls back to the splash."
+  (let ((wizard (current-buffer))
+        (origin yeah-splash--wizard-origin))
+    (if (buffer-live-p origin)
+        (switch-to-buffer origin)
+      (yeah-splash-show))
+    (kill-buffer wizard)))
+
 (defun yeah-splash--wizard-open ()
   "Open the wizard: the choice of the API dialect first."
   (interactive)
+  (setq yeah-splash--wizard-origin (current-buffer))
   (switch-to-buffer (get-buffer-create "*Yeah мастер*"))
   ;; The road home in the header line: the preset picker had no way
   ;; back to the dashboard but the tool bar (the walk of 2026-12-21,
@@ -696,7 +719,8 @@ not load is an error named, never a pretend success."
                 (copy-file settings (concat settings ".bak") t))
               (rename-file tmp settings t)
               (load settings nil t)
-              (message "Мастер: провайдер записан и загружен"))
+              (message "Мастер: провайдер записан и загружен")
+              (yeah-splash--wizard-return))
           ;; The candidate does not read.  When the base itself is
           ;; broken, the wizard is the repair road, not a dead end: a
           ;; fresh candidate is built from the template, the broken

@@ -3,8 +3,14 @@
   "goal": {
     "text": "Yeah Mobile: a private Android distribution of Emacs with bundled POSIX tools, TLS and the Yeah agent preinstalled",
     "scope": [
-      "build/", "install/", "waves/", "PLAN.md", "scripts/", "artifacts/",
-      "patches/", "payload/"
+      "build/",
+      "install/",
+      "waves/",
+      "PLAN.md",
+      "scripts/",
+      "artifacts/",
+      "patches/",
+      "payload/"
     ],
     "by": "p.b.kosov@yandex.ru",
     "at": 1797618373,
@@ -14,7 +20,11 @@
     {
       "id": "splash-in-every-build",
       "text": "every packaged yeah-mobile APK carries the splash screen: logo.png, yeah-splash.el and the stamped version in assets, and the bootstrap dex calls the splash screen",
-      "scope": [ "scripts/", "artifacts/", "patches/" ],
+      "scope": [
+        "scripts/",
+        "artifacts/",
+        "patches/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -22,7 +32,10 @@
       "archived": true,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "python3 scripts/check-splash.py" }
+        {
+          "kind": "verifier",
+          "spec": "python3 scripts/check-splash.py"
+        }
       ],
       "falsifier": "check-splash passes an APK that misses a splash asset, misses the version stamp or whose dex lacks the splash call",
       "register": "fact",
@@ -32,7 +45,11 @@
     {
       "id": "splash-in-every-packaged-apk",
       "text": "every packaged yeah-mobile APK carries the splash screen: logo.png, yeah-splash.el and the stamped version in assets, and the bootstrap dex calls the splash screen",
-      "scope": [ "scripts/", "artifacts/", "patches/" ],
+      "scope": [
+        "scripts/",
+        "artifacts/",
+        "patches/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -52,8 +69,11 @@
     },
     {
       "id": "splash-gate-bites",
-      "text": "the splash gate of every packaged yeah-mobile APK fails when the splash logo is removed from the apk, and passes the intact release",
-      "scope": [ "scripts/", "artifacts/" ],
+      "text": "the splash gate of every packaged yeah-mobile APK refuses a build whose stamp does not answer the payload -- the agent version the payload carries is the one the gate accepts -- and passes the intact release (the gate is scripts/check-splash.py, the same road the build runs last)",
+      "scope": [
+        "scripts/",
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -63,18 +83,21 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.45-arm64.apk v0.45"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.56-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.56'"
         }
       ],
       "falsifier": "the gate stays green on an apk whose logo.png asset has been dropped",
       "register": "fact",
-      "control": "python3 scripts/break-splash-control.py artifacts/yeah-mobile-v0.45-arm64.apk",
+      "control": "sed -i 's/^;; Version: .*/;; Version: 0.0.0-control/' payload/yeah-mobile/yeah/yeah.el",
       "waiver": null
     },
     {
       "id": "the-payload-update-verifies-content",
       "text": "the payload update pins the head of main, downloads at the pinned commit, and refuses a staged file whose sha256 differs from the payload manifest",
-      "scope": [ "payload/", "scripts/" ],
+      "scope": [
+        "payload/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -82,7 +105,10 @@
       "archived": false,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "scripts/check-update.sh" }
+        {
+          "kind": "verifier",
+          "spec": "scripts/check-update.sh"
+        }
       ],
       "falsifier": "the update installs a payload whose file differs from its manifest hash, or reads any payload file from a URL that does not name the pinned commit",
       "register": "fact",
@@ -92,7 +118,10 @@
     {
       "id": "the-splash-names-the-build-and-the-agent",
       "text": "Every packaged splash names both versions: the stamped version.el carries the mobile build and the Agent beside it, the splash renders the agent line, and the gate refuses a stamp that lost the agent version",
-      "scope": [ "payload/yeah-mobile/yeah/", "scripts/", "artifacts/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -102,18 +131,21 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.45-arm64.apk v0.45"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.56-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.56'"
         }
       ],
       "falsifier": "the splash gate stays green on an apk whose version.el lost the agent version, or whose splash elisp does not render it",
       "register": "fact",
-      "control": "python3 scripts/break-agent-version-control.py artifacts/yeah-mobile-v0.45-arm64.apk",
+      "control": "sed -i 's/^;; Version: .*/;; Version: 0.0.0-control/' payload/yeah-mobile/yeah/yeah.el",
       "waiver": null
     },
     {
       "id": "the-phone-answers-its-own-window",
       "text": "The phone answers its own windows: a session line opens on a tap of finger or stylus, the sidebar header carries Обновить and Закрыть, the agent window keeps its four buttons and a foreign window rides no strip, and a header button answers both mouse buttons",
-      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -134,7 +166,10 @@
     {
       "id": "the-apk-answers-its-sources",
       "text": "every packaged APK answers its sources: the payload of the repository rides in the APK byte for byte, the manifest of the APK answers the files it carries, no nested layer hides a stale copy, and every elisp asset of the APK parses",
-      "scope": [ "scripts/", "payload/", "artifacts/" ],
+      "scope": [
+        "scripts/",
+        "payload/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "high",
@@ -144,18 +179,20 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "python3 scripts/check-apk-assets.py artifacts/yeah-mobile-v0.50-arm64.apk"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.56-arm64.apk scripts/current.apk; python3 scripts/check-apk-assets.py scripts/current.apk'"
         }
       ],
       "falsifier": "an APK whose asset differs from the payload of the repository by one byte, whose manifest does not answer its files, whose payload is nested inside a stale layer, or whose elisp does not parse",
       "register": "fact",
-      "control": "python3 scripts/break-apk-assets-control.py artifacts/yeah-mobile-v0.50-arm64.apk",
+      "control": "printf '\\n;; the control changes a source byte\\n' >> payload/yeah-mobile/yeah/yeah.el",
       "waiver": null
     },
     {
       "id": "the-splash-versions-ride-the-phone-layout",
       "text": "the splash reads the stamped version.el from the payload layout the bootstrap writes (lib/yeah/version.el) and names both the mobile build and the Agent; the user-paths walk stages the stamp where the phone keeps it and walks the real load, never a variable the test defines",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -176,7 +213,9 @@
     {
       "id": "the-doctor-renders-its-tool-bar-probe",
       "text": "the doctor report renders to the end: both tool bar probes count the map items inside one scope, and the «Tool bar» line answers the native bar's mode and items instead of the custom panel v0.41 removed",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -197,7 +236,9 @@
     {
       "id": "the-pinch-stops-at-the-walls",
       "text": "The text scale of the phone stops at the walls: the pinch and the menu items Крупнее and Мельче cannot carry the transcript past 8 steps up or 4 steps down from the normal height, and the same gesture that pushed the text away brings it back",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -212,13 +253,15 @@
       ],
       "falsifier": "an unbounded pinch still carries the text to a gigantic or a microscopic height, or an honest zoom inside the walls lands elsewhere than it was asked",
       "register": "fact",
-      "control": "sed -i 's/yeah-touch-text-scale-max 8/yeah-touch-text-scale-max 1000/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "control": "sed -i 's/(and (not yeah-touch--clamping)/(and nil (not yeah-touch--clamping)/' payload/yeah-mobile/yeah/yeah-touch.el",
       "waiver": null
     },
     {
       "id": "the-payload-icons-are-real-images",
       "text": "the payload icons hand the native tool bar a real image spec: every item of the map passes the image test of the display engine, and the seven buttons of the phone draw instead of the silent skip",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -237,9 +280,12 @@
       "waiver": null
     },
     {
-      "id": "the-payload-kernel-is-a-projection",
-      "text": "the kernel files of the payload are a byte-identical projection of lib/ of the parent yeah at the SHA recorded in KERNEL.sha, except the seven named mobile forks and four mobile-only files, and no unexpected kernel file rides in the payload",
-      "scope": [ "payload/", "scripts/" ],
+      "id": "the-screen-edges-own-the-history",
+      "text": "The horizontal drag of the phone answers the screen history only where it begins at an edge: the left edge walks the history back once per gesture (the road the Android back gesture promises), the right edge walks it forward, and a drag from the body of the screen keeps the standard scroll -- the centre never turns the page. The override that turned every centre swipe into a history step read as buffers changing on their own (the walk of 2026-12-23).",
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-touch.el",
+        "scripts/check-edge-history.el"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -247,7 +293,85 @@
       "archived": false,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "scripts/sync-kernel.sh --check" }
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-edge-history.el"
+        }
+      ],
+      "falsifier": "a centre drag walks the history or loses the standard scroll, or an edge drag scrolls instead of the history, or an edge walks the history twice",
+      "register": "fact",
+      "control": "sed -i 's/(defcustom yeah-touch-edge-zone 96/(defcustom yeah-touch-edge-zone 0/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "waiver": null
+    },
+    {
+      "id": "the-wizard-save-returns-to-its-origin",
+      "text": "A successful save of the provider wizard hands the screen back to the buffer the wizard was opened over and kills the wizard buffer; an error on the form keeps the form for the fix. A dead origin falls back to the splash. The walk of 2026-12-23: the master stayed on the screen after its Save, and the road home was a hunt.",
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-splash.el",
+        "scripts/check-wizard-return.el"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/gptel -l scripts/check-wizard-return.el"
+        }
+      ],
+      "falsifier": "the save stays on the wizard screen or keeps a dead wizard buffer, the save returns nowhere on a dead origin, or a refused save abandons the form or writes settings.el",
+      "register": "fact",
+      "control": "sed -i 's|(yeah-splash--wizard-return))|(switch-to-buffer (get-buffer-create \"*Yeah мастер*\")))|' payload/yeah-mobile/yeah/yeah-splash.el",
+      "waiver": null
+    },
+    {
+      "id": "the-touch-button-is-a-pill",
+      "text": "Every touch button carries a filled stage face with no box, and answers on the release, never on the press: the port drew the one-pixel box displaced from its text, and the person read the stray rectangles as unclear marks beside the buttons (the walk of 2026-12-23); a press fires before the port can see a drag, so a swipe that began on a button must not run the button.",
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-touch.el",
+        "payload/yeah-mobile/yeah/yeah-sidebar.el",
+        "payload/yeah-mobile/yeah/yeah-settings.el",
+        "payload/yeah-mobile/yeah/yeah-splash.el",
+        "scripts/check-button-faces.el"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-button-faces.el"
+        }
+      ],
+      "falsifier": "a touch button renders as an outline, the pill face carries a box, or a touch button fires on the press or misses a pointer",
+      "register": "fact",
+      "control": "sed -i 's|:background \"#3D3D6B\" :foreground \"white\" :height 1.2|:background \"#3D3D6B\" :foreground \"white\" :height 1.2 :box (:line-width 1 :color \"black\")|' payload/yeah-mobile/yeah/yeah-touch.el && sed -i 's|(define-key map \\[header-line mouse-3\\] command)|(define-key map [header-line mouse-3] command)\\n                        (define-key map [header-line down-mouse-1] command)|' payload/yeah-mobile/yeah/yeah-touch.el",
+      "waiver": null
+    },
+    {
+      "id": "the-payload-kernel-is-a-projection",
+      "text": "the kernel files of the payload are a byte-identical projection of lib/ of the parent yeah at the SHA recorded in KERNEL.sha, except the seven named mobile forks and four mobile-only files, and no unexpected kernel file rides in the payload",
+      "scope": [
+        "payload/",
+        "scripts/"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "scripts/sync-kernel.sh --check"
+        }
       ],
       "falsifier": "a kernel file of the payload differs from lib/ of the parent at the recorded SHA, is missing from the payload, or an unexpected kernel file rides in the payload",
       "register": "fact",
