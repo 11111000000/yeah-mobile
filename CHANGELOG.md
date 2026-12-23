@@ -9,7 +9,7 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## v0.56 — 2026-12-23
+## v0.57 — 2026-12-23
 
 - Swiping across the middle of the screen only scrolls: the screen history moved to the edges, where Android keeps it — a drag from the left edge walks back, one from the right edge walks forward, once per gesture.
 - A swipe that starts on a button no longer fires that button: touch buttons answer on the release, and they draw as filled pills instead of outlines whose one-pixel boxes the port drew displaced from their text.
