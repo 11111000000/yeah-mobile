@@ -23,7 +23,7 @@ git fetch origin main -q
 # Releases is the distribution, and the repository keeps only the
 # sources (the rule of 2026-12-23 — artifacts stopped accumulating
 # in the repository).
-COMMIT=$(git log -1 --format=%H -S "^## $VER " -- CHANGELOG.md)
+COMMIT=$(git log -1 --format=%H -S "## $VER " -- CHANGELOG.md)
 [ -n "$COMMIT" ] || { echo "ERROR: no changelog commit carries $VER — write the section and commit it first" >&2; exit 2; }
 git show "$COMMIT:CHANGELOG.md" | grep -q "^## $VER " || {
   echo "ERROR: the changelog commit $COMMIT lost the $VER section" >&2
