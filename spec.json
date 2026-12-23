@@ -53,7 +53,7 @@
     {
       "id": "splash-gate-bites",
       "text": "the splash gate of every packaged yeah-mobile APK fails when the splash logo is removed from the apk, and passes the intact release",
-      "scope": [ "scripts/", "artifacts/" ],
+      "scope": [ "scripts/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -63,12 +63,12 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.45-arm64.apk v0.45"
+          "spec": "python3 scripts/check-splash.py /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.56-arm64.apk v0.56"
         }
       ],
       "falsifier": "the gate stays green on an apk whose logo.png asset has been dropped",
       "register": "fact",
-      "control": "python3 scripts/break-splash-control.py artifacts/yeah-mobile-v0.56-arm64.apk",
+      "control": "python3 scripts/break-splash-control.py /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.56-arm64.apk",
       "waiver": null
     },
     {
@@ -92,7 +92,7 @@
     {
       "id": "the-splash-names-the-build-and-the-agent",
       "text": "Every packaged splash names both versions: the stamped version.el carries the mobile build and the Agent beside it, the splash renders the agent line, and the gate refuses a stamp that lost the agent version",
-      "scope": [ "payload/yeah-mobile/yeah/", "scripts/", "artifacts/" ],
+      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -102,7 +102,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.56-arm64.apk v0.56"
+          "spec": "python3 scripts/check-splash.py /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.56-arm64.apk v0.56"
         }
       ],
       "falsifier": "the splash gate stays green on an apk whose version.el lost the agent version, or whose splash elisp does not render it",
@@ -134,7 +134,7 @@
     {
       "id": "the-apk-answers-its-sources",
       "text": "every packaged APK answers its sources: the payload of the repository rides in the APK byte for byte, the manifest of the APK answers the files it carries, no nested layer hides a stale copy, and every elisp asset of the APK parses",
-      "scope": [ "scripts/", "payload/", "artifacts/" ],
+      "scope": [ "scripts/", "payload/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "high",
@@ -144,7 +144,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "python3 scripts/check-apk-assets.py artifacts/yeah-mobile-v0.56-arm64.apk"
+          "spec": "python3 scripts/check-apk-assets.py /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.56-arm64.apk"
         }
       ],
       "falsifier": "an APK whose asset differs from the payload of the repository by one byte, whose manifest does not answer its files, whose payload is nested inside a stale layer, or whose elisp does not parse",
