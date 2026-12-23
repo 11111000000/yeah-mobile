@@ -25,6 +25,7 @@
 (require 'yeah-sessions)
 
 (declare-function yeah-product-open "yeah-product")
+(declare-function yeah-product--choose-profile "yeah-product" ())
 
 (defgroup yeah-sidebar nil
   "The session sidebar of Yeah."
@@ -72,10 +73,12 @@ first, so the position rides in the event."
       (funcall yeah-sidebar--open id)
     (require 'yeah-product nil t)
     (if (fboundp 'yeah-product-open)
-        ;; The pick of a session is a request for input: the composer of
-        ;; the session opens whatever the session's age is (wave i198).
+        ;; The pick of a session is a request for its journal: the
+        ;; transcript is the thing the person chose to see.  A fresh
+        ;; session still opens its first composer; a resumed session
+        ;; does not bury the journal under an input pane.
         (yeah-product-open yeah-sidebar--root
-                           nil nil nil nil nil nil id t)
+                           nil nil nil nil nil nil id nil)
       (user-error "No session opener is available"))))
 
 (defun yeah-sidebar--short-title (title)
@@ -160,6 +163,14 @@ Return the number of sessions listed."
           (dolist (session sessions)
             (insert (yeah-sidebar--line
                      session (equal (plist-get session :id) current)))))
+        (when (null sessions)
+          (insert "\n")
+          (insert-button
+           "  Новая сессия  "
+           'face '(:height 1.2 :box (:line-width 1 :color "#3D3D6B"))
+           'mouse-face 'highlight
+           'action (lambda (_button) (yeah-sidebar-new-session)))
+          (insert "\n"))
         (goto-char (point-min))))
     (length sessions)))
 
@@ -267,6 +278,22 @@ stays closed -- navigation follows the person, not the other way."
     (unless id
       (user-error "No session is under point"))
     (yeah-sidebar--open-session-1 id)))
+
+(defun yeah-sidebar-new-session ()
+  "Open a new Yeah session from this sidebar.
+The empty list still has a road forward: the button asks the
+profile question through the placement and opens the composer."
+  (interactive)
+  (unless yeah-sidebar--root
+    (user-error "No Yeah project is under this sidebar"))
+  (require 'yeah-product nil t)
+  (if (fboundp 'yeah-product-open)
+      (yeah-product-open
+       yeah-sidebar--root nil nil nil nil nil
+       (and (fboundp 'yeah-product--choose-profile)
+            (yeah-product--choose-profile))
+       nil t)
+    (user-error "No session opener is available")))
 
 (defvar-keymap yeah-sidebar-mode-map
   :doc "Keymap of the Yeah sidebar."

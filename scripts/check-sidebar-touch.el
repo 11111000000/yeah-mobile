@@ -2,9 +2,11 @@
 ;;
 ;; The verifier of the claim `the-phone-answers-its-own-window': a
 ;; session line opens on a tap, the sidebar header carries Обновить and
-;; Закрыть, the agent window keeps its four buttons, a foreign window
+;; Закрыть, the agent window keeps its own verbs, Stop rides only with
+;; a live run, the session list is not duplicated, a foreign window
 ;; rides no strip, and a header button answers the stylus button.
 
+(require 'cl-lib)
 (require 'yeah-sidebar)
 (require 'yeah-touch)
 (require 'yeah-doctor-ui)
@@ -46,11 +48,20 @@
       (with-temp-buffer
         (setq major-mode 'yeah-journal-mode)
         (let ((strip (yeah-touch--header-strip)))
-          (unless (and (string-match-p "Сессии" strip)
-                       (string-match-p "Ввод" strip)
-                       (string-match-p "Стоп" strip)
+          (unless (and (string-match-p "Ввод" strip)
                        (string-match-p "Меню" strip))
-            (error "the agent window lost its own buttons: %S" strip))))
+            (error "the idle agent window lost its own buttons: %S" strip))
+          (when (or (string-match-p "Сессии" strip)
+                    (string-match-p "Стоп" strip))
+            (error "the idle agent window carried a foreign or dead verb: %S"
+                   strip))))
+      (cl-letf (((symbol-function 'yeah-touch--context-live-p)
+                 (lambda () t)))
+        (with-temp-buffer
+          (setq major-mode 'yeah-journal-mode)
+          (let ((strip (yeah-touch--header-strip)))
+            (unless (string-match-p "Стоп" strip)
+              (error "the live agent window lost Stop: %S" strip)))))
       (with-temp-buffer
         (setq major-mode 'fundamental-mode)
         (let ((strip (yeah-touch--header-strip)))
