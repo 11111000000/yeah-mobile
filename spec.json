@@ -235,6 +235,24 @@
       "register": "fact",
       "control": "sed -i \"s/(find-image (list (list :type 'png :file file/(identity (list (list :type 'png :file file/\" payload/yeah-mobile/yeah/yeah-touch.el",
       "waiver": null
+    },
+    {
+      "id": "the-payload-kernel-is-a-projection",
+      "text": "the kernel files of the payload are a byte-identical projection of lib/ of the parent yeah at the SHA recorded in KERNEL.sha, except the seven named mobile forks and four mobile-only files, and no unexpected kernel file rides in the payload",
+      "scope": [ "payload/", "scripts/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        { "kind": "verifier", "spec": "scripts/sync-kernel.sh --check" }
+      ],
+      "falsifier": "a kernel file of the payload differs from lib/ of the parent at the recorded SHA, is missing from the payload, or an unexpected kernel file rides in the payload",
+      "register": "fact",
+      "control": "printf '\\n;; the control tampers the projection\\n' >> payload/yeah-mobile/yeah/yeah-tools.el",
+      "waiver": null
     }
   ]
 }
