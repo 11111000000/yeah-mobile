@@ -9,6 +9,14 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.54 — 2026-12-23
+
+- The tool bar now follows the screen: Home, Agent and Sessions stay everywhere, journal and composer add Input and Send, and Stop appears only while the active turn is alive.
+- The toolbar menu opens the phone's tappable menu — journal actions in a session, app actions elsewhere — instead of the port's keyboard-facing context menu.
+- The Agent button carries the Yeah Y mark and opens the session list when no journal is open; a chosen session opens its journal, and an empty list offers a new session.
+- Home is the first toolbar button, and the journal strip no longer duplicates the Sessions button.
+- Installs as a regular update over v0.53 — the key and the sessions stay.
+
 ## v0.53 — 2026-12-23
 
 - The tool bar icons are visible: the port draws alpha as white inside the tool bar, so the transparent 48×48 glyphs of every build became solid white squares (v0.51 and v0.52); the icons now carry the brand stage (#3D3D6B) baked in — opaque purple with the white glyph on top — and the build refuses a transparent icon from now on.
