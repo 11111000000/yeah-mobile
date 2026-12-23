@@ -66,6 +66,22 @@
        (and bad (= (length bad) 1)
             (equal (car (car bad)) "c.el")))))
 
+  ;; the commits feed parser: the head entry yields the SHA and the
+  ;; date; an entryless feed and a headless entry fail honestly
+  (let ((feed "<?xml?><feed><updated>d</updated><entry><id>tag:github.com,2008:Grit::Commit/049446dd3ed3c04be74596992e68fc526de4d4e1</id><updated>2026-12-23T12:06:23Z</updated></entry></feed>"))
+    (yeah--cu-check
+     "the feed head parses"
+     (equal (yeah-update--parse-feed feed)
+            (cons "049446dd3ed3c04be74596992e68fc526de4d4e1"
+                  "2026-12-23T12:06:23Z")))
+    (yeah--cu-check
+     "an entryless feed fails"
+     (null (yeah-update--parse-feed "<feed><updated>d</updated></feed>")))
+    (yeah--cu-check
+     "a headless entry fails"
+     (null (yeah-update--parse-feed
+            "<feed><entry><updated>2026-12-23T12:06:23Z</updated></entry></feed>"))))
+
   (if yeah--cu-failures
       (kill-emacs 1)
     (message "check: the comparator bites on both sides")
