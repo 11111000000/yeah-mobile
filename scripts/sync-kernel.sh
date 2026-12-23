@@ -28,8 +28,7 @@ kernel_sha_file="$root/KERNEL.sha"
 
 # The one list of the projection's exceptions; apply and check read
 # the same list, so there is one behavior of the projection.
-forks='yeah-approval-ui.el
-yeah-compose.el
+forks='yeah-compose.el
 yeah-doctor-ui.el
 yeah-journal.el
 yeah-product.el
