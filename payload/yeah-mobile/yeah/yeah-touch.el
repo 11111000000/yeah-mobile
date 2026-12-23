@@ -612,14 +612,16 @@ swipe, not every column of it."
       (setq yeah-touch--winner-gesture tool)
       (funcall command))))
 
-(defun yeah-touch--ensure-composer (buffer)
+(defun yeah-touch--ensure-composer (buffer &optional _select)
   "Ensure the composer of the journal BUFFER rides below it.
 The input of an active session is the one window the agent always
 needs; when `yeah-touch-composer-always' stands and no composer
 window lives on this frame, the current session's composer opens
 in the narrow bottom window of the layout.  The restore answers
 nothing when the setting stands down or the buffer is not a
-journal of a session."
+journal of a session.  SELECT is ignored: an advice after
+`yeah-layout-show' must accept the two-argument road it wraps, and
+the journal already owns the selection."
   (when (and yeah-touch-composer-always
              (not yeah-touch--composer-restoring)
              (buffer-live-p buffer))

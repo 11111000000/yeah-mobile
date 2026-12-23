@@ -508,6 +508,28 @@ Return non-nil when the tap happened."
       (yeah-check--note-true
        "the global menu did not run the session list" toggled))))
 
+;; P11d: the layout advice follows the road it wraps.  The phone calls
+;; `yeah-layout-show' with SELECT; a one-argument advice turns that
+;; ordinary open into «Wrong number of arguments» before the settings
+;; question or the journal ever appears.
+(let ((buffer (get-buffer-create "*Yeah advice arity*"))
+      (failure nil))
+  (unwind-protect
+      (progn
+        (with-current-buffer buffer
+          (insert "the advice must accept the wrapped arity"))
+        (advice-add 'yeah-layout-show :after #'yeah-touch--ensure-composer)
+        (condition-case err
+            (cl-letf (((symbol-function 'yeah-layout--main-window)
+                       (lambda () (selected-window)))
+                      (yeah-touch-composer-always nil))
+              (yeah-layout-show buffer t))
+          (error (setq failure (error-message-string err)))))
+    (advice-remove 'yeah-layout-show #'yeah-touch--ensure-composer)
+    (kill-buffer buffer))
+  (yeah-check--note-nil "the layout advice rejected the wrapped arity"
+                        failure))
+
 ;; P12: the native tool bar -- the map carries every button, and a
 ;; style pass never re-derives the tool bar window (the v0.37
 ;; regression that made the port drop the bar).
