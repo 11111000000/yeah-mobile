@@ -47,6 +47,15 @@
   "The touch layer of the Yeah Mobile UI."
   :group 'yeah)
 
+(defface yeah-touch-button
+  '((t :background "#3D3D6B" :foreground "white" :height 1.2))
+  "The face of a touch button: a filled stage, not an outline.
+The port drew the one-pixel box displaced from its text, and the
+person read the stray rectangles as unclear marks beside the
+buttons (the walk of 2026-12-23).  A filled stage has no thin
+lines that can detach, and the white glyphs keep the dark stage
+the tool bar already wears.")
+
 (defcustom yeah-touch-text-scale-min -4
   "The smallest text scale the zoom of the phone may reach.
 -4 is about half the normal height (`text-scale-mode-step' of 1.2
@@ -258,7 +267,7 @@ inside a recursive edit, and the buttons leave it."
       (dolist (choice choices)
         (insert-button
          (concat "  " (car choice) "  ")
-         'face '(:height 1.3 :box (:line-width 1 :color "#3D3D6B"))
+         'face '(:inherit yeah-touch-button :height 1.3)
          'action (lambda (_button)
                    (setq answer (cdr choice))
                    (kill-buffer buffer)
@@ -416,7 +425,7 @@ The menu is recursive, like every other phone question."
           (dolist (pair commands)
             (insert-button
              (concat "  " (car pair) "  ")
-             'face '(:height 1.2 :box (:line-width 1 :color "#3D3D6B"))
+             'face 'yeah-touch-button
              'mouse-face 'highlight
              'action (lambda (_button)
                        (setq answer (cdr pair))
@@ -453,6 +462,7 @@ The menu is recursive, like every other phone question."
                   ("Агент" . yeah-mobile-agent-command)
                   ("Сессии" . yeah-sidebar-toggle)))
      ("Прочее" . (("Настройки" . yeah-settings-open)
+                  ("Сообщения" . view-echo-area-messages)
                   ("Диагностика" . yeah-doctor-ui-open)
                   ("Резервная копия" . yeah-splash--backup-open))))
    nil))
@@ -501,7 +511,7 @@ the tappable menu of the journal commands.")
 (defun yeah-touch--header-button (label command)
   "Return the header-line segment LABEL that runs COMMAND on a tap."
   (propertize (concat " " label " ")
-              'face '(:box (:line-width 1 :color "#3D3D6B"))
+              'face 'yeah-touch-button
               'mouse-face 'highlight
               'keymap (let ((map (make-sparse-keymap)))
                         (define-key map [header-line mouse-1] command)
@@ -510,20 +520,25 @@ the tappable menu of the journal commands.")
                         ;; the port can arrive as mouse-3, and the
                         ;; global header-line mouse-3 (the screen
                         ;; history) swallowed it.  A button answers on
-                        ;; both buttons and on the press itself.
+                        ;; both buttons -- on the release, never on the
+                        ;; press: a press fires before the port can see
+                        ;; the drag, and a swipe that began on a button
+                        ;; read as the button firing itself (the walk
+                        ;; of 2026-12-23).
                         (define-key map [header-line mouse-3] command)
-                        (define-key map [header-line down-mouse-1] command)
                         map)))
 
 (defun yeah-touch--close-keymap (command)
   "Return the keymap of a header button answering every pointer.
-The stylus answers mouse-3, the finger presses down-mouse-1 first --
-one pointer that answers one button only is a button half the phone
-cannot press (the walk of 2026-12-21)."
+The stylus answers mouse-3, the finger answers mouse-1 -- one
+pointer that answers one button only is a button half the phone
+cannot press (the walk of 2026-12-21).  Both answer on the release:
+a press fires before the port can see a drag, and a swipe that
+began on the button must not run the button (the walk of
+2026-12-23)."
   (let ((map (make-sparse-keymap)))
     (define-key map [header-line mouse-1] command)
     (define-key map [header-line mouse-3] command)
-    (define-key map [header-line down-mouse-1] command)
     map))
 
 (defun yeah-touch--close-screen ()
@@ -546,7 +561,7 @@ history (winner-mode rides the touch layer) answers the road back."
 (defun yeah-touch--button (label command &optional help)
   "Return LABEL as one header button running COMMAND."
   (propertize label
-              'face '(:box (:line-width 1 :color "#3D3D6B"))
+              'face 'yeah-touch-button
               'mouse-face 'highlight
               'help-echo (or help label)
               'keymap (yeah-touch--close-keymap command)))
@@ -590,27 +605,79 @@ One horizontal swipe walks one screen of the history: a drag that
 called winner per column jumped a dozen layouts at once and read
 as buffers changing on their own (the walk of 2026-12-22).")
 
+(defcustom yeah-touch-edge-zone 96
+  "The width of the screen edge that owns the history gesture.
+A horizontal drag that begins within this many pixels of the left
+or the right screen edge walks the screen history once: the left
+edge is the road the Android back gesture promises, the right edge
+goes forward.  A drag that begins in the body of the screen scrolls
+the window and never turns the page (the walk of 2026-12-23: a
+swipe across the middle of the transcript, even a vertical one with
+a drift, jumped the window layout and read as a buffer changing on
+its own)."
+  :type 'natnum
+  :group 'yeah-touch)
+
+(defun yeah-touch--tool-start-frame-x ()
+  "Return the frame-relative X where the tracked touch began, or nil.
+The initial position rides in the tool's fourth field as a position
+list; the frame coordinate is the one the screen edge lives in."
+  (when-let* ((tool (and (boundp 'touch-screen-current-tool)
+                         (listp touch-screen-current-tool)
+                         touch-screen-current-tool))
+              (start (nth 4 tool)))
+    (if (fboundp 'touch-screen-relative-xy)
+        (car (touch-screen-relative-xy start 'frame))
+      (car (posn-x-y start)))))
+
+(defun yeah-touch--edge-history-or-scroll (origin &optional arg set-margin)
+  "Dispatch a horizontal scroll through the screen's edge zones.
+ORIGIN is the standard scroll command the port called -- `scroll-left'
+or `scroll-right'.  A gesture that began inside an edge zone walks
+the screen history once -- the left edge back, the right edge
+forward -- and a gesture from the body of the screen keeps the
+standard scroll: the centre of the screen never turns the page, it
+only scrolls (the walk of 2026-12-23)."
+  (let ((x (yeah-touch--tool-start-frame-x))
+        (width (frame-pixel-width)))
+    (cond
+     ((and x width (<= x yeah-touch-edge-zone))
+      (yeah-touch--winner-step #'winner-undo))
+     ((and x width (>= x (- width yeah-touch-edge-zone)))
+      (yeah-touch--winner-step #'winner-redo))
+     (t (funcall origin arg set-margin)))))
+
+(defun yeah-touch--install-edge-history ()
+  "Put the edge history on the port's hscroll road, once.
+The advice wraps the standard commands, so the body of the screen
+keeps the scrolling the port meant; the redefinition the previous
+walk installed answered every centre swipe with a window layout
+from the history, and the person read it as a buffer switch."
+  (advice-add 'scroll-left :around
+              (lambda (origin &optional arg set-margin)
+                (yeah-touch--edge-history-or-scroll origin arg set-margin)))
+  (advice-add 'scroll-right :around
+              (lambda (origin &optional arg set-margin)
+                (yeah-touch--edge-history-or-scroll origin arg set-margin))))
+
 (defun yeah-touch--winner-step (command)
-  "Run COMMAND once, for a decisively horizontal gesture.
-The port opens the hscroll road as soon as one column of drift
-crosses a character width, and its own gate -- less than one
-vertical line scrolled -- lets a fast top-edge or diagonal swipe
-through, so a pull from the top changed the layout nobody asked to
-change (the walk of 2026-12-22).  The step demands a quiet vertical
-accumulator, and answers once per gesture: the history follows the
-swipe, not every column of it."
+  "Run COMMAND once per gesture, and name an empty history honestly.
+The step answers one screen of the history per gesture -- the
+history follows the swipe, not every column of it (the walk of
+2026-12-22) -- and a history with no recorded configuration says
+so instead of erroring inside a touch handler, where an error is a
+loop (the walk of 2026-12-21).  The vertical gate the old road
+carried is gone with the centre override: only an edge-started
+drag reaches this step at all, and the edge is the deliberate
+road."
   (let ((tool (and (boundp 'touch-screen-current-tool)
                    touch-screen-current-tool)))
     (when (and (listp tool)
-               (let ((vacc (nth 5 tool))
-                     (vlines (nth 7 tool)))
-                 (and (or (not (numberp vlines)) (zerop vlines))
-                      (or (not (numberp vacc))
-                          (< (abs vacc)
-                             (/ (window-default-line-height) 2)))))
                (not (eq tool yeah-touch--winner-gesture)))
       (setq yeah-touch--winner-gesture tool)
-      (funcall command))))
+      (condition-case nil
+          (funcall command)
+        (error nil)))))
 
 (defun yeah-touch--ensure-composer (buffer &optional _select)
   "Ensure the composer of the journal BUFFER rides below it.
@@ -732,7 +799,8 @@ as the profile question (the walk of 2026-12-21, v0.42)."
                                   ("Вид" . yeah-journal-toggle-view)
                                   ("Экспорт" . yeah-journal-export)
                                   ("Diff" . yeah-journal-diff)))
-                   ("Прочее" . (("Спрятать" . yeah-journal-bury)))))
+                   ("Прочее" . (("Спрятать" . yeah-journal-bury)
+                                ("Сообщения" . view-echo-area-messages)))))
          (answer nil)
          (config (current-window-configuration))
          (buffer (get-buffer-create "*Yeah меню*")))
@@ -839,21 +907,19 @@ nothing on the screen named it."
      "modifier-bar"
      (lambda () (modifier-bar-mode 1)))
     ;; 2. the screen history: winner-mode, and the horizontal swipes
-    ;;    -- the touch layer drives horizontal drags through
-    ;;    scroll-left/scroll-right, so on the phone those two become
-    ;;    the screen history: swipe left rolls back, swipe right
-    ;;    rolls forward
+    ;;    -- the screen history owns the screen edges, and the body
+    ;;    of the screen owns the scroll: a drag that starts at the
+    ;;    left edge walks the history back, one from the right edge
+    ;;    walks it forward, and a drag across the middle scrolls the
+    ;;    window the way the port meant -- the override that turned
+    ;;    every centre swipe into a history step read as buffers
+    ;;    changing on their own (the walk of 2026-12-23)
     (yeah-touch--safe
      "winner"
      (lambda ()
        (winner-mode 1)
        (setq touch-screen-enable-hscroll t)
-      (defun scroll-left (&optional _arg _set-margin)
-        (yeah-touch--winner-step #'winner-redo))
-      (defun scroll-right (&optional _arg _set-margin)
-        (yeah-touch--winner-step #'winner-undo))
-      (global-set-key [mode-line mouse-1] #'winner-undo)
-      (global-set-key [mode-line mouse-3] #'winner-redo)))
+       (yeah-touch--install-edge-history)))
     ;; 3. decorations, each guarded separately
     (yeah-touch--safe
      "mode-line"

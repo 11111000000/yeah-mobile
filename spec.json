@@ -68,7 +68,7 @@
       ],
       "falsifier": "the gate stays green on an apk whose logo.png asset has been dropped",
       "register": "fact",
-      "control": "python3 scripts/break-splash-control.py artifacts/yeah-mobile-v0.45-arm64.apk",
+      "control": "python3 scripts/break-splash-control.py artifacts/yeah-mobile-v0.56-arm64.apk",
       "waiver": null
     },
     {
@@ -102,7 +102,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.45-arm64.apk v0.45"
+          "spec": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.56-arm64.apk v0.56"
         }
       ],
       "falsifier": "the splash gate stays green on an apk whose version.el lost the agent version, or whose splash elisp does not render it",
@@ -144,7 +144,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "python3 scripts/check-apk-assets.py artifacts/yeah-mobile-v0.50-arm64.apk"
+          "spec": "python3 scripts/check-apk-assets.py artifacts/yeah-mobile-v0.56-arm64.apk"
         }
       ],
       "falsifier": "an APK whose asset differs from the payload of the repository by one byte, whose manifest does not answer its files, whose payload is nested inside a stale layer, or whose elisp does not parse",
@@ -212,7 +212,7 @@
       ],
       "falsifier": "an unbounded pinch still carries the text to a gigantic or a microscopic height, or an honest zoom inside the walls lands elsewhere than it was asked",
       "register": "fact",
-      "control": "sed -i 's/yeah-touch-text-scale-max 8/yeah-touch-text-scale-max 1000/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "control": "sed -i 's/(and (not yeah-touch--clamping)/(and nil (not yeah-touch--clamping)/' payload/yeah-mobile/yeah/yeah-touch.el",
       "waiver": null
     },
     {
@@ -234,6 +234,81 @@
       "falsifier": "the payload branch returns a bare (:type png ...) plist, the display engine drops every item that carries one, and the check still passes",
       "register": "fact",
       "control": "sed -i \"s/(find-image (list (list :type 'png :file file/(identity (list (list :type 'png :file file/\" payload/yeah-mobile/yeah/yeah-touch.el",
+      "waiver": null
+    },
+    {
+      "id": "the-screen-edges-own-the-history",
+      "text": "The horizontal drag of the phone answers the screen history only where it begins at an edge: the left edge walks the history back once per gesture (the road the Android back gesture promises), the right edge walks it forward, and a drag from the body of the screen keeps the standard scroll -- the centre never turns the page. The override that turned every centre swipe into a history step read as buffers changing on their own (the walk of 2026-12-23).",
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-touch.el",
+        "scripts/check-edge-history.el"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-edge-history.el"
+        }
+      ],
+      "falsifier": "a centre drag walks the history or loses the standard scroll, or an edge drag scrolls instead of the history, or an edge walks the history twice",
+      "register": "fact",
+      "control": "sed -i 's/(defcustom yeah-touch-edge-zone 96/(defcustom yeah-touch-edge-zone 0/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "waiver": null
+    },
+    {
+      "id": "the-wizard-save-returns-to-its-origin",
+      "text": "A successful save of the provider wizard hands the screen back to the buffer the wizard was opened over and kills the wizard buffer; an error on the form keeps the form for the fix. A dead origin falls back to the splash. The walk of 2026-12-23: the master stayed on the screen after its Save, and the road home was a hunt.",
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-splash.el",
+        "scripts/check-wizard-return.el"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/gptel -l scripts/check-wizard-return.el"
+        }
+      ],
+      "falsifier": "the save stays on the wizard screen or keeps a dead wizard buffer, the save returns nowhere on a dead origin, or a refused save abandons the form or writes settings.el",
+      "register": "fact",
+      "control": "sed -i 's|(yeah-splash--wizard-return))|(switch-to-buffer (get-buffer-create \"*Yeah мастер*\")))|' payload/yeah-mobile/yeah/yeah-splash.el",
+      "waiver": null
+    },
+    {
+      "id": "the-touch-button-is-a-pill",
+      "text": "Every touch button carries a filled stage face with no box, and answers on the release, never on the press: the port drew the one-pixel box displaced from its text, and the person read the stray rectangles as unclear marks beside the buttons (the walk of 2026-12-23); a press fires before the port can see a drag, so a swipe that began on a button must not run the button.",
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-touch.el",
+        "payload/yeah-mobile/yeah/yeah-sidebar.el",
+        "payload/yeah-mobile/yeah/yeah-settings.el",
+        "payload/yeah-mobile/yeah/yeah-splash.el",
+        "scripts/check-button-faces.el"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-button-faces.el"
+        }
+      ],
+      "falsifier": "a touch button renders as an outline, the pill face carries a box, or a touch button fires on the press or misses a pointer",
+      "register": "fact",
+      "control": "sed -i 's|:background \"#3D3D6B\" :foreground \"white\" :height 1.2|:background \"#3D3D6B\" :foreground \"white\" :height 1.2 :box (:line-width 1 :color \"black\")|' payload/yeah-mobile/yeah/yeah-touch.el && sed -i 's|(define-key map \\[header-line mouse-3\\] command)|(define-key map [header-line mouse-3] command)\\n                        (define-key map [header-line down-mouse-1] command)|' payload/yeah-mobile/yeah/yeah-touch.el",
       "waiver": null
     }
   ]

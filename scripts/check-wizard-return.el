@@ -1,0 +1,79 @@
+;;; check-wizard-return.el --- the save ends the wizard -*- lexical-binding: t; -*-
+;;
+;; The verifier of the claim `the-wizard-save-returns-to-its-origin':
+;; a successful save writes the provider and hands the screen back to
+;; the buffer the wizard was opened over -- the wizard buffer dies
+;; with its work, and an error on the form keeps it for the fix.  The
+;; check walks the real save: the wizard form of a preset, the fields
+;; it prefills, and the write into a temporary mobile home.
+
+(require 'cl-lib)
+(require 'yeah-splash)
+(require 'yeah-touch)
+
+(defvar yeah-mobile-home
+  "The mobile home the wizard writes its settings.el into.")
+
+(defvar yeah-wizard-check--failures nil
+  "The failures this check found.")
+
+(defun yeah-wizard-check--note (ok what)
+  "Record a failure named WHAT unless OK holds."
+  (unless ok
+    (push what yeah-wizard-check--failures)))
+
+(let* ((home (make-temp-file "yeah-wizard-home" t))
+       (origin (get-buffer-create "*wizard-return-origin*"))
+       (yeah-mobile-home home))
+  ;; The wizard opens over the origin buffer: the road home is where
+  ;; the person read before the wizard took the screen.
+  (switch-to-buffer origin)
+  (yeah-splash--wizard-open)
+  (yeah-wizard-check--note
+   (string= (buffer-name) "*Yeah мастер*")
+   "the wizard did not open its picker screen")
+  ;; The form of a real preset: the host, the endpoint and the models
+  ;; come prefilled; the key of a preset that needs none is empty.
+  (yeah-splash--wizard-form 'zai-chat)
+  (yeah-wizard-check--note
+   (string= (buffer-name) "*Yeah мастер*")
+   "the wizard did not open its form")
+  (yeah-splash--wizard-save)
+  (yeah-wizard-check--note
+   (eq (current-buffer) origin)
+   "the save did not return to the buffer the wizard opened over")
+  (yeah-wizard-check--note
+   (not (get-buffer "*Yeah мастер*"))
+   "the wizard buffer survived its own save")
+  (yeah-wizard-check--note
+   (file-exists-p (expand-file-name "settings.el" home))
+   "the save wrote no settings.el"))
+
+;; An error on the form keeps the wizard for the fix: an empty key of
+;; a preset that requires one refuses the save and stays on the form.
+(let* ((home (make-temp-file "yeah-wizard-refused" t))
+       (origin (get-buffer-create "*wizard-refused-origin*"))
+       (yeah-mobile-home home)
+       (preset-entry (cl-find 'anthropic yeah-splash--wizard-presets
+                              :key #'car)))
+  (when preset-entry
+    (switch-to-buffer origin)
+    (yeah-splash--wizard-open)
+    (let ((yeah-splash--wizard-presets
+           (list (append preset-entry '(:key-required t)))))
+      (yeah-splash--wizard-form 'anthropic)
+      (yeah-splash--wizard-save)
+      (yeah-wizard-check--note
+       (string= (buffer-name) "*Yeah мастер*")
+       "a refused save abandoned the form")
+      (yeah-wizard-check--note
+       (not (file-exists-p (expand-file-name "settings.el" home)))
+       "a refused save wrote settings.el"))))
+
+(dolist (failure yeah-wizard-check--failures)
+  (message "wizard-return: %s" failure))
+(if yeah-wizard-check--failures
+    (kill-emacs 1)
+  (kill-emacs 0))
+
+;;; check-wizard-return.el ends here

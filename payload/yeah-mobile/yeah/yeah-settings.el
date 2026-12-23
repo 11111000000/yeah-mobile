@@ -89,8 +89,7 @@
   (insert (propertize label 'read-only t))
   (insert "  ")
   (insert-button (format "  %s  " value)
-                 'face '(:height 1.2
-                         :box (:line-width 1 :color "#3D3D6B"))
+                 'face '(:inherit yeah-touch-button :height 1.2)
                  'action (lambda (_)
                            (funcall action)
                            (yeah-settings-open)))
@@ -125,23 +124,19 @@
            action))
         (insert "Ещё:\n\n")
         (insert-button "  Мастер (ключ, хост, модели)  "
-                       'face '(:height 1.2
-                               :box (:line-width 1 :color "#3D3D6B"))
+                       'face '(:inherit yeah-touch-button :height 1.2)
                        'action (lambda (_) (yeah-splash--wizard-open)))
         (insert "\n\n")
         (insert-button "  Файл настроек (elisp)  "
-                       'face '(:height 1.2
-                               :box (:line-width 1 :color "#3D3D6B"))
+                       'face '(:inherit yeah-touch-button :height 1.2)
                        'action (lambda (_) (yeah-splash--settings)))
         (insert "  ")
         (insert-button "  Новые настройки  "
-                       'face '(:height 1.2
-                               :box (:line-width 1 :color "#3D3D6B"))
+                       'face '(:inherit yeah-touch-button :height 1.2)
                        'action (lambda (_) (yeah-splash--settings-reset)))
         (insert "\n\n")
         (insert-button "  Проект  "
-                       'face '(:height 1.2
-                               :box (:line-width 1 :color "#3D3D6B"))
+                       'face '(:inherit yeah-touch-button :height 1.2)
                        'action (lambda (_) (yeah-splash--open-project)))
         (insert "\n\n")
         (insert (propertize "Каждый выбор сразу применяется и пишется\nв settings.el.\n"

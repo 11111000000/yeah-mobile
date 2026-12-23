@@ -165,9 +165,9 @@ Return the number of sessions listed."
                      session (equal (plist-get session :id) current)))))
         (when (null sessions)
           (insert "\n")
-          (insert-button
+         (insert-button
            "  Новая сессия  "
-           'face '(:height 1.2 :box (:line-width 1 :color "#3D3D6B"))
+           'face '(:inherit yeah-touch-button :height 1.2)
            'mouse-face 'highlight
            'action (lambda (_button) (yeah-sidebar-new-session)))
           (insert "\n"))
@@ -177,14 +177,16 @@ Return the number of sessions listed."
 (defun yeah-sidebar--header-button (label command)
   "Return the sidebar header segment LABEL that runs COMMAND.
 The button answers a finger and a stylus alike: both mouse buttons
-and the press carry the command (the walk of 2026-12-21)."
+carry the command (the walk of 2026-12-21) -- on the release, never
+on the press: a press fires before the port can see a drag, and a
+swipe that began on the button must not run the button (the walk of
+2026-12-23)."
   (propertize (concat " " label " ")
-              'face '(:box (:line-width 1 :color "#3D3D6B"))
+              'face 'yeah-touch-button
               'mouse-face 'highlight
               'keymap (let ((map (make-sparse-keymap)))
                         (define-key map [header-line mouse-1] command)
                         (define-key map [header-line mouse-3] command)
-                        (define-key map [header-line down-mouse-1] command)
                         map)))
 
 (defun yeah-sidebar--buffer (&optional root)

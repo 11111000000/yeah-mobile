@@ -60,17 +60,25 @@ builds every installed phone already carries.
 A build goes out only as a GitHub Release.  GitHub counts downloads of
 a release asset and never counts a raw file, so the site links to
 `releases/download/…`, and `raw/main/artifacts/…` remains only as
-history.  The procedure, one step per line:
+history.  The APK itself never enters the repository (the rule of
+2026-12-23): the artifacts directory is ignored, the local file is
+the build's output, GitHub Releases is the distribution, and the
+repository keeps only the sources, the claims and the checks — an
+APK that accumulated in git made every method copy drag gigabytes.
+Only the current release's APK stays in the local artifacts directory;
+the older ones live on GitHub and are re-downloadable from there.
+The procedure, one step per line:
 
 1. Write the `vX.Y` section into `CHANGELOG.md` (see below), then
    build: `YEAH_MOBILE_VERSION=vX.Y nix develop -c ./scripts/build-yeah-mobile.sh`
    — the splash gate is the last step; a wrong splash breaks the build.
-2. Commit the changelog and the artifact with a
-   `build(vX.Y): <what changed>` message and push `origin/main`.
+2. Commit the changelog with a `build(vX.Y): <what changed>` message
+   and push `origin/main`.
 3. Publish: `./scripts/publish-release.sh vX.Y`.  It refuses to run
-   when the artifacts commit is not on `origin/main`, rides an
-   annotated tag on that exact commit, uploads the APK and the
-   `.idsig`, and writes the sha256 and the size into the notes.
+   when the changelog commit that carries the version is not on
+   `origin/main`, rides an annotated tag on that exact commit, uploads
+   the APK and the `.idsig`, and writes the sha256 and the size into
+   the notes.
 4. Carry the release to the site: in the parent repository update
    `site/mobile/index.html` — the version in the header line, the hero
    and the button (the button points at `releases/download/vX.Y/…`,
