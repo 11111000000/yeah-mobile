@@ -85,7 +85,7 @@ c39e16892df64e20b8aa2eaf29616dee5b8f4c9ab424e1a0c815bd29c420bab7  ./yeah/yeah-em
 251c3b7a59afe342aa05294fbabba2d6cd970517507f278975bac071424d37b9  ./yeah/yeah-emcp.el
 13f5af37ca6a93101ae25d9586c611d04ea70ec5c963c7ea355e0f2c167800be  ./yeah/yeah-events.el
 cd10e91b0068803bb1574a6544de4e5ef7a8f8e28a2482ff12696b22af7fbf5a  ./yeah/yeah-exit-writer.el
-570ec6691f72c85fa133bbc9ddb5aaf4d25dfde63803bf477ce3235433e4f121  ./yeah/yeah-faces.el
+c02ffbcaaad26d147ca1be4ccfcd12e7865b1524e2b5f924b336857e5fe3dfaa  ./yeah/yeah-faces.el
 d51047ed006d9689929683f79590b73ee7bf55f8e280f3e0ca8b7158048e3434  ./yeah/yeah-fetch.el
 eab792805f065773e3e2c1e704dc4d4d15cec83faf144adbf7162f8c707fcc5b  ./yeah/yeah-files.el
 f61b8bc1902f60dbad25037d10d59c46f66e8ebfce61d45240ad59ee043cac97  ./yeah/yeah-git.el
@@ -143,7 +143,7 @@ f30ae453e996b96381412a80784f22354bc6bdc95a94e048b1af313ebca15f04  ./yeah/yeah-to
 eb8c217282823b072e66ef4217d71d707abfd26e0412d3872604355b2c15d616  ./yeah/yeah-touch.el
 1c841e50e3c681449951e8c483fae403640fdd923c5dfbb5888cd872bad1eaa1  ./yeah/yeah-trash.el
 6b48e72f1439be4b5f9a0e54f6c949f9e3ddabeff80ac2e4cee6e0a1b143ffb0  ./yeah/yeah-turn.el
-03ef8e43437a6b08edf4d5610da18262488cf3bb0d0854ac2accf4b01e4458c9  ./yeah/yeah-ui.el
+b58bebcda5510d4d94af483b62ec54a908a6922a528dd9231b87c4bfeb13cc36  ./yeah/yeah-ui.el
 bd4cc040ff36991f9209cc2203d82fa0b977f3b6a8ac12c7a97129929a824dfa  ./yeah/yeah-undo.el
 4c965ffa717918f6311208cd1e6b2d3c7d8dd55dcd3b8f712d3bb8eb1d092288  ./yeah/yeah-untrusted.el
 165c42930548559b5f96c4fad4ee1532904c1be76eeede9d702966dcea945e52  ./yeah/yeah-update.el
