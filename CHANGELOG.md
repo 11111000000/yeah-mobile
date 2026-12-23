@@ -9,6 +9,11 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.53 — 2026-12-23
+
+- The tool bar icons are visible: the port draws alpha as white inside the tool bar, so the transparent 48×48 glyphs of every build became solid white squares (v0.51 and v0.52); the icons now carry the brand stage (#3D3D6B) baked in — opaque purple with the white glyph on top — and the build refuses a transparent icon from now on.
+- Installs as a regular update over v0.52 — the key and the sessions stay.
+
 ## v0.52 — 2026-12-22
 
 - The tool bar buttons carry their icons: the brand stage (#3D3D6B) is painted by the activation itself — the style function existed since the 2026-12-21 walk, but only the test called it, so v0.51 drew seven blank buttons on the port's light bar and the white glyphs drowned; a theme load re-asserts the stage, and the user-paths gate now bites when the wiring is lost again.

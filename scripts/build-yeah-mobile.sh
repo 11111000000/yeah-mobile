@@ -158,6 +158,30 @@ done
 mkdir -p assets/etc/images/yeah
 cp "$HERE"/branding/icons/yeah-*.png assets/etc/images/yeah/
 
+# The icons ride the brand stage baked in: the port draws alpha as
+# white inside the tool bar (the blank buttons of v0.51-v0.52), so a
+# transparent icon is a defect the build refuses.  PNG colour types
+# 0, 4 and 6 carry gray or alpha; 2 and 3 are opaque.
+python3 - "$STAGE" <<'PYEOF' || exit 1
+import pathlib, sys
+stage = pathlib.Path(sys.argv[1])
+bad = []
+for pattern in ("assets/etc/images/yeah/*.png",
+                "assets/yeah-mobile/yeah/icons/*.png"):
+    for f in sorted(stage.glob(pattern)):
+        head = f.read_bytes()[:26]
+        if head[:8] != b"\x89PNG\r\n\x1a\n":
+            bad.append(f"{f}: not a PNG")
+            continue
+        ctype = head[25]
+        if ctype in (0, 4, 6):
+            kind = {0: "gray", 4: "gray+alpha", 6: "rgba"}[ctype]
+            bad.append(f"{f}: colour type {ctype} ({kind}) -- bake the brand stage in")
+for line in bad:
+    print(line, file=sys.stderr)
+sys.exit(1 if bad else 0)
+PYEOF
+
 # The Android VFS reads /assets only through the directory tree the
 # build-time tool wrote.  Copying icons into the staged assets after
 # the Java build left that index stale, so the files rode in the APK
