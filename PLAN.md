@@ -33,6 +33,19 @@ NixOS/nixpkgs (androidEnv) · busybox · openssl (android-таргеты) ·
 termux/termux-packages (build.sh-рецепты, не бинарники) · git/git (i145) ·
 fdroid/fdroidserver (дистрибуция — только по решению владельца).
 
+## Проекция ядра (2026-12-23)
+
+Дублирование `lib/` родителя в payload — не форк, а сборочная
+проекция: `scripts/sync-kernel.sh` копирует ядро, пишет SHA
+родителя в `KERNEL.sha`, а `--check` (claim
+`the-payload-kernel-is-a-projection`) требует байт-в-байт
+совпадения, кроме семи мобильных форков и четырёх мобильных
+файлов. Направление — растворить форки в ядре родителя за
+`featurep 'android'` (ядро уже несёт такие условия в
+`yeah-faces.el`), после чего список форков пустеет, а синк
+становится чистой копией. Ручная правка ядра в payload — мимо
+синка — запрещена.
+
 ## Риски (верхний срез)
 
 targetSdk/W^X (exec из lib-каталога — решает i141) · TLS без gnutls

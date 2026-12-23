@@ -126,6 +126,7 @@ Every verb: mathc help mathc init mathc goal mathc add mathc run mathc map mathc
 
 ```sh
 ./scripts/check-update.sh   # манифест payload + компаратор обновления
+./scripts/sync-kernel.sh --check  # проекция ядра: payload == lib/ yeah на KERNEL.sha
 mathc --root . run          # метод: зелёный, оба негативных контроля доказаны
 ```
 
@@ -134,3 +135,16 @@ mathc --root . run          # метод: зелёный, оба негатив�
 что в ядре: pre-flight — экономия, станция перепроверяет; человек
 подписывает; unknown — не pass. Полный контракт: `docs/CONTRIBUTING.md`
 родительского репозитория.
+
+## Проекция ядра
+
+Elisp-ядро агента живёт в `lib/` родительского репозитория `yeah`.
+В payload этого репозитория оно приезжает только через
+`./scripts/sync-kernel.sh`: скрипт копирует `lib/` (кроме
+именованных мобильных форков), перегенерирует `MANIFEST.sha256` и
+записывает SHA родителя в `KERNEL.sha`. Правка ядра вручную в
+payload — мимо синка — запрещена: claim
+`the-payload-kernel-is-a-projection` ловит её на `--check`.
+Параллельный маршрут — волна в `yeah` (routing:
+`docs/DECENTRALIZED-DEVELOPMENT.md` §2 родителя) и затем один
+запуск синка здесь.
