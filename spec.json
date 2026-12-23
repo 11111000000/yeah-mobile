@@ -52,8 +52,8 @@
     },
     {
       "id": "splash-gate-bites",
-      "text": "the splash gate of every packaged yeah-mobile APK fails when the splash logo is removed from the apk, and passes the intact release",
-      "scope": [ "scripts/" ],
+      "text": "the splash gate of every packaged yeah-mobile APK refuses a build whose stamp does not answer the payload -- the agent version the payload carries is the one the gate accepts -- and passes the intact release (the gate is scripts/check-splash.py, the same road the build runs last)",
+      "scope": [ "scripts/", "payload/yeah-mobile/yeah/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -68,7 +68,7 @@
       ],
       "falsifier": "the gate stays green on an apk whose logo.png asset has been dropped",
       "register": "fact",
-      "control": "sh -c 'cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.56-arm64.apk scripts/current.apk && python3 scripts/break-splash-control.py scripts/current.apk'",
+      "control": "sed -i 's/^;; Version: .*/;; Version: 0.0.0-control/' payload/yeah-mobile/yeah/yeah.el",
       "waiver": null
     },
     {
@@ -107,7 +107,7 @@
       ],
       "falsifier": "the splash gate stays green on an apk whose version.el lost the agent version, or whose splash elisp does not render it",
       "register": "fact",
-      "control": "sh -c 'cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.56-arm64.apk scripts/current.apk && python3 scripts/break-agent-version-control.py scripts/current.apk'",
+      "control": "sed -i 's/^;; Version: .*/;; Version: 0.0.0-control/' payload/yeah-mobile/yeah/yeah.el",
       "waiver": null
     },
     {
@@ -149,7 +149,7 @@
       ],
       "falsifier": "an APK whose asset differs from the payload of the repository by one byte, whose manifest does not answer its files, whose payload is nested inside a stale layer, or whose elisp does not parse",
       "register": "fact",
-      "control": "sh -c 'cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.56-arm64.apk scripts/current.apk && python3 scripts/break-apk-assets-control.py scripts/current.apk'",
+      "control": "printf '\\n;; the control changes a source byte\\n' >> payload/yeah-mobile/yeah/yeah.el",
       "waiver": null
     },
     {

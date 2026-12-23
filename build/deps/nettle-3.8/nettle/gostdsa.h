@@ -1,1 +1,0 @@
-../gostdsa.h
