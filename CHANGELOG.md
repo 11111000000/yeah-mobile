@@ -9,6 +9,11 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.55 — 2026-12-23
+
+- Opening the agent works again after the key is configured: the layout hook now accepts the same two arguments as the road it follows, so setup no longer stops with «Wrong number of arguments».
+- Installs as a regular update over v0.54 — the key and the sessions stay.
+
 ## v0.54 — 2026-12-23
 
 - The tool bar now follows the screen: Home, Agent and Sessions stay everywhere, journal and composer add Input and Send, and Stop appears only while the active turn is alive.
