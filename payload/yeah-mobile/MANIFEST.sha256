@@ -124,7 +124,7 @@ be7e8a9140cffe6618da2180de6ad88a1e5281cc07e9fa7ec31118b244a0f59b  ./yeah/yeah-ru
 9a5baec39792f59b42481a046c1658cce36b828ac26d0fde796ae9298aca6849  ./yeah/yeah-service-log.el
 3531c0c0448a7a3873287954c10bc81c4096d306863f47814a525bc5064f669d  ./yeah/yeah-service-ui.el
 7765a9b896a542834cbc674649da8f15034aca1842af589769b4478f7caa9ec2  ./yeah/yeah-service.el
-61d75e8bac2f1951a5fb1917fc3adac222b6376b7c90680490a6cb1c098aa58e  ./yeah/yeah-session-list.el
+dc10ed63095e1ced72f02865c183ce42c0d03f8bb81d4962f6476c5b34542fee  ./yeah/yeah-session-list.el
 c5ce1ab88c7713e9496cf4743167690eff76e899838dbaf25ad67c8f78753d0c  ./yeah/yeah-session-mcp.el
 86d0eb7a0ac23568659c044c8f6d7e99e6f368e6fe8ec449e938dfa72c883666  ./yeah/yeah-session.el
 f5edd980e35219b155e8c894afffe785941ac86ee72a37c396f9f80b5c460cc0  ./yeah/yeah-sessions.el
