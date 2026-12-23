@@ -34,6 +34,14 @@
 (require 'subr-x)
 
 (declare-function yeah-journal-cancel-command "yeah-journal" ())
+(declare-function yeah-journal-buffer "yeah-journal" (journal))
+(declare-function yeah-journal-view "yeah-journal" (journal))
+(declare-function yeah-product-project-root "yeah-product" ())
+(declare-function yeah-control-active-turn "yeah-control" (control))
+(declare-function yeah-turn-done "yeah-turn" (turn))
+(declare-function yeah-settings-open "yeah-settings" ())
+(declare-function yeah-doctor-ui-open "yeah-doctor-ui" ())
+(declare-function yeah-splash--backup-open "yeah-splash" ())
 
 (defgroup yeah-touch nil
   "The touch layer of the Yeah Mobile UI."
@@ -110,13 +118,19 @@ answers nothing and adds nothing."
 
 (defun yeah-mobile-agent-command ()
   "Return to the agent: the current session fills the screen.
-The session the person was reading -- or the last one of the
-project, when this Emacs holds none yet -- shows in the main
-window of the layout, from any buffer the phone happens to open."
+The session the person was reading shows in the main window of the
+layout.  When this Emacs holds no session yet, the tap opens the
+session list; the person chooses a journal instead of answering a
+keyboard question about a session they cannot see."
   (interactive)
   (if-let* ((buffer (yeah-mobile--journal-buffer)))
       (yeah-layout-show buffer t)
-    (yeah-attached)))
+    (require 'yeah-sidebar nil t)
+    (if (fboundp 'yeah-sidebar-show)
+        (yeah-sidebar-show
+         (and (fboundp 'yeah-product-project-root)
+              (yeah-product-project-root)))
+      (yeah-attached))))
 
 (defun yeah-mobile-input-command ()
   "Toggle the composer of the current session.
@@ -265,6 +279,39 @@ inside a recursive edit, and the buttons leave it."
       (set-window-configuration config))
     (or answer "build")))
 
+(defvar yeah-touch--menu-editing nil
+  "Non-nil while a Yeah menu sits in its recursive edit.
+The ✕ of a menu answers the edit: a screen that is a recursive
+edit closes by ending the edit, not by burying the buffer.")
+
+(defun yeah-touch--context-journal-buffer ()
+  "Return the journal buffer of the toolbar's current context, or nil.
+A journal answers for itself; a composer answers through the
+session it is typing into -- the same displayed journal that owns
+the run.  A foreign screen answers for nobody."
+  (cond
+   ((derived-mode-p 'yeah-journal-mode)
+    (current-buffer))
+   ((derived-mode-p 'yeah-compose-mode)
+    (yeah-mobile--journal-buffer))))
+
+(defun yeah-touch--context-live-p ()
+  "Return non-nil when the toolbar context has a live run.
+The control's active turn is the fact the button must follow: the
+projection can lag behind the run, and a Stop that outlives the
+run is a button aimed at nothing."
+  (when-let* ((buffer (yeah-touch--context-journal-buffer)))
+    (with-current-buffer buffer
+      (and (derived-mode-p 'yeah-journal-mode)
+           (boundp 'yeah-product--control)
+           yeah-product--control
+           (let ((turn (and (fboundp 'yeah-control-active-turn)
+                            (yeah-control-active-turn
+                             yeah-product--control))))
+             (and turn
+                  (or (not (fboundp 'yeah-turn-done))
+                      (not (yeah-turn-done turn)))))))))
+
 (defun yeah-touch--tool-bar-item (map key label command icon)
   "Add to MAP the tool bar item KEY with LABEL and COMMAND.
 The item carries ICON when the image resolved; without an image the
@@ -277,42 +324,149 @@ all, and a text button is the one shape every renderer draws)."
       `(menu-item ,label ,command))))
 
 (defun yeah-touch--build-tool-bar-map ()
-  "Return the agent tool bar map, images when they resolve.
+  "Return the tool bar map of the current context, images when they resolve.
 The map is built at activation and after every theme change, not at
 require time: at require the payload may have just landed on the
 device, and a stale map drew a bar with no buttons at all."
-  (let ((map (make-sparse-keymap)))
+  (let ((map (make-sparse-keymap))
+        (session-p (or (derived-mode-p 'yeah-journal-mode)
+                       (derived-mode-p 'yeah-compose-mode)))
+        (live-p (yeah-touch--context-live-p)))
     ;; Icons are the Yeah Mobile PNG set shipped in the payload
     ;; (lib/yeah/icons) and in assets/etc/images/yeah: drawn for the
-    ;; phone instead of the stock desktop placeholders.  The set is
-    ;; global since i199 -- the agent is reachable from the splash,
-    ;; from the settings, from anywhere.
+    ;; phone instead of the stock desktop placeholders.  The core
+    ;; buttons stay global; the verbs that name a run ride only with
+    ;; that run's screen.
+    (yeah-touch--tool-bar-item map [home] "Домой"
+                              #'yeah-splash-show
+                              (yeah-touch--icon "yeah-splash"))
     (yeah-touch--tool-bar-item map [agent] "Агент"
                               #'yeah-mobile-agent-command
                               (yeah-touch--icon "yeah-agent"))
     (yeah-touch--tool-bar-item map [sessions] "Сессии"
                               #'yeah-sidebar-toggle
                               (yeah-touch--icon "yeah-sessions"))
-    (yeah-touch--tool-bar-item map [input] "Ввод"
-                              #'yeah-mobile-input-command
-                              (yeah-touch--icon "yeah-compose"))
-    (yeah-touch--tool-bar-item map [send] "Отправить"
-                              #'yeah-mobile-send-command
-                              (yeah-touch--icon "yeah-send"))
-    (yeah-touch--tool-bar-item map [stop] "Стоп"
-                              #'yeah-journal-cancel-command
-                              (yeah-touch--icon "yeah-stop"))
+    (when session-p
+      (yeah-touch--tool-bar-item map [input] "Ввод"
+                                #'yeah-mobile-input-command
+                                (yeah-touch--icon "yeah-compose"))
+      (yeah-touch--tool-bar-item map [send] "Отправить"
+                                #'yeah-mobile-send-command
+                                (yeah-touch--icon "yeah-send"))
+      (when live-p
+        (yeah-touch--tool-bar-item map [stop] "Стоп"
+                                  #'yeah-journal-cancel-command
+                                  (yeah-touch--icon "yeah-stop"))))
     ;; Long-press is reserved for drag selection, so the context menu
-    ;; gets its own button.
+    ;; gets its own button -- and the toolbar uses the same tappable
+    ;; menu the strip uses, not the port's keyboard-facing context
+    ;; menu.
     (yeah-touch--tool-bar-item map [menu] "Меню"
-                              #'context-menu-open
+                              #'yeah-mobile-menu-command
                               (yeah-touch--icon "yeah-menu"))
-    ;; the splash is the launch board: it is reachable from every
-    ;; screen, one tap, no buffer hunt
-    (yeah-touch--tool-bar-item map [splash] "Сплэш"
-                              #'yeah-splash-show
-                              (yeah-touch--icon "yeah-splash"))
     map))
+
+(defun yeah-touch--set-local-tool-bar ()
+  "Install the context tool bar in the current buffer.
+The global map stays the quiet map of a foreign screen; a journal
+or composer gets its own verbs, and the Stop verb is present only
+while its run is live."
+  (setq-local tool-bar-map (yeah-touch--build-tool-bar-map))
+  (when (fboundp 'tool-bar--flush-cache)
+    (tool-bar--flush-cache)))
+
+(defun yeah-touch--sync-journal-tool-bar (journal &rest _)
+  "Rebuild the context tool bar of JOURNAL after its view moves.
+A toolbar cache keyed only by the old keymap keeps a vanished Stop
+alive; rebuilding after every projection application lets the
+button follow the run, not the first render."
+  (when-let* ((buffer (and (fboundp 'yeah-journal-buffer)
+                           (yeah-journal-buffer journal)))
+              (live (buffer-live-p buffer)))
+    (with-current-buffer buffer
+      (yeah-touch--set-local-tool-bar))
+    ;; The composer shares the run and therefore the Stop state; a
+    ;; refresh that repaints only the journal leaves a stale Stop
+    ;; under the person's fingers.
+    (dolist (candidate (buffer-list))
+      (when (and (buffer-live-p candidate)
+                 (with-current-buffer candidate
+                   (derived-mode-p 'yeah-compose-mode)))
+        (with-current-buffer candidate
+          (when (eq (yeah-touch--context-journal-buffer) buffer)
+            (yeah-touch--set-local-tool-bar)))))))
+
+(defun yeah-touch--command-menu-open (title groups &optional target)
+  "Open TITLE as a tappable menu whose buttons run GROUPS.
+GROUPS is an alist of section titles to alists of labels to
+commands.  TARGET, when live, receives the chosen command -- the
+menu must not leave a journal command running in the menu buffer.
+The menu is recursive, like every other phone question."
+  (let ((answer nil)
+        (config (current-window-configuration))
+        (buffer (get-buffer-create "*Yeah меню*")))
+    (with-current-buffer buffer
+      (let ((inhibit-read-only t))
+        (setq buffer-read-only nil)
+        (erase-buffer)
+        (insert (concat title ":\n\n"))
+        (pcase-dolist (`(,section . ,commands) groups)
+          (insert (propertize (concat section "\n")
+                              'face '(:weight bold) 'read-only t))
+          (dolist (pair commands)
+            (insert-button
+             (concat "  " (car pair) "  ")
+             'face '(:height 1.2 :box (:line-width 1 :color "#3D3D6B"))
+             'mouse-face 'highlight
+             'action (lambda (_button)
+                       (setq answer (cdr pair))
+                       (kill-buffer buffer)
+                       (exit-recursive-edit)))
+            (insert " "))
+          (insert "\n\n"))
+        (insert (propertize "Ничего печатать не нужно -- нажмите действие."
+                            'face 'shadow))
+        (goto-char (point-min))
+        (setq buffer-read-only t)))
+    (switch-to-buffer buffer)
+    (setq-local header-line-format
+                (concat (yeah-touch--header-button
+                         "Закрыть" #'exit-recursive-edit)
+                        (yeah-touch--close-button
+                         #'exit-recursive-edit nil 3)))
+    (unwind-protect
+        (let ((yeah-touch--menu-editing t))
+          (recursive-edit))
+      (ignore-errors (kill-buffer buffer))
+      (set-window-configuration config))
+    (when answer
+      (if (buffer-live-p target)
+          (with-current-buffer target (call-interactively answer))
+        (call-interactively answer)))))
+
+(defun yeah-touch--global-menu-open ()
+  "Open the tappable menu of the app-level commands."
+  (interactive)
+  (yeah-touch--command-menu-open
+   "Меню"
+   '(("Экраны" . (("Домой" . yeah-splash-show)
+                  ("Агент" . yeah-mobile-agent-command)
+                  ("Сессии" . yeah-sidebar-toggle)))
+     ("Прочее" . (("Настройки" . yeah-settings-open)
+                  ("Диагностика" . yeah-doctor-ui-open)
+                  ("Резервная копия" . yeah-splash--backup-open))))
+   nil))
+
+(defun yeah-mobile-menu-command ()
+  "Open the tappable menu of the current toolbar context.
+A journal or its composer gets the journal menu; every other
+screen gets the app menu.  Neither road goes through the port's
+keyboard-facing context menu, which is the wrong shape for a tap."
+  (interactive)
+  (if (or (derived-mode-p 'yeah-journal-mode)
+          (derived-mode-p 'yeah-compose-mode))
+      (yeah-touch--journal-menu-open)
+    (yeah-touch--global-menu-open)))
 
 (defvar yeah-mobile--notify-turn-end-enabled t
   "When non-nil, a completed turn posts a system notification.")
@@ -360,11 +514,6 @@ the tappable menu of the journal commands.")
                         (define-key map [header-line mouse-3] command)
                         (define-key map [header-line down-mouse-1] command)
                         map)))
-
-(defvar yeah-touch--menu-editing nil
-  "Non-nil while the journal menu sits in its recursive edit.
-The ✕ of the menu answers the edit: a screen that is a recursive
-edit closes by ending the edit, not by burying the buffer.")
 
 (defun yeah-touch--close-keymap (command)
   "Return the keymap of a header button answering every pointer.
@@ -489,12 +638,17 @@ journal of a session."
               (yeah-journal-ask-command)
             (error nil)))))))
 
-(defvar yeah-touch--agent-strip
-  '(("Сессии" . yeah-sidebar-toggle)
-    ("Ввод" . yeah-mobile-input-command)
-    ("Стоп" . yeah-journal-cancel-command)
-    ("Меню" . yeah-touch--journal-menu-open))
-  "The buttons of the agent window: only what manages THIS window.")
+(defun yeah-touch--agent-strip ()
+  "Return the journal strip for the current run.
+The session list already has its toolbar button, so the strip does
+not duplicate it.  Stop stays only while this journal's run is
+live; input and menu are the journal's own verbs."
+  (let ((stop (when (yeah-touch--context-live-p)
+                '(("Стоп" . yeah-journal-cancel-command)))))
+    (append
+     '(("Ввод" . yeah-mobile-input-command))
+     stop
+     '(("Меню" . yeah-touch--journal-menu-open)))))
 
 (defun yeah-touch--header-strip ()
   "Return the strip of the current window: what THIS window needs.
@@ -519,7 +673,7 @@ override the default and are never seen here."
            (mapconcat
             (lambda (pair)
               (yeah-touch--header-button (car pair) (cdr pair)))
-            yeah-touch--agent-strip
+            (yeah-touch--agent-strip)
             " ")
            (yeah-touch--close-button #'yeah-splash-show nil 3))
         "")
@@ -654,6 +808,11 @@ nothing on the screen named it."
      "tool-bar"
      (lambda ()
        (setq-default tool-bar-map (yeah-touch--build-tool-bar-map))
+       (add-hook 'yeah-journal-mode-hook #'yeah-touch--set-local-tool-bar)
+       (add-hook 'yeah-compose-mode-hook #'yeah-touch--set-local-tool-bar)
+       (when (fboundp 'yeah-journal--apply-view)
+         (advice-add 'yeah-journal--apply-view :after
+                     #'yeah-touch--sync-journal-tool-bar))
        (when (boundp 'tool-bar-position)
          (setopt tool-bar-position 'bottom))
       ;; The bar of the walk of 2026-12-21 stayed invisible with the
@@ -729,12 +888,12 @@ nothing on the screen named it."
     (yeah-touch--safe
      "agent-open"
      (lambda ()
-       ;; The agent opens as a whole screen: the sessions beside the
-       ;; transcript and the input under it, the cursor in the input --
-       ;; a tap on «Открыть агента» came to speak, not to find three
-       ;; commands (the walk of 2026-12-21, wave i199).
-       (setq yeah-product-sidebar-on-open t
-             yeah-product-compose-on-open-always t)))
+       ;; The picker chooses a journal, and the journal is the first
+       ;; thing a pick should show.  A fresh session still gets its
+       ;; composer from `yeah-product-compose-on-open'; a resumed
+       ;; session keeps its transcript instead of hiding it.
+       (setq yeah-product-sidebar-on-open nil
+             yeah-product-compose-on-open-always nil)))
     (yeah-touch--safe
      "touch-vars"
      (lambda ()

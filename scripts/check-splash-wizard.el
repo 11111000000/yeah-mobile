@@ -20,6 +20,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'yeah-touch)
 
 (defvar yeah-mobile-home (make-temp-file "yeah-mobile-check" t))
 (defvar yeah-mobile-version "check")
@@ -102,17 +103,19 @@
       (yeah-check--fail "settings.el holds more than one wizard block"))
     (unless (string-match-p "(setq gptel-api-key \"kk-wizard-secret\")" text)
       (yeah-check--fail "the key line is missing or wrong"))
-    (unless (string-match-p ":host \"api\\.z\\.ai\"" text)
+    ;; The form above explicitly opens the OpenAI preset; the older
+    ;; expectations still carried the first picker preset's values.
+    (unless (string-match-p ":host \"api\\.openai\\.com\"" text)
       (yeah-check--fail "the host of the choice did not reach the block"))
     (unless (string-match-p "(gptel-make-openai \"yeah-mobile\"" text)
       (yeah-check--fail "the backend form is missing"))
-    (unless (string-match-p ":models '(glm-5\\.3-flash glm-5\\.3)" text)
+    (unless (string-match-p ":models '(gpt-6\\.2 gpt-6)" text)
       (yeah-check--fail "the models line is missing"))
-    (unless (string-match-p "(setq gptel-model 'glm-5\\.3-flash)" text)
+    (unless (string-match-p "(setq gptel-model 'gpt-6\\.2)" text)
       (yeah-check--fail "the default model is missing")))
   ;; The load inside the save configured gptel through the block.
   (yeah-check--assert "backend after save" (car gptel-backend) 'backend)
-  (yeah-check--assert "model after save" gptel-model 'glm-5.3-flash)
+  (yeah-check--assert "model after save" gptel-model 'gpt-6.2)
   ;; The second run replaces the block and the host, and keeps one key.
   (yeah-splash--wizard-form 'openai)
   (yeah-check--set-field :host "api.other.example")

@@ -15,8 +15,8 @@
 ;; real screens -- and holds the invariants of a reliable interface:
 ;; every button carries an action, no screen names two buttons with
 ;; one label, every screen has a visible road back and is
-;; re-enterable, the open of the agent is the whole screen with the
-;; cursor in the input, and a typed prompt reaches the journal.
+;; re-enterable, the agent picker opens the chosen journal, and a
+;; typed prompt reaches the journal.
 
 ;; Exit codes: 0 -- every path walks; 1 -- something does not.
 
@@ -211,15 +211,16 @@ Return non-nil when the tap happened."
   (yeah-check--note-equal "configured splash open buttons"
                           (yeah-check--opens-of splash) 1))
 
-;; P5-P7: tap «Открыть агента» -- the whole screen; the same tap
-;; again; then wizard, back home, open again.  Every open ends with
-;; the cursor in the input.
+;; P5-P7: tap «Открыть агента» -- the journal screen; a fresh session
+;; starts in its composer, and a resumed session starts in its
+;; journal.  Then wizard, back home, open again.
 (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t))
           ((symbol-function 'yeah-product--choose-profile)
            (lambda () "build"))
-          ;; the phone sets both switches at activation; the batch walk
-          ;; mirrors the device, where a batch open is never quiet
-          (yeah-product-sidebar-on-open t)
+          ;; the phone shows the chosen journal first.  Batch suppresses
+          ;; the ordinary fresh-session composer, so the fresh walk keeps
+          ;; the always switch on only for these three opens.
+          (yeah-product-sidebar-on-open nil)
           (yeah-product-compose-on-open-always t))
   ;; the strip is the default header line, as the activation sets it:
   ;; `yeah-mode' kills the journal's own local header on open, and the
@@ -234,7 +235,8 @@ Return non-nil when the tap happened."
     (when main
       (yeah-check--note-true "the main window is not the transcript" (with-current-buffer (window-buffer main)
                                (derived-mode-p 'yeah-journal-mode))))
-    (yeah-check--note-true "the open left no sidebar window" (window-live-p sidebar))
+    (yeah-check--note-nil "the fresh open made a side navigation window"
+                          sidebar)
     (let ((header (and main
                        (buffer-local-value
                         'header-line-format (window-buffer main)))))
@@ -245,8 +247,11 @@ Return non-nil when the tap happened."
     (yeah-check--note-true "the cursor is not in the input" (eq (selected-window) composer)))
   (yeah-check--tap (get-buffer "*splash*") "Открыть агента")
   (let ((composer (yeah-layout-composer-window)))
-    (yeah-check--note-true "the second open left no composer window" (window-live-p composer))
-    (yeah-check--note-true "the second open left the cursor outside the input" (eq (selected-window) composer)))
+    (yeah-check--note-true "the second fresh open left no composer window"
+                           (window-live-p composer))
+    (yeah-check--note-true
+     "the second fresh open left the cursor outside the input"
+     (eq (selected-window) composer)))
   (yeah-check--tap (get-buffer "*splash*") "Провайдер и модели")
   (let ((wizard (get-buffer "*Yeah мастер*")))
     (yeah-check--note-true "the wizard did not open from the configured splash" wizard)
@@ -260,8 +265,11 @@ Return non-nil when the tap happened."
   (yeah-splash-show)
   (yeah-check--tap (get-buffer "*splash*") "Открыть агента")
   (let ((composer (yeah-layout-composer-window)))
-    (yeah-check--note-true "the third open left no composer window" (window-live-p composer))
-    (yeah-check--note-true "the third open left the cursor outside the input" (eq (selected-window) composer)))
+    (yeah-check--note-true "the third fresh open left no composer window"
+                           (window-live-p composer))
+    (yeah-check--note-true
+     "the third fresh open left the cursor outside the input"
+     (eq (selected-window) composer)))
   ;; P8: a typed prompt reaches the journal of the session.
   (let* ((project default-directory)
          (session-id (plist-get
@@ -335,11 +343,15 @@ Return non-nil when the tap happened."
     (yeah-check--note-nil "the stale view after the new question"
                           (get-buffer "*Yeah профиль*"))))
 
-;; P11: the tool strip serves the window it is in: the agent window
-;; carries its own four buttons; a foreign window carries none.
-(let ((strip (with-temp-buffer
-               (setq major-mode 'yeah-journal-mode)
-               (yeah-touch--header-strip))))
+;; P11: the tool strip serves the window and the run: a journal has
+;; its own verbs, Stop rides only with a live run, and a foreign
+;; window carries none.  The session list is no longer duplicated
+;; under the journal -- it already owns its toolbar button.
+(let ((strip (cl-letf (((symbol-function 'yeah-touch--context-live-p)
+                        (lambda () nil)))
+               (with-temp-buffer
+                 (setq major-mode 'yeah-journal-mode)
+                 (yeah-touch--header-strip)))))
   (let ((commands nil) (pos 0) (limit (length strip)))
     (while (< pos limit)
       (if (get-text-property pos 'keymap strip)
@@ -359,11 +371,23 @@ Return non-nil when the tap happened."
     (dolist (pair commands)
       (yeah-check--note-true (commandp (cdr pair))
                              (format "the strip %S: not a command" (car pair))))
-    (dolist (label '("Сессии" "Ввод" "Стоп" "Меню"))
+    (dolist (label '("Ввод" "Меню"))
       (yeah-check--note-true (cl-find-if
                               (lambda (pair) (string= (car pair) label))
                               commands)
-                             (format "the strip has no %S" label)))
+                             (format "the idle strip has no %S" label)))
+    (dolist (label '("Сессии" "Стоп"))
+      (yeah-check--note-nil (format "the idle strip carried %S" label)
+                            (cl-find-if
+                             (lambda (pair) (string= (car pair) label))
+                             commands)))
+    (let ((live-strip (cl-letf (((symbol-function 'yeah-touch--context-live-p)
+                                 (lambda () t)))
+                        (with-temp-buffer
+                          (setq major-mode 'yeah-journal-mode)
+                          (yeah-touch--header-strip)))))
+      (yeah-check--note-true "the live strip has no Stop"
+                             (string-match-p "Стоп" live-strip)))
     (let ((foreign (with-temp-buffer
                      (setq major-mode 'fundamental-mode)
                      (yeah-touch--header-strip))))
@@ -382,14 +406,120 @@ Return non-nil when the tap happened."
     (yeah-touch--journal-menu-open)
     (yeah-check--note-true "the menu «Спросить» did not run ask" menu-ran)))
 
+;; P11a: the toolbar's Stop follows the active turn, not every screen.
+(let ((foreign (with-temp-buffer
+                 (yeah-touch--build-tool-bar-map))))
+  (dolist (key '([home] [agent] [sessions] [menu]))
+    (yeah-check--note-true (lookup-key foreign key)
+                           (format "the foreign toolbar lost %S" key)))
+  (dolist (key '([input] [send] [stop]))
+    (yeah-check--note-nil (format "the foreign toolbar carried %S" key)
+                          (lookup-key foreign key)))
+  (yeah-check--note-equal "the toolbar forgot which button is first"
+                          (let ((keys nil))
+                            (map-keymap (lambda (key _binding)
+                                          (push key keys))
+                                        foreign)
+                            (car (last keys)))
+                          'home)
+  (yeah-check--note-equal "the toolbar menu left the mobile road"
+                          (lookup-key foreign [menu])
+                          #'yeah-mobile-menu-command))
+(let ((journal (cl-letf (((symbol-function 'yeah-touch--context-live-p)
+                          (lambda () nil)))
+                 (with-temp-buffer
+                   (setq major-mode 'yeah-journal-mode)
+                   (yeah-touch--build-tool-bar-map)))))
+  (dolist (key '([home] [agent] [sessions] [input] [send] [menu]))
+    (yeah-check--note-true (lookup-key journal key)
+                           (format "the idle journal toolbar lost %S" key)))
+  (yeah-check--note-nil "the idle journal toolbar carried Stop"
+                        (lookup-key journal [stop])))
+(let ((live (cl-letf (((symbol-function 'yeah-touch--context-live-p)
+                       (lambda () t)))
+              (with-temp-buffer
+                (setq major-mode 'yeah-journal-mode)
+                (yeah-touch--build-tool-bar-map)))))
+  (yeah-check--note-true "the live journal toolbar has no Stop"
+                         (lookup-key live [stop])))
+(with-temp-buffer
+  (setq major-mode 'yeah-journal-mode)
+  (setq-local yeah-product--control
+              (yeah-control--make
+               :active-turn (yeah-turn--make :done nil)))
+  (yeah-check--note-true
+   "the active-turn helper missed a live run"
+   (yeah-touch--context-live-p))
+  (setq-local yeah-product--control
+              (yeah-control--make
+               :active-turn (yeah-turn--make :done t)))
+  (yeah-check--note-nil
+   "the finished turn kept Stop alive"
+   (yeah-touch--context-live-p)))
+
+;; P11b: «Агент» without a journal opens the session list, not a
+;; keyboard question about a session the person cannot see.
+(let ((picked nil))
+  (cl-letf (((symbol-function 'yeah-mobile--journal-buffer)
+             (lambda () nil))
+            ((symbol-function 'yeah-sidebar-show)
+             (lambda (&optional _root) (setq picked t))))
+    (yeah-mobile-agent-command)
+    (yeah-check--note-true "the agent with no journal did not open sessions"
+                           picked)))
+(let* ((called nil)
+       (buffer (get-buffer-create "*Yeah sidebar picker*")))
+  (with-current-buffer buffer
+    (yeah-sidebar-mode)
+    (setq yeah-sidebar--root default-directory))
+  (cl-letf (((symbol-function 'yeah-product-open)
+             (lambda (_root _transport _answerer _budget _nudges _frozen
+                      _profile session-id compose)
+               (setq called (list session-id compose)))))
+    (yeah-sidebar--open-session-1 "picked-session")
+    (yeah-check--note-equal "the session pick did not ask for its journal"
+                            called '("picked-session" nil)))
+  (kill-buffer buffer))
+(let ((empty (get-buffer-create "*Yeah Sidebar empty*")))
+  (with-current-buffer empty
+    (yeah-sidebar-mode)
+    (setq yeah-sidebar--root (make-temp-file "yeah-sidebar-empty-" t))
+    (let ((inhibit-read-only t)) (yeah-sidebar--render empty)))
+  (yeah-check--note-true "the empty session list had no new-session road"
+                         (cl-find-if
+                          (lambda (pair)
+                            (string= (car pair) "Новая сессия"))
+                          (yeah-check--buttons empty)))
+  (kill-buffer empty))
+
+;; P11c: the global toolbar menu is the phone menu, not the port's
+;; keyboard-facing context menu.
+(let ((toggled nil))
+  (cl-letf (((symbol-function 'recursive-edit)
+             (lambda (&optional _level)
+               (yeah-check--tap (get-buffer "*Yeah меню*") "Сессии")))
+            ((symbol-function 'exit-recursive-edit) (lambda (&rest _) nil))
+            ((symbol-function 'yeah-sidebar-toggle)
+             (lambda (&optional _root)
+               (interactive)
+               (setq toggled t))))
+    (with-temp-buffer
+      (yeah-mobile-menu-command)
+      (yeah-check--note-true
+       "the global menu did not run the session list" toggled))))
+
 ;; P12: the native tool bar -- the map carries every button, and a
 ;; style pass never re-derives the tool bar window (the v0.37
 ;; regression that made the port drop the bar).
-(let ((map (yeah-touch--build-tool-bar-map)))
+(let ((map (cl-letf (((symbol-function 'yeah-touch--context-live-p)
+                      (lambda () t)))
+             (with-temp-buffer
+               (setq major-mode 'yeah-journal-mode)
+               (yeah-touch--build-tool-bar-map)))))
   (let ((items 0))
     (map-keymap (lambda (_key _binding) (setq items (1+ items))) map)
-    (yeah-check--note-true "the tool bar map lost its buttons" (>= items 7))
-    (dolist (key '([agent] [sessions] [input] [send] [stop] [menu] [splash]))
+    (yeah-check--note-equal "the live journal toolbar lost a button" items 7)
+    (dolist (key '([home] [agent] [sessions] [input] [send] [stop] [menu]))
       (yeah-check--note-true (lookup-key map key)
                              (format "the tool bar lost %S" key)))))
 (let ((before (frame-parameter (selected-frame) 'tool-bar-position)))
@@ -407,7 +537,7 @@ Return non-nil when the tap happened."
 (let* ((home (file-name-as-directory (make-temp-file "yeah-toolbar-" t)))
        (icons (expand-file-name "yeah-mobile/lib/yeah/icons/" home))
        (user-emacs-directory home)
-       (names '("yeah-agent" "yeah-sessions" "yeah-compose" "yeah-send"
+               (names '("yeah-agent" "yeah-sessions" "yeah-compose" "yeah-send"
                 "yeah-stop" "yeah-menu" "yeah-splash")))
   (make-directory icons t)
   (dolist (name names)
@@ -416,7 +546,11 @@ Return non-nil when the tap happened."
                (expand-file-name (concat name ".png") icons)
                t))
   (unwind-protect
-      (let ((map (yeah-touch--build-tool-bar-map))
+      (let ((map (cl-letf (((symbol-function 'yeah-touch--context-live-p)
+                            (lambda () t)))
+                   (with-temp-buffer
+                     (setq major-mode 'yeah-journal-mode)
+                     (yeah-touch--build-tool-bar-map))))
             (seen 0))
         (map-keymap
          (lambda (key binding)
@@ -463,6 +597,31 @@ Return non-nil when the tap happened."
   (yeah-check--note-true
    "a theme load never re-asserts the brand stage"
    theme))
+
+;; P12e: the agent button is the project mark, not the accidental
+;; glass shape.  The source names the brand disc and the Y; the
+;; rendered PNG is opaque, because the port turns alpha into white.
+(with-temp-buffer
+  (insert-file-contents
+   (expand-file-name "branding/icons/agent.svg" default-directory))
+  (let ((text (buffer-string)))
+    (yeah-check--note-true "the agent icon lost the brand disc"
+                           (string-search "fill=\"#3D3D6B\"" text))
+    (yeah-check--note-true "the agent icon lost the Y mark"
+                           (string-search "M9.5 10.5 L24 26.5" text))
+    (yeah-check--note-nil "the agent icon kept the glass arcs"
+                          (string-search "a14 14" text))))
+(let ((head
+       (with-temp-buffer
+         (set-buffer-multibyte nil)
+         (insert-file-contents-literally
+          (expand-file-name
+           "payload/yeah-mobile/yeah/icons/yeah-agent.png"
+           default-directory)
+          nil 0 26)
+         (buffer-substring-no-properties (point-min) (point-max)))))
+  (yeah-check--note-equal "the agent PNG is not an opaque indexed image"
+                          (aref head 25) 3))
 
 ;; P13: the splash reads the stamped versions from the phone layout.
 ;; The bootstrap puts the APK stamp at lib/yeah/version.el; the walk
