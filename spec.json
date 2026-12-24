@@ -87,7 +87,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.58-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.58'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.59-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.59'"
         }
       ],
       "falsifier": "the gate stays green on an apk whose logo.png asset has been dropped",
@@ -139,7 +139,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.58-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.58'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.59-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.59'"
         }
       ],
       "falsifier": "the splash gate stays green on an apk whose version.el lost the agent version, or whose splash elisp does not render it",
@@ -191,7 +191,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.58-arm64.apk scripts/current.apk; python3 scripts/check-apk-assets.py scripts/current.apk'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.59-arm64.apk scripts/current.apk; python3 scripts/check-apk-assets.py scripts/current.apk'"
         }
       ],
       "falsifier": "an APK whose asset differs from the payload of the repository by one byte, whose manifest does not answer its files, whose payload is nested inside a stale layer, or whose elisp does not parse",
