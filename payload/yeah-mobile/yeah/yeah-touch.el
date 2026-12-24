@@ -205,21 +205,13 @@ one is silently skipped."
 The white glyphs need a dark stage: on a light tool bar they were
 invisible, which is the plain squares of the 2026-12-21 walk.")
 
-(defconst yeah-touch--bar-stage "#26264B"
-  "The stage the tool bar itself wears, under the buttons' own pills.
-Every icon draws a rounded pill of the brand with transparent
-margins -- buttons that touch each other are buttons that read as
-one strip (the walk of 2026-12-24 read the bar as glued on both
-axes).  The bar goes darker than the pills, so the margins show the
-gap and the finger lands on one button.")
-
 (defun yeah-touch--style-tool-bar ()
   "Give the tool bar the brand stage of the white glyphs.
 A light tool bar swallowed the white PNG glyphs (the plain squares
 of the 2026-12-21 walk); a theme load repaints the face, so the
 theme hook re-asserts the style after every enable-theme."
   (set-face-attribute 'tool-bar nil
-                      :background yeah-touch--bar-stage
+                      :background yeah-touch--brand
                       :foreground "white")
   ;; The v0.37 regression died here: re-deriving the tool bar window
   ;; on every style pass (modify-frame-parameters of
