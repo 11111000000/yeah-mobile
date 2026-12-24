@@ -9,6 +9,13 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.58 — 2026-12-24
+
+- The tool bar carries «Разрешение» while a confirmation waits: the button stands first on every screen — the journal may be closed, the confirmation still calls — the count rides the label when more than one waits («Разрешение ·2»), and a tap opens the oldest question. Answering hides the button, and the rules the person grants are remembered, so the same question does not come back in this Emacs.
+- Safe reads stop asking on the phone: a tool that only looks — `run-status`, `journal-query` and every tool that declares the risk `read` — runs without a question, and a grant the person already gave answers from the standing rules. The walk of 2026-12-24 met two questions that never needed asking, and the first of them was empty.
+- The agent inside is v0.17.0 with the approval wave i223: the approval view holds every waiting question (a second question no longer replaces the first), the answer buttons answer finger and stylus, and «Allow always» is remembered on the interactive road.
+- Installs as a regular update over v0.57 — the key and the sessions stay.
+
 ## v0.57 — 2026-12-23
 
 - Swiping across the middle of the screen only scrolls: the screen history moved to the edges, where Android keeps it — a drag from the left edge walks back, one from the right edge walks forward, once per gesture.
