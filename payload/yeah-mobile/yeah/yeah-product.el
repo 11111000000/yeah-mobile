@@ -25,6 +25,7 @@
 (require 'yeah-input)
 (require 'yeah-journal)
 (require 'yeah-layout)
+(require 'yeah-look)
 (require 'yeah-skill)
 (require 'yeah-org)
 (require 'yeah-result)
@@ -725,6 +726,11 @@ person, in the format the person already reads."
   "Display local Yeah runtime diagnostics without exposing credentials."
   (interactive)
   (yeah-doctor-ui-open))
+
+;; The dress of the mode line is this bundle's own: the kernel keeps
+;; its pulse plain (the owner's decision of 2026-12-24), and the
+;; product of the phone raises the dress beside the pulse it renders.
+(yeah-look-enable)
 
 (provide 'yeah-product)
 ;;; yeah-product.el ends here

@@ -11,11 +11,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## v0.60 — 2026-12-24
 
+<<<<<<< HEAD
 - The tool bar buttons look like buttons: every icon draws a rounded pill of the brand with transparent margins on both axes, and the bar itself wears a darker stage — the buttons no longer read as one glued strip.
 - A confirmation never replaces the screen: the question appears in a window of its own — the way a scratch window appears — the journal and the input stay where the person left them, and the window disappears the moment the answer is given.
 - The answers in the question take one line each, with a stage of their own: a row of answers was a row of mis-taps.
 - The «Разрешение» button gets the icon v0.59 announced: a white shield with a check, drawn in the set's own style.
-- Installs as a regular update over v0.59 — the key and the sessions stay.
+- The mode line of the journal dresses up: the left stage carries the live indicator, the elapsed time and the state; the right stage carries the model and the token usage; each stage closes with the curved NerdFont caps the APK's own font draws, and a narrow screen drops the model before it ever drops the state — the line always fits the phone.
+- The dress is the phone's own: the kernel keeps its plain pulse (the owner's decision of 2026-12-24, a person's Emacs may carry its own mode line), and `yeah-look-dressed` nil returns the plain pulse whole; the waiting approval keeps its tap.
+- The mark itself becomes the logo: the lilac Y with its circles stands without the disc, on the splash and on the launcher icon, and the background the Y floats on is the page behind it, not a circle the mark carries.
+- The body of a tool result reads as a block: the background behind the whole output, the way a source block of Org reads, and a result that is a diff paints its lines — added green, removed red, hunks dim.  The diff is recognized by its hunk headers, never by a plus in a log, and both paints answer `yeah-presentation-blocks` and `yeah-presentation-diffs`.
+- Installs as a regular update over v0.60 — the key and the sessions stay.
 
 ## v0.59 — 2026-12-24
 

@@ -25,6 +25,7 @@
 (require 'yeah-compose)
 (require 'yeah-faces)
 (require 'yeah-layout)
+(require 'yeah-presentation)
 (require 'yeah-mode-line)
 (require 'yeah-markdown)
 (require 'yeah-sidebar)
@@ -153,13 +154,28 @@ converted, so what is shown is what the record says."
         ((< duration-ms 1000) (format "%dms" duration-ms))
         (t (format "%.1fs" (/ duration-ms 1000.0)))))
 
+(defun yeah-journal--outline-stars (level face kind &optional machine)
+  "Return the outline stars of a heading at LEVEL with FACE.
+KIND names the semantic kind of the heading: the presentation layer
+may replace the stars on the display with a semantic marker, while
+the text keeps the stars the outline needs.  MACHINE marks the
+heading as part of the machinery of the run."
+  (let ((stars (make-string level ?*)))
+    (put-text-property 0 (length stars) 'face face stars)
+    (when machine
+      (put-text-property 0 (length stars) 'yeah-journal-machine t stars))
+    (let ((marker (yeah-presentation-marker kind level)))
+      (when marker
+        (put-text-property 0 (length stars) 'display marker stars)))
+    stars))
+
 (defun yeah-journal--heading-line (level face kind label &optional clock)
   "Return an outline heading at LEVEL for a journal block.
 FACE colors the outline stars, KIND carries the semantic icon and face,
 LABEL is the heading text, and CLOCK is the record's own clock, shown
 dimmed.  The text stays readable without an icon package: the label is
 the fallback of `yeah-faces-label'."
-  (concat (propertize (make-string level ?*) 'face face)
+  (concat (yeah-journal--outline-stars level face kind)
           " "
           (yeah-faces-label kind label)
           (when (and clock (not (string-empty-p clock)))
@@ -193,9 +209,14 @@ box-drawing glyph, and a line of tofu is not a rule (the live run of
 
 (defun yeah-journal--render-tool (tool &optional level)
   "Return the rendered text of TOOL as an outline heading at LEVEL.
-The heading carries the icon, the name, the state and the measured
-duration; the arguments and the result are the body, folded by default
-in the chat view (`TAB' shows them)."
+The heading carries the icon, the name, the state, the measured
+duration and the count of the lines the result holds; the arguments
+and the result are the body, folded by default in the chat view
+(`TAB' shows them).  The state draws as a chip while
+`yeah-presentation-chips' holds, the counter rides on
+`yeah-presentation-counters', the body draws as a block while
+`yeah-presentation-blocks' holds, and a result that is a diff paints
+its lines while `yeah-presentation-diffs' holds."
   (let* ((level (or level 2))
          (name (or (plist-get tool :tool) (plist-get tool :name) "tool"))
          (state (or (plist-get tool :state) "unknown"))
@@ -204,15 +225,17 @@ in the chat view (`TAB' shows them)."
          (duration (yeah-journal--duration (plist-get tool :duration-ms)))
          (prefix (make-string (1+ level) ?\s))
          (heading (concat
-                   (propertize (make-string level ?*)
-                               'face 'yeah-faces-tool-name
-                               'yeah-journal-machine t)
+                   (yeah-journal--outline-stars
+                    level 'yeah-faces-tool-name 'tool t)
                    " "
                    (yeah-faces-label 'tool name)
                    "  "
-                   (yeah-faces-status state)
+                   (yeah-faces-status state nil yeah-presentation-chips)
                    (when duration
-                     (concat " " (yeah-faces-metadata duration)))))
+                     (concat " " (yeah-faces-metadata duration)))
+                   (let ((count (yeah-journal--result-count result)))
+                     (when count
+                       (concat " " (yeah-faces-metadata count))))))
          (details
           (concat
            (if args
@@ -220,10 +243,67 @@ in the chat view (`TAB' shows them)."
              "")
            (if (and result (not (equal result "")))
                (format "\n%s%s" prefix
-                       (yeah-journal--display-result result prefix))
+                       (yeah-journal--diffify
+                        (yeah-journal--display-result result prefix)))
              ""))))
     (concat heading
-            (propertize details 'face 'yeah-faces-output))))
+            (prog1 details
+              ;; The base faces ride ahead of the line faces the diff
+              ;; painted: the block keeps its background, the output
+              ;; keeps its pitch, and the added or removed line keeps
+              ;; its color.
+              (add-face-text-property
+               0 (length details) 'yeah-faces-output t details)
+              (when yeah-presentation-blocks
+                (add-face-text-property
+                 0 (length details) 'yeah-faces-block t details))))))
+
+(defun yeah-journal--diff-p (text)
+  "Return non-nil when TEXT carries the structure of a unified diff.
+A hunk header or a diff command names the result a diff: lines that
+merely begin with a plus or a minus keep the plain output face,
+because a log that talks about additions is not an addition."
+  (and (stringp text)
+       (string-match-p "^\\(@@ -\\|diff --git\\)" text)))
+
+(defun yeah-journal--diffify (text)
+  "Return TEXT with the faces of a unified diff on its lines.
+Added, removed and hunk lines take their semantic faces; the file
+headers and the context lines keep the face they were given.  TEXT is
+returned unchanged when it is no diff.  The answer is a copy: the
+string of the record is shared with the projection, and paint
+belongs to the display, not to the record."
+  (if (not (and yeah-presentation-diffs (yeah-journal--diff-p text)))
+      text
+    (let ((copy (copy-sequence text))
+          (pos 0))
+      (while (< pos (length copy))
+        (let* ((end (or (string-search "\n" copy pos) (length copy)))
+               (line (substring copy pos end))
+               (face (cond
+                      ((string-prefix-p "@@ -" line)
+                       'yeah-faces-diff-hunk)
+                      ((string-prefix-p "+++" line) nil)
+                      ((string-prefix-p "---" line) nil)
+                      ((string-prefix-p "+" line)
+                       'yeah-faces-diff-added)
+                      ((string-prefix-p "-" line)
+                       'yeah-faces-diff-removed))))
+          (when face
+            (add-face-text-property pos end face 'append copy))
+          (setq pos (1+ end))))
+      copy)))
+
+(defun yeah-journal--result-count (result)
+  "Return the dim count of the lines RESULT holds, or nil.
+The count is the record's own count: the display truncates a long
+result, the record keeps it whole, and the folded summary says how
+much is behind the fold.  Off with `yeah-presentation-counters'."
+  (when (and yeah-presentation-counters
+             (stringp result)
+             (not (string-empty-p result)))
+    (let ((lines (length (split-string result "\n" t))))
+      (format "· %d line%s" lines (if (= lines 1) "" "s")))))
 
 (defun yeah-journal--display-result (result prefix)
   "Return the display text of a tool RESULT at PREFIX indentation.
@@ -244,41 +324,6 @@ what the truth is."
               (and (> tail 0)
                    (substring result (- (length result) tail)))))))
 
-(defvar yeah-journal--fold-keymap
-  (let ((map (make-sparse-keymap)))
-    (define-key map [mouse-1] #'yeah-journal--toggle-at-point)
-    (define-key map [down-mouse-1] #'yeah-journal--toggle-at-point)
-    (define-key map [mouse-3] #'yeah-journal--toggle-at-point)
-    map)
-  "The keymap of a foldable heading of the journal.
-A tap answers finger and stylus alike: the heading opens its body
-and closes it again, the fold the phone could not open at all
-before (the walk of 2026-12-22).")
-
-(defun yeah-journal--toggle-at-point (event)
-  "Toggle the fold of the heading tapped in EVENT."
-  (interactive "e")
-  (mouse-set-point event)
-  (let ((inhibit-read-only t))
-    (outline-toggle-children)))
-
-(defun yeah-journal--make-heading-tappable (start)
-  "Make the heading line at START answer a tap with its fold.
-The body of a machinery block hides behind its heading; a phone
-has no TAB, so the heading itself becomes the button."
-  (save-excursion
-    (goto-char start)
-    (put-text-property start (line-end-position)
-                       'keymap yeah-journal--fold-keymap)))
-
-(defvar yeah-journal--approval-keymap
-  (let ((map (make-sparse-keymap)))
-    (define-key map [mouse-1] #'yeah-approval-ui-raise)
-    (define-key map [down-mouse-1] #'yeah-approval-ui-raise)
-    (define-key map [mouse-3] #'yeah-approval-ui-raise)
-    map)
-  "The keymap of the Ответить button of a pending approval record.")
-
 (defun yeah-journal--render-approval (approval &optional level)
   "Return the rendered text of APPROVAL as an outline heading at LEVEL."
   (let* ((level (or level 2))
@@ -293,20 +338,12 @@ has no TAB, so the heading itself becomes the button."
                        prefix resource
                        (if args (format "\n%sArguments: %S" prefix args) ""))))
     (concat
-     (propertize (make-string level ?*) 'face 'yeah-faces-pending
-                 'yeah-journal-machine t)
+     (yeah-journal--outline-stars
+      level 'yeah-faces-pending 'approval t)
      " "
      (yeah-faces-label 'pending "Approval")
      "\n"
-     (propertize text 'face 'yeah-faces-pending)
-     (when (member state '("pending" "waiting" "open"))
-       (concat "\n"
-               (propertize "  Ответить  "
-                           'face '(:height 1.2
-                                   :box (:line-width 1 :color "#3D3D6B"))
-                           'mouse-face 'highlight
-                           'help-echo "Поднять вопрос разрешения"
-                           'keymap yeah-journal--approval-keymap))))))
+     (propertize text 'face 'yeah-faces-pending))))
 
 (defun yeah-journal--render-activity (activity)
   "Return the rendered text of ACTIVITY and its children."
@@ -320,7 +357,7 @@ has no TAB, so the heading itself becomes the button."
                       (yeah-journal--render-tool child 2))
                     "\n")))
     (concat
-     (propertize "*" 'face 'yeah-faces-metadata 'yeah-journal-machine t)
+     (yeah-journal--outline-stars 1 'yeah-faces-metadata 'activity t)
      " "
      (yeah-faces-label 'metadata "Activity")
      (if (equal text "") "" (concat "\n" text)))))
@@ -614,8 +651,7 @@ FOLD hides the body of the machinery heading that begins it."
               (when fontify
                 (yeah-markdown-fontify-region start (point)))
               (when fold
-                (yeah-journal--fold-machinery start (point))
-                (yeah-journal--make-heading-tappable start))
+                (yeah-journal--fold-machinery start (point)))
               (set-marker start-marker start)
               (set-marker end-marker (point)))
           (goto-char (point-max))
@@ -649,8 +685,7 @@ FOLD hides the body of the machinery heading that begins it."
           (when fontify
             (yeah-markdown-fontify-region start (point)))
           (when fold
-            (yeah-journal--fold-machinery start (point))
-            (yeah-journal--make-heading-tappable start))
+            (yeah-journal--fold-machinery start (point)))
           (let ((start-marker (copy-marker start))
                 (end-marker (copy-marker (point))))
             (puthash id (list text start-marker end-marker)
@@ -693,10 +728,9 @@ report of 2026-12-22 04:41)."
     (setf (yeah-journal-view journal) view)
     (with-current-buffer (yeah-journal-buffer journal)
       (setq header-line-format
-            (list '(:eval (yeah-touch--header-strip))
-                  '(:eval (yeah-journal--header
-                           (yeah-journal-view (yeah-journal--current))
-                           (yeah-journal--header-width)))))
+            '(:eval (yeah-journal--header
+                     (yeah-journal-view (yeah-journal--current))
+                     (yeah-journal--header-width))))
       (force-mode-line-update))
     (yeah-journal--spinner-sync journal)
     journal)))
@@ -830,6 +864,7 @@ the run is alive, then the state, the model and the human usage."
         (force-mode-line-update)))
     (yeah-journal--apply-view journal view)
     (yeah-journal--restore-window-state buffer state nil)
+    (yeah-journal--apply-margins)
     journal))))
 
 ;;;; The driver of the buffer
@@ -1131,6 +1166,17 @@ children toggle."
     ["Diff" yeah-journal-diff]
     ["Bury" yeah-journal-bury]))
 
+(defun yeah-journal--apply-margins ()
+  "Center the transcript of this journal in its window.
+The margins live on the windows that show the journal and only on a
+graphic display wide enough to spare the body; the phone and the
+narrow window read the text edge to edge."
+  (when (window-live-p (selected-window))
+    (if (and yeah-presentation-margins (display-graphic-p))
+        (yeah-layout-center (selected-window)
+                            yeah-presentation-body-width)
+      (set-window-margins (selected-window) 0 0))))
+
 (define-derived-mode yeah-journal-mode special-mode "Yeah"
   "A read-only journal of one Yeah session."
   (require 'yeah-mode-line)
@@ -1138,6 +1184,9 @@ children toggle."
   (setq-local outline-regexp "^\\*+ ")
   (outline-minor-mode 1)
   (visual-line-mode 1)
+  (add-hook 'window-configuration-change-hook
+            #'yeah-journal--apply-margins nil t)
+  (yeah-journal--apply-margins)
   (add-hook 'kill-buffer-hook
             (lambda ()
               (when yeah-journal--spinner-timer
