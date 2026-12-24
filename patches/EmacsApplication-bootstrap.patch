@@ -117,7 +117,7 @@ index d5d3b01..d3ffadc 100644
 +	String libDir = getApplicationInfo ().nativeLibraryDir;
 +	java.io.File binDir = new java.io.File (home, "bin");
 +	binDir.mkdirs ();
-+	String[] tools = { "git", "ssh", "scp", "ssh-keygen", "curl" };
++	String[] tools = { "git", "git-remote-https", "ssh", "scp", "ssh-keygen", "curl" };
 +	for (String tool : tools)
 +	  {
 +	    java.io.File source = new java.io.File (libDir,

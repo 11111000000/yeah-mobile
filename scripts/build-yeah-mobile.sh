@@ -153,9 +153,11 @@ mkdir -p assets/yeah-mobile/etc
 curl -sLf https://curl.se/ca/cacert.pem -o assets/yeah-mobile/etc/cacert.pem
 
 # The phone tools ride in lib/ as executables (the only exec-allowed
-# location); the bootstrap wraps them onto the agent's PATH.
+# location); the bootstrap wraps them onto the agent's PATH.  The
+# remote-https helper of git carries its own name: git finds it on the
+# PATH of the agent and speaks https.
 mkdir -p lib/arm64-v8a
-for t in git ssh scp ssh-keygen curl; do
+for t in git git-remote-https ssh scp ssh-keygen curl; do
   cp "$HERE/build/tools/bin/$t" "lib/arm64-v8a/libtool-$t.so"
 done
 
