@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <!-- The mark of Yeah Mobile without its disc: the Y of the
+       Y-combinator, drawn as the lambda of Emacs Lisp, in the brand
+       colour of the bundle.  The mark carries no background of its
+       own: the page behind it is the background (the owner's request
+       of 2026-12-24: no enclosing circle, the mark itself in the
+       brand lilac).  rsvg-convert renders this file into the launcher
+       icon (192 px) and into payload/yeah-mobile/yeah/logo.png
+       (512 px, the splash); branding/logo.svg keeps the bare black
+       mask, and branding/logo-circle.svg keeps the legacy disc. -->
+  <g fill="none" stroke="#3D3D6B" stroke-width="3.4"
+     stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9.5 10.5 L24 26.5"/>
+    <path d="M38.5 10.5 L24 26.5"/>
+    <path d="M24 26.5 L24 39"/>
+  </g>
+  <g fill="#3D3D6B">
+    <circle cx="9.5" cy="10.5" r="3.1"/>
+    <circle cx="38.5" cy="10.5" r="3.1"/>
+  </g>
+</svg>

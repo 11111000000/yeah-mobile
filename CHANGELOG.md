@@ -9,6 +9,13 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.60 — 2026-12-24
+
+- The mode line of the journal dresses up: the left stage carries the live indicator, the elapsed time and the state; the right stage carries the model and the token usage; each stage closes with the curved NerdFont caps the APK's own font draws, and a narrow screen drops the model before it ever drops the state — the line always fits the phone.
+- The dress is the phone's own: the kernel keeps its plain pulse (the owner's decision of 2026-12-24, a person's Emacs may carry its own mode line), and `yeah-look-dressed` nil returns the plain pulse whole; the waiting approval keeps its tap.
+- The mark itself becomes the logo: the lilac Y with its circles stands without the disc, on the splash and on the launcher icon, and the background the Y floats on is the page behind it, not a circle the mark carries.
+- Installs as a regular update over v0.59 — the key and the sessions stay.
+
 ## v0.59 — 2026-12-24
 
 - The «Разрешение» button ships its own icon: a white shield with a check on the brand stage, drawn in the set's own style — the button stops being the one bare word on the bar.
