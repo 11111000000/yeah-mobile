@@ -9,6 +9,14 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.60 — 2026-12-24
+
+- The tool bar buttons look like buttons: every icon draws a rounded pill of the brand with transparent margins on both axes, and the bar itself wears a darker stage — the buttons no longer read as one glued strip.
+- A confirmation never replaces the screen: the question appears in a window of its own — the way a scratch window appears — the journal and the input stay where the person left them, and the window disappears the moment the answer is given.
+- The answers in the question take one line each, with a stage of their own: a row of answers was a row of mis-taps.
+- The «Разрешение» button gets the icon v0.59 announced: a white shield with a check, drawn in the set's own style.
+- Installs as a regular update over v0.59 — the key and the sessions stay.
+
 ## v0.59 — 2026-12-24
 
 - The «Разрешение» button ships its own icon: a white shield with a check on the brand stage, drawn in the set's own style — the button stops being the one bare word on the bar.
