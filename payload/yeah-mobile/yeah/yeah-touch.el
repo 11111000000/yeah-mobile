@@ -42,6 +42,8 @@
 (declare-function yeah-settings-open "yeah-settings" ())
 (declare-function yeah-doctor-ui-open "yeah-doctor-ui" ())
 (declare-function yeah-splash--backup-open "yeah-splash" ())
+(declare-function yeah-approval-ui-count "yeah-approval-ui" ())
+(declare-function yeah-approval-ui-raise "yeah-approval-ui" ())
 
 (defgroup yeah-touch nil
   "The touch layer of the Yeah Mobile UI."
@@ -321,6 +323,40 @@ run is a button aimed at nothing."
                   (or (not (fboundp 'yeah-turn-done))
                       (not (yeah-turn-done turn)))))))))
 
+(defun yeah-touch--permission-count ()
+  "Return how many approval questions the kernel holds, or 0.
+The queue and the count live in the kernel; this layer only reads
+them.  A payload older than the queue answers 0, so a bar built on
+it carries no permission button."
+  (if (and (fboundp 'yeah-approval-ui-count)
+           (fboundp 'yeah-approval-ui-raise))
+      (yeah-approval-ui-count)
+    0))
+
+(defun yeah-touch--permission-label ()
+  "Return the tool-bar label of the permission button.
+The count rides the label when more than one question waits, so the
+person knows the answer they give is not the last one the run needs."
+  (let ((count (yeah-touch--permission-count)))
+    (if (> count 1)
+        (format "Разрешение ·%d" count)
+      "Разрешение")))
+
+(defun yeah-touch--add-permission-item (map)
+  "Add the permission button to MAP when a question waits.
+The journal may be closed while a question waits, so the button
+belongs in the bar of every screen, not only the agent's own.  The
+tap walks the kernel's raise road: the oldest question takes the
+view (the walk of 2026-12-24 lost the oldest question exactly
+because a second one replaced it).  No icon is shipped for it yet,
+so the item stays textual -- a text button is the one shape every
+renderer draws."
+  (when (> (yeah-touch--permission-count) 0)
+    (yeah-touch--tool-bar-item map [permission]
+                               (yeah-touch--permission-label)
+                               #'yeah-approval-ui-raise
+                               (yeah-touch--icon "yeah-permission"))))
+
 (defun yeah-touch--tool-bar-item (map key label command icon)
   "Add to MAP the tool bar item KEY with LABEL and COMMAND.
 The item carries ICON when the image resolved; without an image the
@@ -346,6 +382,10 @@ device, and a stale map drew a bar with no buttons at all."
     ;; phone instead of the stock desktop placeholders.  The core
     ;; buttons stay global; the verbs that name a run ride only with
     ;; that run's screen.
+    ;; The permission button stands first: a question that waits must
+    ;; catch the eye on every screen, and the journal that would carry
+    ;; the header strip may not be open at all.
+    (yeah-touch--add-permission-item map)
     (yeah-touch--tool-bar-item map [home] "Домой"
                               #'yeah-splash-show
                               (yeah-touch--icon "yeah-splash"))
@@ -388,7 +428,12 @@ while its run is live."
   "Rebuild the context tool bar of JOURNAL after its view moves.
 A toolbar cache keyed only by the old keymap keeps a vanished Stop
 alive; rebuilding after every projection application lets the
-button follow the run, not the first render."
+button follow the run, not the first render.  The permission queue
+rides the same projections -- a request lands as a record before the
+view opens and the decision lands as one when it closes -- so this
+is the moment the default bar of every other screen learns the
+button appeared or went away."
+  (yeah-touch--sync-permission-tool-bar)
   (when-let* ((buffer (and (fboundp 'yeah-journal-buffer)
                            (yeah-journal-buffer journal)))
               (live (buffer-live-p buffer)))
@@ -404,6 +449,33 @@ button follow the run, not the first render."
         (with-current-buffer candidate
           (when (eq (yeah-touch--context-journal-buffer) buffer)
             (yeah-touch--set-local-tool-bar)))))))
+
+(defvar yeah-touch--permission-state nil
+  "The permission count the default tool bar was last built with.
+The default bar of a foreign screen cannot re-render a changed map
+by itself -- the port builds its tool-bar view once -- so the sync
+compares this count with the queue and pays the off-on cycle only
+when the queue actually crossed.")
+
+(defun yeah-touch--sync-permission-tool-bar ()
+  "Rebuild the default tool bar when the permission queue changed.
+The journal and the composer rebuild their local bars on every
+projection; a screen that shows the default bar -- the splash, the
+session list, the settings -- learns of a waiting question only
+here.  The rebuild is the one order that worked before v0.37: the
+map first, the full off-on cycle, the redraw; a state that did not
+change pays nothing."
+  (let ((count (yeah-touch--permission-count)))
+    (unless (eql count yeah-touch--permission-state)
+      (setq yeah-touch--permission-state count)
+      (setq-default tool-bar-map (yeah-touch--build-tool-bar-map))
+      (when (fboundp 'tool-bar--flush-cache)
+        (tool-bar--flush-cache))
+      (tool-bar-mode -1)
+      (tool-bar-mode 1)
+      (yeah-touch--style-tool-bar)
+      (when (frame-live-p (selected-frame))
+        (redraw-frame (selected-frame))))))
 
 (defun yeah-touch--command-menu-open (title groups &optional target)
   "Open TITLE as a tappable menu whose buttons run GROUPS.
