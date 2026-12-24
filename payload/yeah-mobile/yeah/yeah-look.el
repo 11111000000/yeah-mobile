@@ -1,0 +1,258 @@
+;;; yeah-look.el --- the dressed mode line of Yeah Mobile -*- lexical-binding: t; -*-
+;;
+;; Copyright (C) 2026  Petr Kosov
+;;
+;; This file is part of Yeah.
+;;
+;; Yeah is free software: you can redistribute it and/or modify
+;; it under the terms of the Apache License, Version 2.0.
+
+;;; Commentary:
+;;
+;; The mode line of the phone (i146).  The kernel keeps its pulse
+;; plain on purpose -- the owner's decision of 2026-12-24: a person's
+;; Emacs may carry its own mode line, and the core owes no fancy
+;; paint -- so the dress lives here and nowhere else.  The left stage
+;; carries the pulse (the live indicator, the elapsed time, the
+;; state); the right stage carries the model and the usage; the space
+;; between them is measured against the width of the window, and a
+;; narrow phone drops the model before it ever drops the state or the
+;; usage.  Each stage closes with the curved powerline half circle of
+;; the bundled NerdFont Mono: the cap keeps the stage's background
+;; and paints itself with the background of the mode line, so the
+;; stage flows into the bar the way water meets the bank.  A display
+;; without the font, or `yeah-look-curved' nil, reads the same words
+;; in the same order with plain spaces; `yeah-look-dressed' nil
+;; returns the kernel's plain pulse whole.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'subr-x)
+(require 'yeah-faces)
+(require 'yeah-mode-line)
+
+(declare-function nerd-icons-powerline "nerd-icons" (icon-name &rest args))
+(declare-function nerd-icons-set-font "nerd-icons" (&optional font-family frame))
+(declare-function yeah-mode-line--state "yeah-mode-line" (state &optional pending))
+(declare-function yeah-mode-line--state-face "yeah-mode-line" (state))
+(declare-function yeah-mode-line--usage "yeah-mode-line" (usage))
+
+(defgroup yeah-look nil
+  "The dressed mode line of Yeah Mobile."
+  :group 'yeah)
+
+(defcustom yeah-look-dressed t
+  "When Yeah Mobile dresses the mode line of the journal.
+The kernel keeps the plain pulse (the owner's decision of
+2026-12-24, recorded in the parent's UI-VIEWS): the dress is this
+bundle's own layer.  nil returns the kernel's pulse whole."
+  :type 'boolean
+  :group 'yeah-look)
+
+(defcustom yeah-look-curved t
+  "When the stages close with curved caps.
+The caps are the half circles of the bundled NerdFont Mono.  A
+display without the font, or nil, reads the same words in the same
+order with plain spaces."
+  :type 'boolean
+  :group 'yeah-look)
+
+(defconst yeah-look--font-family "Symbols Nerd Font Mono"
+  "The family of the NerdFont Mono the APK carries in its fonts.")
+
+(defface yeah-look-stage
+  '((((class color) (background light))
+     :background "grey78" :foreground "black")
+    (((class color) (background dark))
+     :background "grey32" :foreground "white"))
+  "The neutral stage of the dressed mode line: a filled segment."
+  :group 'yeah-look)
+
+(defface yeah-look-stage-live
+  '((((class color) (background light))
+     :background "#8fb8e8" :foreground "black")
+    (((class color) (background dark))
+     :background "#2c4560" :foreground "white"))
+  "The stage of a run that is alive or waiting."
+  :group 'yeah-look)
+
+(defface yeah-look-stage-ok
+  '((((class color) (background light))
+     :background "#9fce9f" :foreground "black")
+    (((class color) (background dark))
+     :background "#2d4a2d" :foreground "white"))
+  "The stage of a run that finished well."
+  :group 'yeah-look)
+
+(defface yeah-look-stage-warn
+  '((((class color) (background light))
+     :background "#e8b39a" :foreground "black")
+    (((class color) (background dark))
+     :background "#5c3a28" :foreground "white"))
+  "The stage of a refusal, an interruption or an error."
+  :group 'yeah-look)
+
+(defun yeah-look--register-font ()
+  "Register the bundled NerdFont Mono for the icon codepoints.
+The APK copies its fonts into the directory the port scans, and the
+fontset still needs the family named for the private-use ranges the
+powerline shapes live in."
+  (when (and (display-graphic-p) (fboundp 'nerd-icons-set-font))
+    (ignore-errors
+      (require 'nerd-icons nil t)
+      (nerd-icons-set-font yeah-look--font-family))))
+
+(defun yeah-look--powerline (name)
+  "Return the bare powerline glyph of NAME, or nil.
+The glyph is the character alone: the caller paints the curve with
+the faces of the stages it joins."
+  (when (and yeah-look-curved (display-graphic-p)
+             (fboundp 'nerd-icons-powerline))
+    (ignore-errors
+      (require 'nerd-icons nil t)
+      (let ((glyph (nerd-icons-powerline name)))
+        (and (stringp glyph) (substring-no-properties glyph))))))
+
+(defun yeah-look--stage (text face &optional props)
+  "Return TEXT as a filled stage with FACE and extra PROPS.
+PROPS is a property list carried beside the face."
+  (let ((string (propertize (concat " " text " ") 'face face)))
+    (when props
+      (add-text-properties 0 (length string) props string))
+    string))
+
+(defun yeah-look--state-stage-face (state)
+  "Return the stage FACE of STATE."
+  (cl-case (yeah-mode-line--state-face state)
+    (yeah-faces-success 'yeah-look-stage-ok)
+    ((yeah-faces-warning yeah-faces-error) 'yeah-look-stage-warn)
+    (t 'yeah-look-stage-live)))
+
+(defun yeah-look--background (face)
+  "Return the background FACE answers on this frame, or the default."
+  (or (face-attribute face :background nil 'default) "unspecified"))
+
+(defun yeah-look--cap-right (face)
+  "Return the curved cap that closes the stage of FACE to the right.
+The half circle keeps the stage's background and paints itself with
+the background of the mode line: the stage flows into the bar.  A
+plain space when the curve cannot draw."
+  (let ((glyph (yeah-look--powerline "nf-ple-right_half_circle_thick")))
+    (if (and glyph (not (string-empty-p glyph)))
+        (propertize
+         glyph
+         'face (list :family yeah-look--font-family
+                     :background (yeah-look--background face)
+                     :foreground (yeah-look--background 'mode-line)))
+      " ")))
+
+(defun yeah-look--cap-left (face)
+  "Return the curved cap that opens the stage of FACE from the left."
+  (let ((glyph (yeah-look--powerline "nf-ple-left_half_circle_thick")))
+    (if (and glyph (not (string-empty-p glyph)))
+        (propertize
+         glyph
+         'face (list :family yeah-look--font-family
+                     :background (yeah-look--background 'mode-line)
+                     :foreground (yeah-look--background face)))
+      " ")))
+
+(defun yeah-look--width (parts)
+  "Return the display width of the strings of PARTS."
+  (apply #'+ (mapcar (lambda (part)
+                       (if (stringp part) (string-width part) 0))
+                     parts)))
+
+(defun yeah-look--state-text (state pending)
+  "Return the word of STATE, naming PENDING questions when they wait."
+  (if (and (eq state 'awaiting-approval)
+           (numberp pending) (> pending 0))
+      (format "%s·%d" state pending)
+    (format "%s" (or state "idle"))))
+
+(defun yeah-look--state-props (state pending)
+  "Return the interactive properties of the kernel's state word.
+A tap on the stage of a waiting approval raises the view the kernel
+wired: the dress keeps the road, not only the paint."
+  (let* ((kernel (ignore-errors
+                   (yeah-mode-line--state state pending)))
+         (keymap (and kernel (get-text-property 0 'keymap kernel)))
+         (help (and kernel (get-text-property 0 'help-echo kernel))))
+    (append (when keymap (list 'keymap keymap))
+            (when help (list 'help-echo help)))))
+
+(defun yeah-look--left (state pending glyph elapsed)
+  "Return the left stage of the pulse."
+  (let* ((face (yeah-look--state-stage-face state))
+         (text (concat (when glyph (concat glyph " "))
+                       (when elapsed (concat elapsed " "))
+                       (yeah-look--state-text state pending))))
+    (list (yeah-look--stage text face (yeah-look--state-props state pending))
+          (yeah-look--cap-right face))))
+
+(defun yeah-look--right-text (model usage)
+  "Return the text of the right stage: MODEL and USAGE."
+  (let ((model (and model (not (string-empty-p (format "%s" model)))
+                    (format "%s" model))))
+    (if model
+        (concat model " · " usage)
+      usage)))
+
+(defun yeah-look--compose (view &optional glyph elapsed)
+  "Return the dressed mode-line format of a journal VIEW, or nil."
+  (when yeah-look-dressed
+    (let* ((status (or (plist-get view :status) '()))
+           (state (plist-get status :state))
+           (pending (plist-get status :pending-approval-count))
+           (session (or (plist-get view :session) '()))
+           (model (plist-get session :model))
+           (usage (yeah-mode-line--usage (plist-get view :usage)))
+           (width (max 20 (window-width)))
+           (left (yeah-look--left state pending glyph elapsed))
+           (right-text (yeah-look--right-text model usage))
+           (right (list (yeah-look--cap-left 'yeah-look-stage)
+                        (yeah-look--stage right-text 'yeah-look-stage)))
+           (left-width (yeah-look--width left))
+           (right-width (yeah-look--width right)))
+      ;; The narrow phone yields the model first, the live indicator
+      ;; second; the state and the usage never yield.
+      (when (> (+ left-width right-width) (- width 2))
+        (setq right-text usage
+              right (list (yeah-look--cap-left 'yeah-look-stage)
+                          (yeah-look--stage right-text 'yeah-look-stage))
+              right-width (yeah-look--width right)))
+      (when (> (+ left-width right-width) (- width 2))
+        (setq left (yeah-look--left state pending nil nil)
+              left-width (yeah-look--width left)))
+      ;; The last yield: the stage itself truncates.  The pulse never
+      ;; overflows the screen it owes its width to.
+      (when (> (+ left-width right-width) (- width 2))
+        (let* ((room (max 8 (- width left-width 4)))
+               (short (truncate-string-to-width right-text room nil nil "…")))
+          (setq right (list (yeah-look--cap-left 'yeah-look-stage)
+                            (yeah-look--stage short 'yeah-look-stage))
+                right-width (yeah-look--width right))))
+      (append
+       '("")
+       left
+       (list (make-string (max 1 (- width left-width right-width 1))
+                          ?\s))
+       right))))
+
+(defun yeah-look--journal (orig view &optional glyph elapsed)
+  "Return the dressed mode line of a journal VIEW, or ORIG's pulse."
+  (or (yeah-look--compose view glyph elapsed)
+      (funcall orig view glyph elapsed)))
+
+(defun yeah-look-enable ()
+  "Dress the mode line of every journal of this Emacs."
+  (yeah-look--register-font)
+  (advice-add 'yeah-mode-line-journal :around #'yeah-look--journal))
+
+(defun yeah-look-disable ()
+  "Return the plain kernel pulse to every journal."
+  (advice-remove 'yeah-mode-line-journal #'yeah-look--journal))
+
+(provide 'yeah-look)
+;;; yeah-look.el ends here

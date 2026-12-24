@@ -55,7 +55,7 @@ cbcc625a4c96c15995de772d6a34083578b13ab5b82d8dbb8c903e38b51a3eba  ./yeah/icons/y
 909e5dfa1cc70bc4d8f3f44e54ef783974f127c3ee0cdaaad52db4659c658518  ./yeah/icons/yeah-theme.png
 ebf44b7be6a019753fd2db451499128df5ae627233c3c458fe1b2530d194b70d  ./yeah/icons/yeah-zoom-in.png
 63c76ea0c6cd9da3b5111ff5991fa891ba9b71fcc136685a4f5a15aef3a40dc0  ./yeah/icons/yeah-zoom-out.png
-74581b7b4a8c28fae7db44753eb02c23c87793000e31d662a0d39c200e3a2d9e  ./yeah/logo.png
+99b092bb108378da39ba82430f6aee20376985874bcfd5c0061642a4d2283729  ./yeah/logo.png
 e5c08c4a2a2d81b8c67fcf9178ba846a0a6f78247e49a2877a35613e44386fd1  ./yeah/yeah-accounts.el
 d60b53f3e0d9ec72f0dce27920d70799e7236a5499968b2d5537722051bc3027  ./yeah/yeah-acp-vocabulary.el
 e302c92aa22a2a89c570e01b74b6f3ba1ed30de66eafb03d259b56306acc0194  ./yeah/yeah-acp.el
@@ -86,7 +86,7 @@ c39e16892df64e20b8aa2eaf29616dee5b8f4c9ab424e1a0c815bd29c420bab7  ./yeah/yeah-em
 251c3b7a59afe342aa05294fbabba2d6cd970517507f278975bac071424d37b9  ./yeah/yeah-emcp.el
 13f5af37ca6a93101ae25d9586c611d04ea70ec5c963c7ea355e0f2c167800be  ./yeah/yeah-events.el
 cd10e91b0068803bb1574a6544de4e5ef7a8f8e28a2482ff12696b22af7fbf5a  ./yeah/yeah-exit-writer.el
-15425775716bfc9fc450d22a6434035ab0f153cd7a0c9de906193e958862cefc  ./yeah/yeah-faces.el
+dbf5c92b8b7505e0d2cce409093b7be9befa9721f19f1cd0b655a8bad4896fe5  ./yeah/yeah-faces.el
 d51047ed006d9689929683f79590b73ee7bf55f8e280f3e0ca8b7158048e3434  ./yeah/yeah-fetch.el
 eab792805f065773e3e2c1e704dc4d4d15cec83faf144adbf7162f8c707fcc5b  ./yeah/yeah-files.el
 f61b8bc1902f60dbad25037d10d59c46f66e8ebfce61d45240ad59ee043cac97  ./yeah/yeah-git.el
@@ -94,10 +94,11 @@ f61b8bc1902f60dbad25037d10d59c46f66e8ebfce61d45240ad59ee043cac97  ./yeah/yeah-gi
 7f6f05d509555e7d8cd98d9c0fbf53eccfcbe8580ae110382b931bde983f9ae5  ./yeah/yeah-gptel.el
 a030494bf34a90509b0f9b4438e82b5d0f39421b5b118c8fe957977d7a461d0c  ./yeah/yeah-input.el
 e37f208e7871760d3101d1941136d03c20cc4242399549051a43de044406df05  ./yeah/yeah-journal-query.el
-627357ef1cf067beee4c6fe5616a1ef387672bbf2216b5e06da90f283fddce96  ./yeah/yeah-journal.el
+4ef5dde81efad5df213ac130be566b60b2ca7481c769cd0f8ba6155fcc8e9564  ./yeah/yeah-journal.el
 04ff265a9dce014d38494cf3f5c9a668a0cb62521da80c4eca02dea2c5e9ab2b  ./yeah/yeah-json-query.el
 7d3f61ad89a2bf7b5cdc80588738b5d4df06266f9207950b0dab50b485d29636  ./yeah/yeah-layout.el
 5abd914df785bd238afbe94f6a78f8a987b16ad44b001b6471a93ec2955aee37  ./yeah/yeah-life.el
+7acca942314b59422471d34a33b6f5759378ebbde76083c60d999fdeb070469a  ./yeah/yeah-look.el
 116654aa3676facce9d7722365a3670dda70c80f9785386171492ec075a7e56d  ./yeah/yeah-loop.el
 ea812cb96b2db213d92ebe11a9d15b23e6517328d53ac0d43b5af3f78ecbe0cb  ./yeah/yeah-markdown.el
 3a659f6d5809ca59de038cb99eb365159027d82ed16fa97e73795abf4e9b6d01  ./yeah/yeah-mask.el
@@ -110,10 +111,10 @@ ea812cb96b2db213d92ebe11a9d15b23e6517328d53ac0d43b5af3f78ecbe0cb  ./yeah/yeah-ma
 58107baca0cb883fbe30714727add5726a626e7acf33b8820542ed152cff7976  ./yeah/yeah-perm.el
 033dc26c32d30f7a8dcb9643e410fa9b4246dcbffc4308faa79a60f5d86038d0  ./yeah/yeah-placement.el
 a666fee196eceb1359ee61ee7d49a5837da6d77cb0cf291af0dfb7af9e8b3672  ./yeah/yeah-platform.el
-c1c984ebe7d6651f12b964e9a1c42dded204a5ac60fab77a459deebc90c0eb80  ./yeah/yeah-presentation.el
+3680118ed51a28b5471e78b6a7aa302fe2547890f2af5cd7aa4dd960e6a07db7  ./yeah/yeah-presentation.el
 6c10f7deb15a05db600ab9a76d081fa986a96051eee4e8469fffaabff8aa0b48  ./yeah/yeah-proc.el
 35fc06d4bd27c304ec4644ba7db85ec127bebeaa00553ee35cddf7431f17a0f3  ./yeah/yeah-process.el
-04d1b6216fe5e101496c35f2bed24279a9ae3b8464e3042a309de8a089e4b5c3  ./yeah/yeah-product.el
+2cf9b74f67d264b5273333f7c6bd2ab49b0c300e8fcd28aa3610a62b6bea527e  ./yeah/yeah-product.el
 15a4956083fe41ace1be5377e9990fd5603653c5dde4fb9f77eaf69d25350fb5  ./yeah/yeah-refactor.el
 6f324d7cb40160b85b762f6bd8aec5e5ebb6a9bcbbeee359c82a4fadffdf9d0e  ./yeah/yeah-result.el
 cca55cd9ef38c51a7a8ffa834df6cfe6dcfdbb21f80f12ee077da0c596d58349  ./yeah/yeah-risk.el

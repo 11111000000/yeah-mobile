@@ -87,7 +87,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.59-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.59'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.60-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.60'"
         }
       ],
       "falsifier": "the gate stays green on an apk whose logo.png asset has been dropped",
@@ -139,7 +139,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.59-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.59'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.60-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.60'"
         }
       ],
       "falsifier": "the splash gate stays green on an apk whose version.el lost the agent version, or whose splash elisp does not render it",
@@ -191,7 +191,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.59-arm64.apk scripts/current.apk; python3 scripts/check-apk-assets.py scripts/current.apk'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.60-arm64.apk scripts/current.apk; python3 scripts/check-apk-assets.py scripts/current.apk'"
         }
       ],
       "falsifier": "an APK whose asset differs from the payload of the repository by one byte, whose manifest does not answer its files, whose payload is nested inside a stale layer, or whose elisp does not parse",
@@ -481,6 +481,29 @@
       "falsifier": "the check stays green while the button text carries no padding -- a release that drifts off the one-column glyph lands on unpropertized space and the tap dies",
       "register": "fact",
       "control": "perl -0777 -pi -e 's/\\(defun yeah-touch--button.*?\\K\\(concat \" \" label \" \"\\)/label/s' payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-phone-dresses-the-mode-line",
+      "text": "The phone dresses the pulse of the journal: a left stage carries the live indicator, the elapsed time and the state, a right stage carries the model and the usage, the space between is measured against the window, and each stage closes with the curved NerdFont half circle whose background and color are the stage's and the bar's. The kernel stays plain (the owner's decision of 2026-12-24); the dress is this bundle's own, it yields the model before the state on a narrow screen, it truncates before it overflows, and nil returns the kernel's pulse whole",
+      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-look.el"
+        }
+      ],
+      "falsifier": "the curved caps carry no NerdFont family, or the joints paint no colors of the stages, or a narrow phone keeps the model and overflows, or the fallback rides a private-use glyph, or nil keeps the dress",
+      "register": "fact",
+      "control": "sed -i 's/(defcustom yeah-look-curved t/(defcustom yeah-look-curved nil/' payload/yeah-mobile/yeah/yeah-look.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
