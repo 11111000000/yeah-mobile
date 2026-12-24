@@ -384,6 +384,52 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "header-close-label-draws-on-android",
+      "text": "The close button of every touch screen carries a label the Android build can draw: no U+2715 under the Android predicate, U+00D7 there, the wider glyph on the desktop -- the phone walk of 2026-12-24 saw the glyphless hex box 27/15 where the close glyph was.",
+      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-header-close-glyph.el"
+        }
+      ],
+      "falsifier": "the check stays green while the Android close label carries U+2715 -- the glyphless hex box the phone drew",
+      "register": "fact",
+      "control": "sed -i 's/(yeah-faces--android-build-p) \"×\" \"✕\"/(yeah-faces--android-build-p) \"✕\" \"✕\"/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "header-close-target-is-the-whole-button",
+      "text": "The tap target of a touch button is the whole padded stage: the label rides with a tappable space on each side inside the propertized text, and the close segment keeps room from the right border -- the walk of 2026-12-24 saw the bare glyph highlight and refuse the tap.",
+      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-header-close-glyph.el"
+        }
+      ],
+      "falsifier": "the check stays green while the button text carries no padding -- a release that drifts off the one-column glyph lands on unpropertized space and the tap dies",
+      "register": "fact",
+      "control": "perl -0777 -pi -e 's/\\(defun yeah-touch--button.*?\\K\\(concat \" \" label \" \"\\)/label/s' payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }

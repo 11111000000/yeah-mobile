@@ -524,7 +524,7 @@ opened is the road home; a dead origin falls back to the splash."
                       " "
                       (yeah-touch--header-strip)
                       (yeah-touch--close-button
-                       #'yeah-splash-show nil 3)))
+                       #'yeah-splash-show nil 5)))
   (let ((inhibit-read-only t))
     (erase-buffer)
     (setq-local text-conversion-style t)
@@ -776,7 +776,7 @@ the agent setup failed, on the screen the person returns to."
   ;; The dashboard closes to the agent: even the launch board answers
   ;; the touch contract -- every window carries its own close.
   (setq-local header-line-format
-              (yeah-touch--close-button #'yeah-mobile-agent-command nil 3))
+              (yeah-touch--close-button #'yeah-mobile-agent-command nil 5))
   (let ((inhibit-read-only t)
         (key (yeah-splash--key-present-p)))
     (erase-buffer)

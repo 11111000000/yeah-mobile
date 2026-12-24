@@ -175,7 +175,7 @@ ON-OPEN is called with the id of a selected session."
       ;; them at the right border, because the phone has no `q'.
       (setq header-line-format
             (concat header-line-format
-                    (yeah-touch--close-button #'quit-window nil 3))))
+                    (yeah-touch--close-button #'quit-window nil 5))))
     (yeah-layout-show buffer t)
     buffer))
 
