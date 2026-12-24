@@ -497,6 +497,29 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-sources-of-the-release-ride-as-a-clone",
+      "text": "The release carries the full Elisp tree as a shallow clone with origin on the public repository: the build packs the clone of the build commit, the bootstrap copies it into the files of the phone, and the init file prefers the payload of the sources when it exists - git pull in src/yeah-mobile updates the agent, and the restart reads the pulled lisp first.",
+      "scope": [
+        "scripts/build-yeah-mobile.sh", "scripts/check-sources-clone.sh",
+        "patches/EmacsApplication-bootstrap.patch"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        { "kind": "verifier", "spec": "./scripts/check-sources-clone.sh" }
+      ],
+      "falsifier": "the build does not clone the sources, the clone carries no public origin, the bootstrap does not copy the sources into the files of the phone, or the init does not prefer the payload of the sources",
+      "register": "fact",
+      "control": "sed -i 's/git clone --depth 1 --quiet/git clone --quiet/' scripts/build-yeah-mobile.sh",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }

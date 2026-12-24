@@ -148,6 +148,20 @@ fi
 mkdir -p assets/fonts
 cp "$HERE"/branding/fonts/*.ttf assets/fonts/
 
+# The sources of the release ride as a shallow clone with origin on
+# the public repository: the phone holds the full Elisp tree with its
+# history's tip, and `git pull' in files/src/yeah-mobile updates the
+# agent (the init file prefers the payload of the sources when it
+# exists).  A shallow clone of the build commit keeps the APK small --
+# the 391 MiB of the full history stay on GitHub, where they belong.
+if [ -d assets/yeah-mobile-src ]; then
+  rm -rf assets/yeah-mobile-src
+fi
+git clone --depth 1 --quiet "file://$HERE" assets/yeah-mobile-src
+git -C assets/yeah-mobile-src remote set-url origin \
+  https://github.com/11111000000/yeah-mobile.git
+rm -rf assets/yeah-mobile-src/build
+
 # CA bundle for the bundled curl (compile-time baked path)
 mkdir -p assets/yeah-mobile/etc
 curl -sLf https://curl.se/ca/cacert.pem -o assets/yeah-mobile/etc/cacert.pem

@@ -1,0 +1,24 @@
+{
+  "id": "M2",
+  "title": "the sources of the release ride as a clone",
+  "intent": "The owner asked for the full Elisp tree in the release, wired to the public repository, so the phone clones, pulls and edits (the walk of 2026-12-24/25, the plan's item 18 of the kernel). The build packs a shallow clone of the build commit into assets/yeah-mobile-src with origin on github.com/11111000000/yeah-mobile, the bootstrap copies it into files/src/yeah-mobile of the phone, and the init file prefers the payload of the sources when it exists -- so `git pull' in the sources and a restart update the agent, and the shipped payload stays the fallback when the sources are absent. The shallow clone keeps the APK small: the tip of the history rides, the 391 MiB of the full history stay on GitHub. The git road and the manifest road coexist: the manifest update remains for the payload-only refresh, the sources give the person the development road of the guide.",
+  "touches": [
+    "scripts/build-yeah-mobile.sh",
+    "patches/EmacsApplication-bootstrap.patch",
+    "scripts/check-sources-clone.sh",
+    "spec.json",
+    "waves/wave-M2.json"
+  ],
+  "checks": [
+    "./scripts/check-sources-clone.sh",
+    "bash -n scripts/build-yeah-mobile.sh"
+  ],
+  "claims": [
+    "the-sources-of-the-release-ride-as-a-clone"
+  ],
+  "objection": "The first objection: a .git directory inside the APK assets is dead weight or a leak. The answer: the shallow clone carries the tip only (a few megabytes), the remote is the public repository itself, and the history it exposes is the history the site already publishes -- no secret rides in it, the signing key and the artifacts live outside git. The second objection: two payload trees (the shipped lib and the pulled sources) can drift apart. The answer: the init prefers the sources when they exist, and the next APK carries both fresh -- the drift is the moment between a pull and a restart, and the person made it on purpose.",
+  "refuted_by": "the build does not clone the sources, the clone carries no public origin, the bootstrap does not copy the sources into the files of the phone, or the init does not prefer the payload of the sources",
+  "made_by": "codex",
+  "allocated_by": "owner",
+  "note": "Minimal protocol of the owner of 2026-12-24: implemented and formalized; the APK build with the sources, the phone check of the clone (the AssetManager copy of the .git directory included) and the pull on the real device ride with the joint verification and the release v0.62."
+}
