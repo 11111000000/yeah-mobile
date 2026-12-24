@@ -28,6 +28,8 @@
 (require 'yeah-layout)
 (require 'yeah-mode-line)
 
+(declare-function yeah-touch--close-label "yeah-touch" ())
+
 (defgroup yeah-compose nil
   "Prompt composition for Yeah."
   :group 'yeah)
@@ -123,10 +125,11 @@ press the key with."
        (concat "  " (yeah-compose--pill 'file "file" file)))
      (when buffer
        (concat "  " (yeah-compose--pill 'buffer "buffer" buffer)))
-     (yeah-touch--right-align-space 14)
+     (yeah-touch--right-align-space 18)
      (yeah-compose--send-button)
      " "
-     (yeah-touch--button "✕" #'yeah-compose-cancel "Отменить ввод"))))
+     (yeah-touch--button (yeah-touch--close-label)
+                         #'yeah-compose-cancel "Отменить ввод"))))
 
 (defun yeah-compose--pill (kind label value)
   "Return one context pill: the semantic KIND, its LABEL and the VALUE.

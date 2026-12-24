@@ -1,5 +1,5 @@
 {
-  "schema_version": 7,
+  "schema_version": 8,
   "goal": {
     "text": "Yeah Mobile: a private Android distribution of Emacs with bundled POSIX tools, TLS and the Yeah agent preinstalled",
     "scope": [
@@ -27,6 +27,8 @@
       "falsifier": "check-splash passes an APK that misses a splash asset, misses the version stamp or whose dex lacks the splash call",
       "register": "fact",
       "control": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.11-arm64.apk v0.11",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -48,6 +50,8 @@
       "falsifier": "check-splash passes an APK that misses a splash asset, misses the version stamp or whose dex lacks the splash call",
       "register": "fact",
       "control": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.11-arm64.apk v0.11",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -69,6 +73,8 @@
       "falsifier": "the gate stays green on an apk whose logo.png asset has been dropped",
       "register": "fact",
       "control": "sed -i 's/^;; Version: .*/;; Version: 0.0.0-control/' payload/yeah-mobile/yeah/yeah.el",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -87,6 +93,8 @@
       "falsifier": "the update installs a payload whose file differs from its manifest hash, or reads any payload file from a URL that does not name the pinned commit",
       "register": "fact",
       "control": "printf '\\n;; the control tampers one payload byte\\n' >> payload/yeah-mobile/yeah/yeah.el",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -108,6 +116,8 @@
       "falsifier": "the splash gate stays green on an apk whose version.el lost the agent version, or whose splash elisp does not render it",
       "register": "fact",
       "control": "sed -i 's/^;; Version: .*/;; Version: 0.0.0-control/' payload/yeah-mobile/yeah/yeah.el",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -129,6 +139,8 @@
       "falsifier": "a session line or a header button answers one mouse button only, or the agent window loses a button, or a foreign window rides the strip, or the sidebar header misses Закрыть",
       "register": "fact",
       "control": "sed -i 's/(define-key map \\[header-line mouse-3\\] command)//' payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -150,6 +162,8 @@
       "falsifier": "an APK whose asset differs from the payload of the repository by one byte, whose manifest does not answer its files, whose payload is nested inside a stale layer, or whose elisp does not parse",
       "register": "fact",
       "control": "printf '\\n;; the control changes a source byte\\n' >> payload/yeah-mobile/yeah/yeah.el",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -171,6 +185,8 @@
       "falsifier": "the splash falls back to «Сборка dev · Агент неизвестно» on a phone whose APK carries the stamp, or the check passes by defining the version variable instead of loading the file",
       "register": "fact",
       "control": "sed -i 's#lib/yeah/version.el#yeah/version.el#' payload/yeah-mobile/yeah/yeah-splash.el",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -192,6 +208,8 @@
       "falsifier": "the report dies with «Symbol's value as variable is void: items», or the tool bar line reports the removed panel and cries wolf on a healthy build",
       "register": "fact",
       "control": "sed -i 's/(items 0))/)/' payload/yeah-mobile/yeah/yeah-doctor-ui.el",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -213,6 +231,8 @@
       "falsifier": "an unbounded pinch still carries the text to a gigantic or a microscopic height, or an honest zoom inside the walls lands elsewhere than it was asked",
       "register": "fact",
       "control": "sed -i 's/(and (not yeah-touch--clamping)/(and nil (not yeah-touch--clamping)/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -234,6 +254,8 @@
       "falsifier": "the payload branch returns a bare (:type png ...) plist, the display engine drops every item that carries one, and the check still passes",
       "register": "fact",
       "control": "sed -i \"s/(find-image (list (list :type 'png :file file/(identity (list (list :type 'png :file file/\" payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -258,6 +280,8 @@
       "falsifier": "a centre drag walks the history or loses the standard scroll, or an edge drag scrolls instead of the history, or an edge walks the history twice",
       "register": "fact",
       "control": "sed -i 's/(defcustom yeah-touch-edge-zone 96/(defcustom yeah-touch-edge-zone 0/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -282,6 +306,8 @@
       "falsifier": "the save stays on the wizard screen or keeps a dead wizard buffer, the save returns nowhere on a dead origin, or a refused save abandons the form or writes settings.el",
       "register": "fact",
       "control": "sed -i 's|(yeah-splash--wizard-return))|(switch-to-buffer (get-buffer-create \"*Yeah мастер*\")))|' payload/yeah-mobile/yeah/yeah-splash.el",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -309,6 +335,8 @@
       "falsifier": "a touch button renders as an outline, the pill face carries a box, or a touch button fires on the press or misses a pointer",
       "register": "fact",
       "control": "sed -i 's|:background \"#3D3D6B\" :foreground \"white\" :height 1.2|:background \"#3D3D6B\" :foreground \"white\" :height 1.2 :box (:line-width 1 :color \"black\")|' payload/yeah-mobile/yeah/yeah-touch.el && sed -i 's|(define-key map \\[header-line mouse-3\\] command)|(define-key map [header-line mouse-3] command)\\n                        (define-key map [header-line down-mouse-1] command)|' payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -322,11 +350,16 @@
       "archived": false,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "YEAH_REPO=/home/az/Projects/yeah scripts/sync-kernel.sh --check" }
+        {
+          "kind": "verifier",
+          "spec": "YEAH_REPO=/home/az/Projects/yeah scripts/sync-kernel.sh --check"
+        }
       ],
       "falsifier": "a kernel file of the payload differs from lib/ of the parent at the recorded SHA, is missing from the payload, or an unexpected kernel file rides in the payload",
       "register": "fact",
       "control": "printf '\\n;; the control tampers the projection\\n' >> payload/yeah-mobile/yeah/yeah-tools.el",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     },
     {
@@ -348,6 +381,54 @@
       "falsifier": "the bar misses the button while a question waits, the label loses the count, an empty queue carries the button, or the default bar of a foreign screen never learns the change",
       "register": "fact",
       "control": "sed -i \"/yeah-touch--add-permission-item map/d\" payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "header-close-label-draws-on-android",
+      "text": "The close button of every touch screen carries a label the Android build can draw: no U+2715 under the Android predicate, U+00D7 there, the wider glyph on the desktop -- the phone walk of 2026-12-24 saw the glyphless hex box 27/15 where the close glyph was.",
+      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-header-close-glyph.el"
+        }
+      ],
+      "falsifier": "the check stays green while the Android close label carries U+2715 -- the glyphless hex box the phone drew",
+      "register": "fact",
+      "control": "sed -i 's/(yeah-faces--android-build-p) \"×\" \"✕\"/(yeah-faces--android-build-p) \"✕\" \"✕\"/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "header-close-target-is-the-whole-button",
+      "text": "The tap target of a touch button is the whole padded stage: the label rides with a tappable space on each side inside the propertized text, and the close segment keeps room from the right border -- the walk of 2026-12-24 saw the bare glyph highlight and refuse the tap.",
+      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-header-close-glyph.el"
+        }
+      ],
+      "falsifier": "the check stays green while the button text carries no padding -- a release that drifts off the one-column glyph lands on unpropertized space and the tap dies",
+      "register": "fact",
+      "control": "perl -0777 -pi -e 's/\\(defun yeah-touch--button.*?\\K\\(concat \" \" label \" \"\\)/label/s' payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
       "waiver": null
     }
   ]

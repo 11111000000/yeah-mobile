@@ -31,6 +31,7 @@
 (require 'cl-lib)
 (require 'easymenu)
 (require 'face-remap)
+(require 'yeah-faces)
 (require 'subr-x)
 
 (declare-function yeah-journal-cancel-command "yeah-journal" ())
@@ -514,7 +515,7 @@ The menu is recursive, like every other phone question."
                 (concat (yeah-touch--header-button
                          "Закрыть" #'exit-recursive-edit)
                         (yeah-touch--close-button
-                         #'exit-recursive-edit nil 3)))
+                         #'exit-recursive-edit nil 5)))
     (unwind-protect
         (let ((yeah-touch--menu-editing t))
           (recursive-edit))
@@ -631,8 +632,13 @@ history (winner-mode rides the touch layer) answers the road back."
     (quit-window nil (selected-window)))))
 
 (defun yeah-touch--button (label command &optional help)
-  "Return LABEL as one header button running COMMAND."
-  (propertize label
+  "Return LABEL as one tappable button running COMMAND.
+The label rides with a space on each side inside the propertized
+text: the tap target is the whole stage, not the glyph alone --
+the walk of 2026-12-24 saw the bare ✕ highlight and refuse the
+tap, because a release that drifted a hair off a one-column glyph
+landed on the unpropertized space beside it."
+  (propertize (concat " " label " ")
               'face 'yeah-touch-button
               'mouse-face 'highlight
               'help-echo (or help label)
@@ -646,15 +652,27 @@ line -- the touch road to a button the keyboard never reaches."
 
 (defun yeah-touch--close-button (&optional command label columns)
   "Return the right-aligned close segment of a window's header line.
-LABEL defaults to ✕; COMMAND defaults to closing the screen the way
-`yeah-touch--close-screen' closes it; COLUMNS defaults to 3 -- the
-room the ✕ keeps from the right border.  The touch interface closes
-each screen from itself, not from a keyboard."
+LABEL defaults to the build's close label (`yeah-touch--close-label':
+U+00D7 on Android, ✕ elsewhere); COMMAND defaults to closing the
+screen the way `yeah-touch--close-screen' closes it; COLUMNS defaults
+to 5 -- the room the padded button keeps from the right border.  The
+touch interface closes each screen from itself, not from a keyboard."
   (concat
-   (yeah-touch--right-align-space (or columns 3))
-   (yeah-touch--button (or label "✕")
+   (yeah-touch--right-align-space (or columns 5))
+   (yeah-touch--button (or label (yeah-touch--close-label))
                        (or command #'yeah-touch--close-screen)
                        "Закрыть экран")))
+
+(defun yeah-touch--close-label ()
+  "Return the label of a close button for this build.
+The Android system font carries no glyph for U+2715, and the port
+drew the glyphless box with the hex code -- the walk of 2026-12-24
+read the wrapped digits «27/15» as truncated text.  U+00D7 is
+Latin-1: every font the build ships covers it.  The build comes
+from `yeah-faces--android-build-p' -- a function, not an inline
+`featurep', so a check can stub it the way the icons policy lets a
+check stub it."
+  (if (yeah-faces--android-build-p) "×" "✕"))
 
 (defcustom yeah-touch-composer-always t
   "When non-nil, the input of an active session is never a hunt.
@@ -816,7 +834,7 @@ override the default and are never seen here."
               (yeah-touch--header-button (car pair) (cdr pair)))
             (yeah-touch--agent-strip)
             " ")
-           (yeah-touch--close-button #'yeah-splash-show nil 3))
+           (yeah-touch--close-button #'yeah-splash-show nil 5))
         "")
     (error "")))
 
@@ -909,7 +927,7 @@ as the profile question (the walk of 2026-12-21, v0.42)."
                 (concat (yeah-touch--header-button
                          "Закрыть" #'exit-recursive-edit)
                         (yeah-touch--close-button
-                         #'exit-recursive-edit nil 3)))
+                         #'exit-recursive-edit nil 5)))
     (unwind-protect
         (let ((yeah-touch--menu-editing t))
           (recursive-edit))

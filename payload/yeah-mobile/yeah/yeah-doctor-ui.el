@@ -326,7 +326,7 @@ CHECKS are the diagnostics that were run."
       (setq-local header-line-format
                   (concat "Yeah Doctor"
                           (yeah-touch--close-button
-                           #'quit-window nil 3))))
+                           #'quit-window nil 5))))
     ;; the report is read whole: it takes the main window instead of
     ;; sharing it with scratch -- on a 24-row terminal the bottom
     ;; window showed three checks of eleven

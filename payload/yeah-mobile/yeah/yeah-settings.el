@@ -109,7 +109,7 @@
                           " "
                           (yeah-touch--header-strip)
                           (yeah-touch--close-button
-                           #'yeah-splash-show nil 3)))
+                           #'yeah-splash-show nil 5)))
       (let ((inhibit-read-only t))
         (erase-buffer)
         (setq-local text-conversion-style t)
