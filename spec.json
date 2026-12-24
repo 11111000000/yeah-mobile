@@ -322,7 +322,7 @@
       "archived": false,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "scripts/sync-kernel.sh --check" }
+        { "kind": "verifier", "spec": "YEAH_REPO=/home/az/Projects/yeah scripts/sync-kernel.sh --check" }
       ],
       "falsifier": "a kernel file of the payload differs from lib/ of the parent at the recorded SHA, is missing from the payload, or an unexpected kernel file rides in the payload",
       "register": "fact",
