@@ -87,7 +87,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.60-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.60'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.59-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.59'"
         }
       ],
       "falsifier": "the gate stays green on an apk whose logo.png asset has been dropped",
@@ -139,7 +139,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.60-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.60'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.59-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.59'"
         }
       ],
       "falsifier": "the splash gate stays green on an apk whose version.el lost the agent version, or whose splash elisp does not render it",
@@ -191,7 +191,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.60-arm64.apk scripts/current.apk; python3 scripts/check-apk-assets.py scripts/current.apk'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.59-arm64.apk scripts/current.apk; python3 scripts/check-apk-assets.py scripts/current.apk'"
         }
       ],
       "falsifier": "an APK whose asset differs from the payload of the repository by one byte, whose manifest does not answer its files, whose payload is nested inside a stale layer, or whose elisp does not parse",
@@ -486,9 +486,37 @@
       "waiver": null
     },
     {
+      "id": "the-tool-bar-buttons-are-pills",
+      "text": "every icon of the tool bar draws a rounded pill of the brand with transparent margins on both axes, and the bar itself wears a darker stage, so the buttons read as separate buttons a finger lands on - the walk of 2026-12-24 read the bar as buttons glued to each other, horizontal and vertical",
+      "scope": [
+        "payload/",
+        "scripts/"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "bash scripts/check-icon-pills.sh"
+        }
+      ],
+      "falsifier": "an icon of the tool bar draws full-bleed so the bar reads as one glued strip, or the bar wears the same stage as the pills so the margins show nothing",
+      "register": "fact",
+      "control": "magick -size 48x48 xc:#3D3D6B payload/yeah-mobile/yeah/icons/yeah-stop.png",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
       "id": "the-phone-dresses-the-mode-line",
       "text": "The phone dresses the pulse of the journal: a left stage carries the live indicator, the elapsed time and the state, a right stage carries the model and the usage, the space between is measured against the window, and each stage closes with the curved NerdFont half circle whose background and color are the stage's and the bar's. The kernel stays plain (the owner's decision of 2026-12-24); the dress is this bundle's own, it yields the model before the state on a narrow screen, it truncates before it overflows, and nil returns the kernel's pulse whole",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",

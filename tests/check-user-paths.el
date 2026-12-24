@@ -591,8 +591,8 @@ Return non-nil when the tap happened."
         ;; where the staged icons meet the real map.
         (yeah-touch--style-tool-bar)
         (yeah-check--note-equal
-         "the staged tool bar kept the light stage: the brand paint never ran"
-         (face-attribute 'tool-bar :background) yeah-touch--brand))
+         "the staged tool bar kept the light stage: the pill backdrop never ran"
+         (face-attribute 'tool-bar :background) yeah-touch--bar-stage))
     (delete-directory home t)))
 
 ;; P12d: the activation itself wires the brand stage.  The style
