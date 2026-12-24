@@ -226,6 +226,22 @@ The predicate is a function -- not an inline call -- so a check can
 stub the build the way it stubs the visibility of a frame."
   (featurep 'android))
 
+(defun yeah-faces-glyph (glyph &optional fallback)
+  "Return GLYPH when the display can be trusted to draw it.
+Otherwise return FALLBACK, or nil when FALLBACK is absent.  The
+Android build is not trusted in any mode: its font fallback answers
+`char-displayable-p' for glyphs it draws as empty boxes (the walks
+of 2026-12-23 and 2026-12-24), so chrome asks the build first and
+keeps the text it was given.  A nil or empty GLYPH answers FALLBACK:
+decoration is an addition, never a replacement of the text."
+  (if (and (stringp glyph)
+           (not (string-empty-p glyph))
+           (not (yeah-faces--android-build-p))
+           (fboundp 'char-displayable-p)
+           (char-displayable-p (string-to-char glyph)))
+      glyph
+    fallback))
+
 (defun yeah-faces--icon (kind override face)
   "Return an icon for KIND with FACE, or nil when it is unavailable.
 OVERRIDE is a literal icon string, `never', or nil for the default icon."
@@ -276,17 +292,31 @@ icon package, display or glyph is unavailable."
                   rendered)
                 'help-echo plain)))
 
-(defun yeah-faces-status (state &optional label)
+(defface yeah-faces-chip
+  '((t :box (:line-width 1 :style flat-button)))
+  "Face of a status chip.
+The box rides on the face's own foreground: the semantic face merged
+under it colors the label, and a theme that changes the foreground
+changes the chip with it.  A display that cannot draw boxes draws the
+text alone."
+  :group 'yeah-faces)
+
+(defun yeah-faces-status (state &optional label chip)
   "Return a readable status label for STATE.
 STATE may be a run state or a tool outcome.  LABEL overrides the default
-human-readable state name; a nil or blank LABEL still produces text.  The
-semantic face and optional icon are additions, never the only indication
-of state."
+human-readable state name; a nil or blank LABEL still produces text.  CHIP
+non-nil draws the label as a chip: the semantic face stays the color, and
+the chip box rides on it -- the text is the same either way.  The semantic
+face, the optional icon and the chip are additions, never the only
+indication of state."
   (let* ((normalized (yeah-faces--normalize-kind state))
          (kind (or (cdr (assq normalized yeah-faces--status-kinds)) 'metadata))
          (text (yeah-faces--label-text
                 label (yeah-faces--humanize normalized "Unknown")))
          (rendered (yeah-faces-label kind text)))
+    (when chip
+      (add-face-text-property
+       0 (length rendered) 'yeah-faces-chip 'append rendered))
     (propertize rendered
                 'help-echo (format "State: %s" (substring-no-properties text)))))
 

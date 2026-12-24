@@ -222,6 +222,21 @@ theme hook re-asserts the style after every enable-theme."
   (when (frame-live-p (selected-frame))
     (redraw-frame (selected-frame))))
 
+(defun yeah-touch--style-approval-buttons ()
+  "Paint the kernel's approval answer buttons with the touch stage.
+The shape belongs to the kernel and the paint to the surface: the
+inverted stage the kernel ships reads on a desktop, and the phone
+wears the brand colours the tool bar and the header buttons carry --
+one stage on every button a finger presses (the walk of 2026-12-24
+met the answers as bare links, and a stage that changes colour
+between the toolbar and the question reads as two different
+interfaces)."
+  (when (facep 'yeah-approval-button)
+    (set-face-attribute 'yeah-approval-button nil
+                        :inverse-video nil
+                        :background yeah-touch--brand
+                        :foreground "white")))
+
 (defvar yeah-touch--errors nil
   "Errors the activation survived, newest first.
 One failing decoration must not take the tool bar down with it --
@@ -823,11 +838,10 @@ override the default and are never seen here."
       (if (and (memq (window-system) '(nil android))
                (derived-mode-p 'yeah-journal-mode))
           (concat
-           (when (and (boundp 'yeah-approval-ui--current)
-                      (listp yeah-approval-ui--current)
-                      yeah-approval-ui--current)
+           (when (> (yeah-touch--permission-count) 0)
              (concat (yeah-touch--header-button
-                      "Разрешение" #'yeah-approval-ui-raise)
+                      (yeah-touch--permission-label)
+                      #'yeah-approval-ui-raise)
                      " "))
            (mapconcat
             (lambda (pair)
@@ -986,6 +1000,10 @@ nothing on the screen named it."
       (when (frame-live-p (selected-frame))
         (redraw-frame (selected-frame)))))
     (yeah-touch--safe
+     "approval-buttons"
+     (lambda ()
+       (yeah-touch--style-approval-buttons)))
+    (yeah-touch--safe
      "header-strip"
      (lambda ()
        (setq-default header-line-format
@@ -1089,9 +1107,10 @@ nothing on the screen named it."
 A theme load repaints the `tool-bar' face with the theme's own
 background, and the white glyphs drown on it again -- the stage is
 the one thing between the icons and the plain squares of the
-2026-12-21 walk."
+2026-12-21 walk.  The approval answer buttons wear the same stage."
   (when (eq window-system 'android)
-    (yeah-touch--style-tool-bar)))
+    (yeah-touch--style-tool-bar)
+    (yeah-touch--style-approval-buttons)))
 
 (add-hook 'enable-theme-functions #'yeah-touch--style-tool-bar-after-theme)
 
