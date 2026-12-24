@@ -9,6 +9,14 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.59 — 2026-12-24
+
+- The «Разрешение» button ships its own icon: a white shield with a check on the brand stage, drawn in the set's own style — the button stops being the one bare word on the bar.
+- The answer buttons of the approval view wear the same brand stage the tool bar and the header buttons wear: one paint on every button a finger presses, so the question never reads as a second interface.
+- The journal strip's «Разрешение» names the count too — «Разрешение ·2» — the same label on every surface that asks.
+- The agent inside carries the kernel's presentation waves: the journal speaks with semantic markers, the tool line says how much it holds, the transcript centers in wide graphic windows, and the plain pulse is a kernel decision.
+- Installs as a regular update over v0.58 — the key and the sessions stay.
+
 ## v0.58 — 2026-12-24
 
 - The tool bar carries «Разрешение» while a confirmation waits: the button stands first on every screen — the journal may be closed, the confirmation still calls — the count rides the label when more than one waits («Разрешение ·2»), and a tap opens the oldest question. Answering hides the button, and the rules the person grants are remembered, so the same question does not come back in this Emacs.

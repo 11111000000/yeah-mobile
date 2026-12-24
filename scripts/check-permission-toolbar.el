@@ -8,6 +8,8 @@
 ;; learns the change only when the queue crosses.
 
 (require 'cl-lib)
+(require 'image)
+(require 'yeah-approval-ui)
 (require 'yeah-touch)
 
 (defun check-permission-toolbar--cell (map)
@@ -23,6 +25,12 @@ cell carries the whole menu-item: (permission menu-item LABEL COMMAND)."
 (defun check-permission-toolbar--command (cell)
   "Return the command of the menu-item binding CELL."
   (and (consp cell) (nth 3 cell)))
+
+(defun check-permission-toolbar--image (cell)
+  "Return the :image of the menu-item binding CELL."
+  ;; the cell is the flat menu-item form: (permission menu-item LABEL
+  ;; COMMAND :image IMAGE), so the image is the sixth element
+  (and (consp cell) (nth 5 cell)))
 
 (condition-case err
     (progn
@@ -56,6 +64,52 @@ cell carries the whole menu-item: (permission menu-item LABEL COMMAND)."
           (let ((map (yeah-touch--build-tool-bar-map)))
             (when (check-permission-toolbar--cell map)
               (error "an empty queue carried a permission button")))))
+      ;; the shipped icon resolves to a real image, and the item hands
+      ;; it to the renderer -- a textual fallback is the road of a
+      ;; missing icon, not of an icon that is there
+      (let* ((home (file-name-as-directory
+                    (make-temp-file "yeah-permission-" t)))
+             (icons (expand-file-name "yeah-mobile/lib/yeah/icons/" home))
+             (user-emacs-directory home))
+        (make-directory icons t)
+        (unless (file-exists-p
+                 (expand-file-name
+                  "payload/yeah-mobile/yeah/icons/yeah-permission.png"
+                  default-directory))
+          (error "the shipped permission icon is missing from the payload"))
+        (copy-file (expand-file-name
+                    "payload/yeah-mobile/yeah/icons/yeah-permission.png"
+                    default-directory)
+                   (expand-file-name "yeah-permission.png" icons)
+                   t)
+        (let ((image (yeah-touch--icon "yeah-permission")))
+          (unless (imagep image)
+            (error "the shipped permission icon does not resolve: %S" image))
+          (cl-letf (((symbol-function 'yeah-approval-ui-count)
+                     (lambda () 1))
+                    ((symbol-function 'yeah-approval-ui-raise) #'ignore))
+            (let* ((map (yeah-touch--build-tool-bar-map))
+                   (cell (check-permission-toolbar--cell map))
+                   (image-in-item (check-permission-toolbar--image cell)))
+              (unless (imagep image-in-item)
+                (error "the permission item lost the icon: %S" cell))))))
+      ;; the journal strip names the count too: one label on every
+      ;; surface that asks
+      (cl-letf (((symbol-function 'yeah-approval-ui-count) (lambda () 2))
+                ((symbol-function 'yeah-approval-ui-raise) #'ignore))
+        (with-temp-buffer
+          (setq major-mode 'yeah-journal-mode)
+          (let ((strip (yeah-touch--header-strip)))
+            (unless (string-match-p "Разрешение ·2" strip)
+              (error "the strip lost the count: %S" strip)))))
+      ;; the answer buttons wear the touch stage the bar wears
+      (yeah-touch--style-approval-buttons)
+      (unless (equal (face-attribute 'yeah-approval-button :background)
+                     yeah-touch--brand)
+        (error "the answer buttons kept the kernel paint: %S"
+               (face-attribute 'yeah-approval-button :background)))
+      (unless (eq (face-attribute 'yeah-approval-button :inverse-video) nil)
+        (error "the answer buttons stayed inverted"))
       ;; the default bar learns the change only when the queue crosses:
       ;; the off-on cycle is paid on the crossing, not on every beat
       (let ((toggles 0))
