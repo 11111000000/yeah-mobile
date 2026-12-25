@@ -88,6 +88,15 @@ index d5d3b01..d3ffadc 100644
 +	for (String pkg : pkgs)
 +	  copyAssetTree (am, "yeah-mobile/" + pkg,
 +			 new java.io.File (tm, "lib/" + pkg));
++	/* The sources of the release ride as a shallow clone with origin
++	   on the public repository: the person holds the full Elisp tree
++	   and `git pull' in it updates the agent (the init file prefers
++	   the payload of the sources when it exists).  The clone answers
++	   to nobody: a missing asset tree simply leaves the shipped
++	   payload the only road.  */
++	if (am.list ("yeah-mobile-src").length > 0)
++	  copyAssetTree (am, "yeah-mobile-src",
++			 new java.io.File (home, "src/yeah-mobile"));
 +	/* The payload answers its manifest, or the copy failed: a silent
 +	   half-tree becomes a broken init (the phone of 2026-12-22 read
 +	   «End of file during parsing» on every start because the APK
@@ -117,7 +126,7 @@ index d5d3b01..d3ffadc 100644
 +	String libDir = getApplicationInfo ().nativeLibraryDir;
 +	java.io.File binDir = new java.io.File (home, "bin");
 +	binDir.mkdirs ();
-+	String[] tools = { "git", "ssh", "scp", "ssh-keygen", "curl" };
++	String[] tools = { "git", "git-remote-https", "ssh", "scp", "ssh-keygen", "curl" };
 +	for (String tool : tools)
 +	  {
 +	    java.io.File source = new java.io.File (libDir,
@@ -157,6 +166,16 @@ index d5d3b01..d3ffadc 100644
 +	  w.println ("  (add-to-list 'load-path");
 +	  w.println ("\t\t     (expand-file-name");
 +	  w.println ("\t\t       (concat \"lib/\" pkg) yeah-mobile-home)))");
++	  w.println ("  ;; the sources of the release pull ahead of the shipped");
++	  w.println ("  ;; payload: git pull in src/yeah-mobile updates the agent,");
++	  w.println ("  ;; and the restart reads the pulled lisp first");
++	  w.println ("  (let ((src (expand-file-name \"src/yeah-mobile/payload/yeah-mobile\"");
++	  w.println ("\t\t\t       user-emacs-directory)))");
++	  w.println ("    (when (file-directory-p src)");
++	  w.println ("      (dolist (pkg '(\"yeah\" \"gptel\" \"compat\" \"transient\" \"nerd-icons\"))");
++	  w.println ("\t(let ((dir (expand-file-name pkg src)))");
++	  w.println ("\t  (when (file-directory-p dir)");
++	  w.println ("\t    (add-to-list 'load-path dir)))))))");
 +	  w.println (";; The package autoload cookies do not process themselves");
 +	  w.println (";; in a raw layout: generate the gptel autoloads here.");
 +	  w.println ("(require 'loaddefs)");

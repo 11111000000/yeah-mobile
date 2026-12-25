@@ -38,6 +38,7 @@ if [ ! -f "$TOOLS/lib/libz.a" ]; then
 fi
 
 # --------------------------------------------------------------- git
+build_git () {
 GIT_V=2.47.2
 fetch https://www.kernel.org/pub/software/scm/git/git-$GIT_V.tar.xz git-$GIT_V.tar.xz
 unpack git-$GIT_V.tar.xz git-$GIT_V
@@ -71,11 +72,13 @@ static inline int pthread_cancel(pthread_t thread) { return 0; }
 #endif
 PH
   (cd "$SRC/git-$GIT_V" &&
-   make -j4 git PTHREAD_LIBS= CC="$CC" CFLAGS="-O2 -I$TOOLS/include -include $SRC/git-pthread-compat.h" \
+   make -j4 git git-remote-http PTHREAD_LIBS= CC="$CC" CFLAGS="-O2 -I$TOOLS/include -include $SRC/git-pthread-compat.h" \
      LDFLAGS="-L$TOOLS/lib" \
      ZLIB_PATH="$TOOLS/include" \
+     CURL_CFLAGS="-I$TOOLS/include" \
+     CURL_LDFLAGS="-L$TOOLS/lib -lcurl -lssl -lcrypto -lz" \
      NO_PERL=YesPlease NO_PYTHON=YesPlease NO_GETTEXT=YesPlease \
-     NO_TCLTK=YesPlease NO_CURL=YesPlease NO_EXPAT=YesPlease \
+     NO_TCLTK=YesPlease NO_EXPAT=YesPlease \
      NO_OPENSSL=YesPlease HAVE_SYNC_FILE_RANGE= NEEDS_LIBRT= \
      NO_ICONV=YesPlease NO_INSTALL_HARDLINKS=YesPlease \
      NO_POSIX_SPAWN=YesPlease NO_REGEX=YesPlease \
@@ -84,8 +87,13 @@ PH
    test -x git &&
    "$STRIP" git &&
    cp git "$TOOLS/bin/git" &&
-   echo "tools: git built")
+   test -x git-remote-http &&
+   "$STRIP" git-remote-http &&
+   cp git-remote-http "$TOOLS/bin/git-remote-http" &&
+   cp git-remote-http "$TOOLS/bin/git-remote-https" &&
+   echo "tools: git built with https")
 fi
+}
 
 # ------------------------------------------------------------ openssl
 OSSL_V=3.3.2
@@ -107,7 +115,7 @@ fetch https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-$SSH_V.tar.gz
 unpack openssh-$SSH_V.tar.gz openssh-$SSH_V
 if [ ! -x "$SRC/openssh-$SSH_V/ssh" ]; then
   (cd "$SRC/openssh-$SSH_V" &&
-   ./configure --host=$HOST --prefix="$TOOLS" \
+   CC="$CC" AR="$AR" ./configure --host=$HOST --prefix="$TOOLS" \
      --with-cflags="-I$TOOLS/include" \
      --with-ldflags="-L$TOOLS/lib" \
      --with-ssl-dir="$TOOLS" \
@@ -129,16 +137,22 @@ if [ ! -x "$SRC/curl-$CURL_V/curl" ]; then
    CFLAGS="-O2 -I$TOOLS/include" LDFLAGS="-L$TOOLS/lib" \
    ./configure --host=$HOST --prefix="$TOOLS" \
      --with-openssl="$TOOLS" \
-     --with-ca-bundle=/data/data/org.yeah.mobile/files/yeah-mobile/etc/cacert.pem \
+     --with-ca-bundle=/data/data/org.yeah.mobile/files/.emacs.d/yeah-mobile/lib/etc/cacert.pem \
      --without-libpsl --without-libidn2 --without-brotli --without-zstd \
+     --disable-shared --enable-static \
      --disable-ldap --disable-ldaps --disable-manual \
      --disable-dependency-tracking
    make -j4 >/dev/null)
   test -x "$SRC/curl-$CURL_V/src/.libs/curl" || exit 1
   "$STRIP" "$SRC/curl-$CURL_V/src/.libs/curl"
-  cp "$SRC/curl-$CURL_V/src/.libs/curl" "$TOOLS/bin/curl"
-  echo "tools: curl built"
+   cp "$SRC/curl-$CURL_V/src/.libs/curl" "$TOOLS/bin/curl"
+   echo "tools: curl built"
 fi
+
+# the https remote of git needs the libcurl and the curl-config of the
+# section above: the build of git runs last, and it links against the
+# static libcurl this script just installed into the tools.
+build_git
 
 echo "tools bin:"
 ls -la "$TOOLS/bin"
