@@ -123,6 +123,25 @@ unpack openssh-$SSH_V.tar.gz openssh-$SSH_V
 # which the phone does not ship.
 sed -i 's/^#ifndef HAVE_MBLEN$/#if !defined(HAVE_MBLEN) \&\& !defined(__ANDROID__)/' \
   "$SRC/openssh-$SSH_V/openbsd-compat/openbsd-compat.h"
+# The password walk of xcrypt.c calls setpwent, getpwent and endpwent,
+# which bionic gains at API 26; the tools are built for API 22.  The walk
+# only picks a salt for crypt(), a road ssh, scp and ssh-keygen never
+# take: below API 26 it answers the traditional salt.
+if ! grep -q '__ANDROID_API__ < 26' "$SRC/openssh-$SSH_V/openbsd-compat/xcrypt.c"; then
+python3 - "$SRC/openssh-$SSH_V/openbsd-compat/xcrypt.c" <<'PYX'
+import sys
+path = sys.argv[1]; src = open(path).read()
+head = "static const char *\npick_salt(void)\n{"
+tail = "\tendpwent();\n\treturn salt;\n}\n"
+assert src.count(head) == 1 and src.count(tail) == 1
+stub = ("#if defined(__ANDROID__) && __ANDROID_API__ < 26\n"
+        "static const char *\npick_salt(void)\n{\n"
+        "\tstatic char salt[] = \"xx\";\n\treturn salt;\n}\n"
+        "#else\n")
+src = src.replace(head, stub + head, 1).replace(tail, tail + "#endif\n", 1)
+open(path, "w").write(src)
+PYX
+fi
 # The guard reads the installed tool, not the source tree: a checkout
 # that built ssh for the host (no cross compiler) holds an executable
 # named ssh and would keep the x86-64 binary forever.
