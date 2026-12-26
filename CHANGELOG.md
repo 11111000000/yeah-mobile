@@ -21,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A pick in the sidebar opens the session's journal instead of nothing.
 - The theme line in settings is replaced whole: the prefix edit glued new words to the old ones.
 - The symbols of the journals ship in the APK: the typographic dashes and arrows draw from the bundled set, not from the device's fallback.
+- The agent inside carries kernel v0.19.0: a model the session cannot run is refused with the model that really runs — the selector returns to the truth; one launcher starts every child Emacs, so the evaluation road survives the installed package; the handoff of a spent budget settles instead of fighting a missing path; the front page of the site is a short pitch, and the details live on the pages of their own.
 - Installs as a regular update over v0.62 — the key and the sessions stay.
 
 ## v0.62 — 2026-12-26
