@@ -927,3 +927,150 @@ index f2ec99d..0c69abb 100644
  
      return super.onKeyPreIme (keyCode, event);
    }
+diff --git a/java/org/gnu/emacs/EmacsActivity.java b/java/org/gnu/emacs/EmacsActivity.java
+index d0d6ac4..a044863 100644
+--- a/java/org/gnu/emacs/EmacsActivity.java
++++ b/java/org/gnu/emacs/EmacsActivity.java
+@@ -73,6 +73,15 @@ public class EmacsActivity extends Activity
+   /* The frame layout associated with the activity.  */
+   private FrameLayout layout;
+ 
++  /* The Yeah Mobile boot preloader: the brand logo shown centered
++     while Emacs starts, removed at the first frame Emacs draws.  */
++  private View yeahBootOverlay;
++
++  /* The marker the build gate looks for in classes.dex: the string
++     rides in the constant pool, so a stale bootstrap without the
++     preloader fails the dex gate.  */
++  private static final String YEAH_BOOT_MARKER = "yeah-mobile-boot-overlay";
++
+   /* List of activities with focus.  */
+   public static final List<EmacsActivity> focusedActivities;
+ 
+@@ -182,7 +191,7 @@ public class EmacsActivity extends Activity
+ 
+   @Override
+   public final void
+-  attachWindow (EmacsWindow child)
++  attachWindow (final EmacsWindow child)
+   {
+     FrameLayout.LayoutParams defaultParams;
+ 
+@@ -209,6 +218,30 @@ public class EmacsActivity extends Activity
+     if (!child.getDontFocusOnMap ())
+       window.view.requestFocus ();
+ 
++    /* The first frame Emacs draws ends the boot preloader: the
++       person looks at real content from that moment, and an overlay
++       that stayed would cover it.  attachWindow may arrive on any
++       thread, so the pre-draw hook is registered on the UI thread.  */
++    runOnUiThread (new Runnable () {
++	@Override
++	public void
++	run ()
++	{
++	  child.view.getViewTreeObserver ()
++	    .addOnPreDrawListener (new ViewTreeObserver.OnPreDrawListener () {
++		@Override
++		public boolean
++		onPreDraw ()
++		{
++		  child.view.getViewTreeObserver ()
++		    .removeOnPreDrawListener (this);
++		  yeahRemoveBootOverlay ();
++		  return true;
++		}
++	      });
++	}
++      });
++
+     /* If the activity is iconified, send that to the window.  */
+     if (isStopped)
+       window.noticeIconified ();
+@@ -338,6 +371,11 @@ public class EmacsActivity extends Activity
+     /* Set it as the content view.  */
+     setContentView (layout);
+ 
++    /* Yeah Mobile: show the boot preloader before Emacs starts, so
++       the window between the system splash and the first Emacs frame
++       carries the brand logo instead of a blank surface.  */
++    yeahAddBootOverlay ();
++
+     /* Android 15 also realigns activity contents to originate beneath
+        system windows, e.g. the navigation bar, so request the original
+        behavior.  */
+@@ -375,6 +413,74 @@ public class EmacsActivity extends Activity
+     onWindowFocusChanged (false);
+   }
+ 
++  /* Install the boot preloader: a brand stage with the small logo
++     centered.  The logo is the same file the splash dashboard draws
++     (assets/yeah-mobile/yeah/logo.png); a missing asset falls back
++     to the launcher icon instead of an empty stage.  */
++  private void
++  yeahAddBootOverlay ()
++  {
++    android.graphics.Bitmap logo = null;
++
++    try
++      {
++	java.io.InputStream stream;
++
++	stream = getAssets ().open ("yeah-mobile/yeah/logo.png");
++	logo = android.graphics.BitmapFactory.decodeStream (stream);
++	stream.close ();
++      }
++    catch (Exception e)
++      {
++	Log.w (TAG, "yeah-mobile: boot logo asset missing", e);
++      }
++
++    try
++      {
++	Log.i (TAG, YEAH_BOOT_MARKER);
++
++	FrameLayout overlay;
++	android.widget.ImageView image;
++	FrameLayout.LayoutParams imageParams;
++	int size;
++
++	size = (int) (96 * getResources ().getDisplayMetrics ().density
++		      + 0.5f);
++	overlay = new FrameLayout (this);
++	overlay.setBackgroundColor (0xFF3D3D6B);
++	image = new android.widget.ImageView (this);
++	if (logo != null)
++	  image.setImageBitmap (logo);
++	else
++	  image.setImageResource (R.mipmap.emacs_icon);
++	image.setScaleType (android.widget.ImageView.ScaleType.FIT_CENTER);
++	imageParams = new FrameLayout.LayoutParams (size, size,
++						    android.view.Gravity.CENTER);
++	image.setLayoutParams (imageParams);
++	overlay.addView (image);
++	layout.addView (overlay);
++	yeahBootOverlay = overlay;
++      }
++    catch (Exception e)
++      {
++	/* A preloader that cannot be drawn must not take the activity
++	   down: Emacs still starts, and the person sees the ordinary
++	   startup instead.  */
++	Log.w (TAG, "yeah-mobile: boot overlay failed", e);
++      }
++  }
++
++  /* Remove the boot preloader.  Called from the UI thread only.  */
++  private void
++  yeahRemoveBootOverlay ()
++  {
++    if (yeahBootOverlay != null)
++      {
++	layout.removeView (yeahBootOverlay);
++	yeahBootOverlay = null;
++      }
++  }
++
+   @Override
+   public final void
+   onGlobalLayout ()

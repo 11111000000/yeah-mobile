@@ -542,6 +542,29 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-boot-preloader-covers-the-boot",
+      "text": "while Emacs starts, the window between the system splash and the first frame carries the brand logo centered on the brand stage: the bootstrap installs the overlay in EmacsActivity, removes it at the first frame, and the build refuses a dex without the preloader marker",
+      "scope": [ "patches", "scripts" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "bash scripts/check-boot-preloader.sh"
+        }
+      ],
+      "falsifier": "the gate stays green on a dex whose classes.dex lost the boot-preloader marker, or the wiring check stays green when the bootstrap patch loses the overlay",
+      "register": "fact",
+      "control": "sed -i 's/yeah-mobile-boot-overlay/yeah-mobile-boot-controls/' patches/EmacsApplication-bootstrap.patch",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }

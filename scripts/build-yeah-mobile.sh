@@ -41,16 +41,19 @@ NDK_PATH=$(cat "$BUILD/deps/ndk-path.txt")
   https://github.com/emacs-mirror/emacs.git "$SRC"
 
 # The patch carries the whole Yeah Mobile java surface: the bootstrap,
-# the manifest, the Makefile and the icons.  Re-apply it whenever its
-# tools part is missing: a patch updated by a wave must not be skipped
-# by a marker left by an older version (v0.30-v0.32 shipped without
-# the tools code for exactly that reason).  Reset the patched files
-# first, so an already-applied older version cannot block the apply.
+# the manifest, the Makefile, the icons and the boot preloader.
+# Re-apply it whenever any of its parts is missing: a patch updated
+# by a wave must not be skipped by a marker left by an older version
+# (v0.30-v0.32 shipped without the tools code for exactly that
+# reason).  Reset the patched files first, so an already-applied
+# older version cannot block the apply.
 PATCH_FILES="java/org/gnu/emacs/EmacsApplication.java java/org/gnu/emacs/EmacsView.java \
-java/AndroidManifest.xml.in java/Makefile.in java/res/drawable/emacs_foreground.xml \
+java/org/gnu/emacs/EmacsActivity.java java/AndroidManifest.xml.in java/Makefile.in \
+java/res/drawable/emacs_foreground.xml \
 java/res/mipmap/emacs_icon.png"
 if ! grep -q yeah-mobile-tools-bin "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
-   || ! grep -q yeah-mobile-keypreime-down "$SRC/java/org/gnu/emacs/EmacsView.java"; then
+   || ! grep -q yeah-mobile-keypreime-down "$SRC/java/org/gnu/emacs/EmacsView.java" \
+   || ! grep -q yeah-mobile-boot-overlay "$SRC/java/org/gnu/emacs/EmacsActivity.java"; then
   git -C "$SRC" checkout -- $PATCH_FILES
   git -C "$SRC" apply "$HERE/patches/EmacsApplication-bootstrap.patch"
 fi
@@ -254,5 +257,8 @@ echo "== 4.6 chords: аккорды переживают русскую раск
 
 echo "== 5. splash gate: каждая сборка несёт splash =="
 python3 "$HERE/scripts/check-splash.py" "$OUT/yeah-mobile-$VER-arm64.apk" "$VER"
+
+echo "== 5.5 boot preloader: dex несёт прелоадер загрузки =="
+python3 "$HERE/scripts/check-boot-preloader.py" "$OUT/yeah-mobile-$VER-arm64.apk"
 
 echo "OK: $OUT/yeah-mobile-$VER-arm64.apk"
