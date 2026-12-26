@@ -142,6 +142,26 @@ src = src.replace(head, stub + head, 1).replace(tail, tail + "#endif\n", 1)
 open(path, "w").write(src)
 PYX
 fi
+# explicit_bzero.c takes the address of bzero; bionic's bzero is a
+# function-like macro over an inline function, and a macro has no
+# address.  On Android the address is a wrapper around the inline.
+if ! grep -q ssh_bzero_android "$SRC/openssh-$SSH_V/openbsd-compat/explicit_bzero.c"; then
+python3 - "$SRC/openssh-$SSH_V/openbsd-compat/explicit_bzero.c" <<'PYZ'
+import sys
+path = sys.argv[1]; src = open(path).read()
+old = "static void (* volatile ssh_bzero)(void *, size_t) = bzero;\n"
+assert src.count(old) == 1
+new = ("#if defined(__ANDROID__)\n"
+       "static void\n"
+       "ssh_bzero_android(void *p, size_t n)\n"
+       "{\n"
+       "\tbzero(p, n);\n"
+       "}\n"
+       "static void (* volatile ssh_bzero)(void *, size_t) = ssh_bzero_android;\n"
+       "#else\n" + old + "#endif\n")
+open(path, "w").write(src.replace(old, new, 1))
+PYZ
+fi
 # The guard reads the installed tool, not the source tree: a checkout
 # that built ssh for the host (no cross compiler) holds an executable
 # named ssh and would keep the x86-64 binary forever.
