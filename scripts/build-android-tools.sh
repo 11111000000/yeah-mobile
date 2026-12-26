@@ -241,9 +241,14 @@ if [ ! -x "$TOOLS/bin/curl" ] || grep -qa "libcurl.so" "$TOOLS/bin/curl"; then
      --disable-ldap --disable-ldaps --disable-manual \
      --disable-dependency-tracking
    make -j4 >/dev/null)
-  test -x "$SRC/curl-$CURL_V/src/.libs/curl" || exit 1
-  "$STRIP" "$SRC/curl-$CURL_V/src/.libs/curl"
-   cp "$SRC/curl-$CURL_V/src/.libs/curl" "$TOOLS/bin/curl"
+  # a static-only build puts the real binary in src/ -- no libtool
+  # wrapper and no .libs directory; a shared build leaves it in
+  # src/.libs/.
+  CURL_BIN="$SRC/curl-$CURL_V/src/curl"
+  [ -x "$CURL_BIN" ] || CURL_BIN="$SRC/curl-$CURL_V/src/.libs/curl"
+  test -x "$CURL_BIN" || exit 1
+  "$STRIP" "$CURL_BIN"
+  cp "$CURL_BIN" "$TOOLS/bin/curl"
    echo "tools: curl built"
 fi
 
