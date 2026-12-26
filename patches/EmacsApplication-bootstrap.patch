@@ -175,7 +175,7 @@ index d5d3b01..d3ffadc 100644
 +	  w.println ("      (dolist (pkg '(\"yeah\" \"gptel\" \"compat\" \"transient\" \"nerd-icons\"))");
 +	  w.println ("\t(let ((dir (expand-file-name pkg src)))");
 +	  w.println ("\t  (when (file-directory-p dir)");
-+	  w.println ("\t    (add-to-list 'load-path dir)))))))");
++	  w.println ("\t    (add-to-list 'load-path dir))))))");
 +	  w.println (";; The package autoload cookies do not process themselves");
 +	  w.println (";; in a raw layout: generate the gptel autoloads here.");
 +	  w.println ("(require 'loaddefs)");
