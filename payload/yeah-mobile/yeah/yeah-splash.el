@@ -286,12 +286,12 @@ rewrites its block, but the key line lives only in the old file."
 	(mapc #'disable-theme custom-enabled-themes)
 	(load-theme 'modus-operandi t)
 	(yeah-mobile--settings-replace-line
-	 "^(load-theme " "(load-theme 'modus-operandi t)")
+	 "^(load-theme .*)$" "(load-theme 'modus-operandi t)")
 	(message "Светлая тема (Modus Operandi)"))
     (mapc #'disable-theme custom-enabled-themes)
     (load-theme 'modus-vivendi t)
     (yeah-mobile--settings-replace-line
-     "^(load-theme " "(load-theme 'modus-vivendi t)")
+     "^(load-theme .*)$" "(load-theme 'modus-vivendi t)")
     (message "Тёмная тема (Modus Vivendi)")))
 
 (defun yeah-splash--doctor ()
