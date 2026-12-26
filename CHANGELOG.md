@@ -9,6 +9,11 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.65 — 2026-12-26
+
+- The phone starts again: the init the app writes at every start carried a stray closing paren (v0.64 answered «Invalid read syntax: ")", 18, 46» and died before Emacs read anything), the paren is gone, and the build now reads the generated init itself — an init the reader refuses refuses the build.
+- Installs as a regular update over v0.64 — the key and the sessions stay.
+
 ## v0.64 — 2026-12-26
 
 - The mode line tells the truth about a run that is gone: a question the run left behind — by Stop, by a cancel, by the death of the app — no longer keeps the journal reading `awaiting-approval` forever. The kernel now settles every unanswered question at the word that ends the run, and a session that is opened after its app died is marked so before the first screen is drawn. The spinner and its clock live while a question genuinely waits.
