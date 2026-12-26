@@ -174,6 +174,9 @@ if [ ! -x "$TOOLS/bin/ssh" ] || ! file "$TOOLS/bin/ssh" | grep -q "ARM aarch64";
 # without a symbol in libc: the link test of configure answers no, and
 # the compat copies of openssh then collide with the macros.  The two
 # answers are given to configure by hand; the functions are there.
+# bionic declares getifaddrs and freeifaddrs from API 24 and the tools are
+# built for API 22: the header is answered absent, and openssh keeps its
+# own road for a platform without it (Match localnetwork refuses by name).
 # a tree configured for another host keeps its objects: clean it first
   (cd "$SRC/openssh-$SSH_V" && make distclean >/dev/null 2>&1) || true
   (cd "$SRC/openssh-$SSH_V" &&
@@ -184,7 +187,8 @@ if [ ! -x "$TOOLS/bin/ssh" ] || ! file "$TOOLS/bin/ssh" | grep -q "ARM aarch64";
      --with-zlib="$TOOLS" \
      --without-pam --without-libedit --without-openssl-header-check \
      --disable-strip \
-     ac_cv_func_bcopy=yes ac_cv_func_bzero=yes >/dev/null &&
+     ac_cv_func_bcopy=yes ac_cv_func_bzero=yes \\
+     ac_cv_header_ifaddrs_h=no >/dev/null &&
    # getrrsetbyname.o is the compat RRset lookup over the internals of
    # BIND's resolver, which bionic does not expose; ssh calls it only
    # under HAVE_GETRRSETBYNAME, a name configure leaves undefined here,
