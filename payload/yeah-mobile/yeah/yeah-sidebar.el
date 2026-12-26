@@ -73,10 +73,13 @@ first, so the position rides in the event."
       (funcall yeah-sidebar--open id)
     (require 'yeah-product nil t)
     (if (fboundp 'yeah-product-open)
-        ;; The pick of a session is a request for input: the composer of
-        ;; the session opens whatever the session's age is (wave i198).
+        ;; The pick of a session is a request for its journal: the
+        ;; transcript is the thing the person chose to see, and a
+        ;; resumed session does not bury the journal under an input
+        ;; pane -- the phone's own walk of 2026-12-23, held by
+        ;; check-user-paths (the kernel's i198 is the desktop's road).
         (yeah-product-open yeah-sidebar--root
-                           nil nil nil nil nil nil id t)
+                           nil nil nil nil nil nil id nil)
       (user-error "No session opener is available"))))
 
 (defun yeah-sidebar--short-title (title)

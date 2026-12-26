@@ -8,7 +8,7 @@
  
  (defgroup yeah-sidebar nil
    "The session sidebar of Yeah."
-@@ -45,6 +46,27 @@
+@@ -45,16 +46,40 @@
    "Function called with a session id when RET opens a session.
  Interactive use leaves it nil and opens through `yeah-product'.")
  
@@ -36,7 +36,23 @@
  (defun yeah-sidebar--open-session-1 (id)
    "Open session ID through this sidebar's opener or the product."
    (if (functionp yeah-sidebar--open)
-@@ -114,6 +136,8 @@
+       (funcall yeah-sidebar--open id)
+     (require 'yeah-product nil t)
+     (if (fboundp 'yeah-product-open)
+-        ;; The pick of a session is a request for input: the composer of
+-        ;; the session opens whatever the session's age is (wave i198).
++        ;; The pick of a session is a request for its journal: the
++        ;; transcript is the thing the person chose to see, and a
++        ;; resumed session does not bury the journal under an input
++        ;; pane -- the phone's own walk of 2026-12-23, held by
++        ;; check-user-paths (the kernel's i198 is the desktop's road).
+         (yeah-product-open yeah-sidebar--root
+-                           nil nil nil nil nil nil id t)
++                           nil nil nil nil nil nil id nil)
+       (user-error "No session opener is available"))))
+ 
+ (defun yeah-sidebar--short-title (title)
+@@ -114,6 +139,8 @@
             (propertize when 'face 'yeah-faces-dimmed))))
      (propertize (concat text "\n")
                  'yeah-sidebar--id id
@@ -45,7 +61,7 @@
                  'rear-nonsticky t)))
  
  (defun yeah-sidebar--render (buffer)
-@@ -137,9 +161,32 @@
+@@ -137,9 +164,32 @@
            (dolist (session sessions)
              (insert (yeah-sidebar--line
                       session (equal (plist-get session :id) current)))))
@@ -78,7 +94,7 @@
  (defun yeah-sidebar--buffer (&optional root)
    "Return the sidebar buffer for ROOT, creating it if needed."
    (or (get-buffer "*Yeah Sidebar*")
-@@ -232,6 +279,22 @@
+@@ -232,6 +282,22 @@
        (user-error "No session is under point"))
      (yeah-sidebar--open-session-1 id)))
  
@@ -101,7 +117,7 @@
  (defvar-keymap yeah-sidebar-mode-map
    :doc "Keymap of the Yeah sidebar."
    "RET" #'yeah-sidebar-open-session
-@@ -244,6 +307,10 @@
+@@ -244,6 +310,10 @@
    (setq header-line-format
          (list (propertize "Yeah sessions" 'face 'mode-line-emphasis)
                "  "
