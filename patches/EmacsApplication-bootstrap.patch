@@ -55,7 +55,7 @@ diff --git a/java/org/gnu/emacs/EmacsApplication.java b/java/org/gnu/emacs/Emacs
 index d5d3b01..d3ffadc 100644
 --- a/java/org/gnu/emacs/EmacsApplication.java
 +++ b/java/org/gnu/emacs/EmacsApplication.java
-@@ -153,7 +153,345 @@ public final class EmacsApplication extends Application
+@@ -153,7 +153,364 @@ public final class EmacsApplication extends Application
      /* Locate a suitable dump file.  */
      findDumpFile (this);
  
