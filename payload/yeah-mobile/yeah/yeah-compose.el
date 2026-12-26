@@ -148,7 +148,16 @@ names; the union is bounded, because a candidate set of tens of
 thousands of paths is a completion that completes nothing."
   (let ((files
          (when-let* ((project (project-current nil default-directory)))
-           (seq-take (project-files project) 200))))
+           ;; A project that cannot be listed is not a completion: a git
+           ;; that refuses the person (a nested repository with dubious
+           ;; ownership) or a name that only looks like a repository -- a
+           ;; stray .git in /tmp turned every temporary directory into a
+           ;; Git project on the walk of 2026-12-24 -- answers no files,
+           ;; and the composer falls back to the files of the directory
+           ;; it writes in, the road it already takes with no project.
+           (condition-case nil
+               (seq-take (project-files project) 200)
+             (error nil)))))
     (append (or files
                 (directory-files default-directory nil "\\`[^.]"))
             (mapcar #'buffer-name (buffer-list)))))
@@ -189,9 +198,8 @@ only what follows it and the mention keeps its marker."
   (interactive)
   (unless (derived-mode-p 'yeah-compose-mode)
     (user-error "Not in a Yeah composer"))
-  (let* ((default (or (buffer-local-value 'default-directory nil)
-                       default-directory))
-         (path (expand-file-name (read-file-name "Add file: " default))))
+  (let* ((path (expand-file-name
+                (read-file-name "Add file: " default-directory))))
     (unless (file-exists-p path)
       (user-error "File does not exist: %s" path))
     (unless (file-readable-p path)

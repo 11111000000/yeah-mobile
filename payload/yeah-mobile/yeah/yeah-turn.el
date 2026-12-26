@@ -564,7 +564,7 @@ The owner decided on 2026-12-17 (docs/PLAN.md §18.5) that the answer of
 the run must fit the budget its work left behind: the work of the run --
 every tool batch that is not `finish' or `handoff' -- is refused once
 the spend crosses the work line, which is the budget minus this share
-(but never less than `yeah-turn-output-delivery-reserve-floor'), and
+\(but never less than `yeah-turn-output-delivery-reserve-floor'), and
 the tokens behind the line belong to the delivery of the answer.  A
 fraction of zero restores the road the kernel owned before, where the
 work runs to the full budget."
@@ -594,8 +594,8 @@ that keeps calling ends the run as a failed run that names the ceiling."
   :group 'yeah)
 
 (defcustom yeah-turn-deadline-handoff-grace 120
-  "Seconds before the deadline of a run when the kernel demands the
-handoff.  The owner decided on 2026-12-17 that the deadline of a run
+  "Seconds before the deadline when the kernel demands the handoff.
+The owner decided on 2026-12-17 that the deadline of a run
 must not silently eat the work of its last turn: the kernel demands
 the handoff while there is still time to write one, and the interrupt
 at the deadline is the last resort, not the plan.  A grace of zero
@@ -604,12 +604,13 @@ restores the interrupt-only road the kernel owned before."
   :group 'yeah)
 
 (defcustom yeah-turn-write-drought-requests 20
-  "Reading calls a run may make without a write before the
-write-drought demand rides with the next result.  The class «death on
-reads» is measured, not guessed: the live run of 2026-12-15 made 98
-reading calls, wrote nothing, and the whole run was lost.  The demand
-is one line -- make a minimal write or hand off -- and it rides once
-per drought; a write resets the count and opens the next drought."
+  "Number of reading calls a run may make without a write.
+Past this number the write-drought demand rides with the next
+result.  The class «death on reads» is measured, not guessed: the
+live run of 2026-12-15 made 98 reading calls, wrote nothing, and the
+whole run was lost.  The demand is one line -- make a minimal write
+or hand off -- and it rides once per drought; a write resets the
+count and opens the next drought."
   :type 'natnum
   :group 'yeah)
 
@@ -671,7 +672,7 @@ that only knows the integer would never see the busy provider of the wire."
           (t nil))))
 
 (defun yeah-turn--quota-error-p (reason)
-  "Return non-nil when REASON says the quota of the account is spent.
+  "Return non-nil when REASON reports a spent quota of the account.
 A provider that answers `rate_limit_exceeded' with a limit-exhausted or
 quota text has spent the account, not the road: no ask returns the quota,
 and the reset the answer names is hours away.  The live run of 2026-12-15
@@ -931,13 +932,46 @@ the run ended and what it cost, without summing records by hand."
                    (list (format "yeah-turn: cannot read the name of a tool: %S"
                                  tool))))))
 
-(defun yeah-turn--resource (args)
-  "Return the resource of ARGS as the rules of the permission system match it.
-The resource is the first argument of ARGS when that argument names a thing,
-and the printed arguments otherwise.  The rules match `read' on a file by
-the path and not by a printed list of arguments."
-  (or (and (listp args) (stringp (car args)) (car args))
-      (format "%S" args)))
+(defun yeah-turn--outside-directory-p (directory)
+  "Return non-nil when DIRECTORY names a place outside the project.
+A nil or empty DIRECTORY names no place: the call runs where the session
+runs, and that place is the project."
+  (and (stringp directory)
+       (not (string-empty-p directory))
+       (not (file-in-directory-p (expand-file-name directory)
+                                 (yeah-perm--project-root)))))
+
+(defun yeah-turn--resource (name args)
+  "Return the resource of a call of NAME with ARGS as the rules match it.
+The resource is the thing a rule is about, and a grant remembers the
+thing and not the words of one call:
+
+  * a call that names a path is about that file, and the resource is
+    the path: the rules match a read or an edit by the file;
+  * a call that names a directory outside the project is about what its
+    tool touches at that place, and the resource is the name the tool
+    declares and the directory;
+  * every other call is about what its tool says it touches, and the
+    resource is the name the tool declares: the shell it runs in, the
+    repository it writes into;
+  * a tool that declares no resource keeps the oldest meaning: the first
+    argument when it is a string, the printed arguments otherwise.
+
+The phone walk of 2026-12-24: the answer `always' for Bash was written
+on the text of one command -- the first argument of `bash' is the
+command -- and the next command was another resource and asked again."
+  (let* ((named (yeah-tools-named-args name args))
+         (path (plist-get named :path))
+         (directory (plist-get named :directory))
+         (declared (yeah-tools-resource (yeah-tools-get name))))
+    (cond
+     ((and (stringp path) (not (string-empty-p path))) path)
+     ((not declared)
+      (or (and (listp args) (stringp (car args)) (car args))
+          (format "%S" args)))
+     ((yeah-turn--outside-directory-p directory)
+      (concat declared ":" (file-name-as-directory (expand-file-name directory))))
+     (t declared))))
 
 (defvar yeah-turn--failing nil
   "Non-nil while a turn records a failure.
@@ -1259,7 +1293,7 @@ ANSWERER is whose answer the decision of the slot carries."
          (named-args (yeah-tools-named-args name args))
          (resource (if (equal name "finish")
                        "the run"
-                     (yeah-turn--resource args)))
+                     (yeah-turn--resource name args)))
          (tool-call-id (format "%s-call-%d" (yeah-turn-id turn)
                                (+ (yeah-turn-calls turn) index 1)))
          (request-event-id
@@ -1329,7 +1363,13 @@ ANSWERER answers the question of the slot when it is asked."
                   :resource (plist-get slot :resource)
                   :effect "allow"
                   :scope scope
-                  :reason (plist-get decision :reason)))
+                  ;; DETAIL is the reason the decision names; the
+                  ;; decision here is the positional list of
+                  ;; `yeah-turn--decide', and a plist lookup in it
+                  ;; found nothing -- the record said that the rules
+                  ;; allowed and never said which rule (the walk of
+                  ;; 2026-12-24).
+                  :reason detail))
       (plist-put slot :refused nil)
       (plist-put slot :deferred nil))
      (t
@@ -1412,8 +1452,8 @@ The live run of 2026-12-16 (session-6-f3babf) read and re-parsed org
 files through `cd /tmp/aici && python3 - <<'EOF'' twenty-three times in
 a row: the python stood behind the `cd', the guard of the streak read
 only the first word of the command, and the streak refused none of the
-twenty-three. A python that runs a script file is work, not reading: the
-regexp asks for the `-' or the heredoc after the interpreter, so
+twenty-three.  A python that runs a script file is work, not reading:
+the regexp asks for the `-' or the heredoc after the interpreter, so
 `python3 scripts/fixed-point-share' stays a command that does work.")
 
 (defun yeah-turn--bash-command (call)
@@ -1488,6 +1528,15 @@ another shape may write, and a repeat of it stays a new question."
   (and (equal "bash" (plist-get slot :name))
        (let ((args (plist-get slot :args)))
          (and (listp args) (stringp (car args)) (car args)))))
+
+(defconst yeah-turn--read-only-kinds
+  '("read" "search" "fetch")
+  "The kinds of a tool that cannot change the world.
+A tool of another kind may write, and the narration nudge names a tool: a
+nudge that asks the model to write is a write.  The live run of 2026-12-01
+was nudged to call the tool of the edit in a task of reading, and the model
+spent eight minutes on the defect it had found and edited the repository of
+the person.")
 
 (defun yeah-turn--note-settled-call (turn slot)
   "Note in TURN the settled call of SLOT.
@@ -1654,7 +1703,7 @@ the budget of the calls does not stand in the way of the end."
        (not (yeah-turn--batch-carries-exit-p calls))))
 
 (defun yeah-turn--calls-delivery-needed-p (turn calls)
-  "Return non-nil when TURN reached the delivery line of its calls.
+  "Return non-nil when TURN reached the delivery line of its budget.
 The budget of the calls keeps its last reserve for the delivery of the
 answer (wave i155): work that runs behind the line never leaves the
 person an answer, because the budget dies right behind it.  The
@@ -1667,7 +1716,10 @@ delivery is exactly what those calls are."
          (not (yeah-turn--batch-carries-exit-p calls)))))
 
 (defun yeah-turn--calls-delivery-text (turn)
-  "Return the demand the model reads at the delivery line of the calls."
+  "Return the demand the model sees at the delivery line of TURN.
+The demand names the budget of the calls: how many the run has made,
+how many it had, and how many of the last ones belong to the
+delivery."
   (format "The budget of the calls is nearly spent: the run has made %d calls of %d, and the last %d belong to the delivery.  Work tools are refused; write the answer as your message text and call `finish' now with what you have established, or call `handoff' with the exact next step."
           (yeah-turn-calls turn)
           (yeah-turn-max-calls turn)
@@ -2036,7 +2088,10 @@ stand in the way of the end."
          (not (yeah-turn--batch-carries-exit-p calls)))))
 
 (defun yeah-turn--session-ceiling-text (turn)
-  "Return the demand the model reads when the session ceiling is spent."
+  "Return the demand the model sees when TURN meets the session ceiling.
+The demand names the tokens the session paid -- the input and the
+output of every settled request of every run together -- and the
+ceiling itself."
   (format "The ceiling of the session tokens is spent: this session has paid %d tokens (input and output of every settled request of every run together) of its ceiling %d.  Work tools are refused; write the answer as your message text and call `finish' now with what you have established."
           (yeah-turn--session-reported-tokens turn)
           (yeah-turn--session-ceiling turn)))
@@ -2118,8 +2173,8 @@ nonempty string, and to fit the state, restructure it (dump the bulk
 to a file and pass the path), do not trim word by word.  The handoff
 is a transition, not a failure.  If the task is done instead, call
 `finish' with a short report."
-  "The demand a run makes after it warned of its output budget and the
-model asked for a tool that does not end the run (wave i119).
+  "The demand after a run warned of its output budget and was ignored.
+The model asked for a tool that does not end the run (wave i119).
 After the warning the only acceptable calls are the ones that end the
 run: `handoff' passes the task to the next micro-run, `finish' ends it.
 Control: zero `yeah-turn-output-warning-fraction' (no warning is ever
@@ -2614,7 +2669,7 @@ The proof is a delivery from thinking this run made."
        (list entry)))))
 
 (defun yeah-turn--user-reports-thinking-leak-p (prompt)
-  "Return non-nil when PROMPT says that thinking leaked into the answer.
+  "Return non-nil when PROMPT reports thinking leaked into the answer.
 Such a report is stronger than the shape memory: the model may have
 changed its channel after a correction, and the next run must earn the
 shortcut again instead of repeating the defect."
@@ -2632,9 +2687,9 @@ instead of trusting a model-keyed shortcut."
   (plist-put (yeah-turn-session turn) :delivery-shape-thinking nil))
 
 (defun yeah-turn--summary-of-batch (calls)
-  "Return the summary string the batch CALLS hands to `finish', or nil.
-A call of `finish' carries its summary as the first element of its
-arguments; a batch without `finish' answers nil."
+  "Return the summary string the batch hands to `finish', or nil.
+CALLS is the batch: a call of `finish' carries its summary as the
+first element of its arguments; a batch without `finish' answers nil."
   (let ((summary nil))
     (dolist (call calls)
       (when (equal "finish" (yeah-turn--tool-name (nth 0 call)))
@@ -2644,8 +2699,8 @@ arguments; a batch without `finish' answers nil."
     summary))
 
 (defun yeah-turn--maybe-promote-summary (turn calls)
-  "Deliver the substantial summary of the batch CALLS as the message.
-A finish whose summary holds at least
+  "Deliver the substantial summary of a batch as the message of TURN.
+CALLS is the batch.  A finish whose summary holds at least
 `yeah-turn-delivery-summary-min-chars' characters is the answer the
 model wrote where it stood: the kernel journals it as the message of
 the run and lets the finish end the run on it.  The live session of
@@ -3061,6 +3116,11 @@ REASON is the failure of the summary request, as the journal keeps it."
     (when (eq (yeah-turn-state turn) 'compacting)
       (yeah-turn--continue-batch turn))))
 
+(defconst yeah-turn--task-heading-limit 2000
+  "How many characters of the question of the run the heading carries.
+A question of a person is short; the limit is the guard against a prompt
+that carries a file in it.")
+
 (defun yeah-turn--compact-now (turn transport)
   "Compact the session of TURN, on TRANSPORT, and continue the run when it is done.
 The summary is asked again when the provider dropped the request: a request
@@ -3265,8 +3325,9 @@ The first run of a chain carries no depth: it is depth zero."
 
 (defun yeah-turn--settle-handoff (turn transport calls prepared results)
   "End TURN with the handoff its batch carried.
-CALLS is the batch, PREPARED its slots, RESULTS their settled results.
-The handoff is a transition, not a failure: the run writes the handoff
+CALLS is the batch, PREPARED its slots, RESULTS their settled results;
+TRANSPORT is the road the compaction of the context asks.  The handoff
+is a transition, not a failure: the run writes the handoff
 event, ends in the terminal state `handed-off', and the controller of
 the session queues the next micro-run from what the event carries.  A
 second successful handoff of one run cannot happen -- the first ends
@@ -4064,11 +4125,6 @@ takes it for a result ends without the effect and looks done."
   (and (stringp answer)
        (string-blank-p answer)))
 
-(defconst yeah-turn--task-heading-limit 2000
-  "How many characters of the question of the run the heading carries.
-A question of a person is short; the limit is the guard against a prompt
-that carries a file in it.")
-
 (defun yeah-turn--task-heading (turn)
   "Return the heading that pins the question TURN answers, or nil.
 The heading is not part of the window of the run: the work of the run
@@ -4164,6 +4220,10 @@ eighteen minutes, and the model could not tell where the work stood."
                "\n")
               "\n"))))
 
+(defconst yeah-turn--path-regexp
+  "\\(?:[A-Za-z0-9_.-]+/\\)?[A-Za-z0-9_.-]+\\.[A-Za-z0-9_]+\\b"
+  "Regexp matching a file name in an answer of the model.")
+
 (defun yeah-turn--artifact-text (turn)
   "Return, for TURN, the text that names the files this run changed.
 The state of the work holds the results of the last calls; the results
@@ -4185,10 +4245,6 @@ because no message it read carried them back."
       (format "The run changed these files: %s.\n\n"
               (mapconcat #'identity (nreverse paths) ", ")))))
 
-(defconst yeah-turn--path-regexp
-  "\\(?:[A-Za-z0-9_.-]+/\\)?[A-Za-z0-9_.-]+\\.[A-Za-z0-9_]+\\b"
-  "Regexp matching a file name in an answer of the model.")
-
 (defun yeah-turn--answer-path (answer)
   "Return the file name the model names in ANSWER, or nil.
 Used to name the exact call a narration nudge should ask for."
@@ -4196,15 +4252,6 @@ Used to name the exact call a narration nudge should ask for."
        (let ((case-fold-search nil))
          (when (string-match yeah-turn--path-regexp answer)
            (match-string 0 answer)))))
-
-(defconst yeah-turn--read-only-kinds
-  '("read" "search" "fetch")
-  "The kinds of a tool that cannot change the world.
-A tool of another kind may write, and the narration nudge names a tool: a
-nudge that asks the model to write is a write.  The live run of 2026-12-01
-was nudged to call the tool of the edit in a task of reading, and the model
-spent eight minutes on the defect it had found and edited the repository of
-the person.")
 
 (defun yeah-turn--unused-path-tool (turn)
   "Return the first uncalled tool of TURN with a path argument, or nil.
@@ -4291,6 +4338,8 @@ model continues instead of starting the task over."
 
 (defun yeah-turn--nudge-text (turn &optional answer context)
   "Return the nudge text for TURN after the model answered ANSWER.
+CONTEXT is the road the nudge rides on: the symbol `refusal' when the
+answer was empty after a refusal of the output budget, nil otherwise.
 The nudge asks for the call and, when a tool of the run takes a path,
 the exact call to make: a model that describes its next step is answered
 with the step itself, and a second nudge says that the next answer must

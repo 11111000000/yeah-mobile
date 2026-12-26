@@ -20,6 +20,11 @@
 
 (require 'cl-lib)
 
+;; `read-eval' is special: the reader of an old record binds it to nil
+;; so that `#.' never runs, and a binding of a lexical file is no
+;; binding of a special variable unless the file says so.
+(defvar read-eval)
+
 (cl-defstruct (yeah-ui--projection (:constructor yeah-ui--make-projection))
   session
   capabilities
@@ -745,6 +750,12 @@ It also sets STATE."
       ("spawn" (yeah-ui--spawn projection record index))
       ("child-end" (yeah-ui--child-end projection record index))
       ("permission-auto"
+       (yeah-ui--bookkeeping projection record index))
+      ("permission-revoke"
+       ;; A revoke is a decision of the person about the standing
+       ;; policy, not conversation: the journal keeps the record, the
+       ;; ledger is the surface that shows it, and the mode line
+       ;; counts what still stands.
        (yeah-ui--bookkeeping projection record index))
       ("input-queued"
        (yeah-ui--queue-input projection record)

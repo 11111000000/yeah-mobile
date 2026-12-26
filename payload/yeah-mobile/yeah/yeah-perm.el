@@ -243,6 +243,23 @@ Signals `user-error' on a malformed argument."
   (append (list :action action :resource resource :effect effect)
           (when scope (list :scope scope))))
 
+(defvar yeah-perm--grant-count nil
+  "The cached number of allow rules that stand, or nil when it is unknown.
+The writers of the rules drop the cache and the mode line reads it:
+the pulse of a run redraws often, and reading the files of the
+carriers that often would make the policy of the person the price of
+every redraw.  A file that changed outside this Emacs leaves the
+number stale until the rules are written here again -- the ledger
+itself reads the rules every time it opens.")
+
+(defun yeah-perm-grants-invalidate ()
+  "Drop the cached count of the grants: the next reader counts again.
+Every writer of the rules calls it, and a module outside this one that
+changes what stands calls it too, by this name: the ledger used to
+assign the variable of the cache itself -- the rules of the permissions
+leaked through a global of another module."
+  (setq yeah-perm--grant-count nil))
+
 (defun yeah-perm-rules-add (rule)
   "Append RULE to the current agent's permission ruleset.
 Returns RULE.  Signals `user-error' if RULE is malformed."
@@ -250,6 +267,7 @@ Returns RULE.  Signals `user-error' if RULE is malformed."
     (signal 'user-error
             (list (format "yeah-perm-rules-add: malformed rule %S" rule))))
   (setq yeah-perm--rules (append yeah-perm--rules (list rule)))
+  (yeah-perm-grants-invalidate)
   rule)
 
 (defun yeah-perm-rules-list ()
@@ -456,6 +474,150 @@ rules of the process come last: they are the rules that the Emacs
 holds in its memory, and they are the freshest."
   (append (yeah-perm-file-rules) (yeah-perm-rules-list)))
 
+(defun yeah-perm-grants ()
+  "Return the allow rules that stand now, with the carrier of each.
+Every element is a plist that carries the rule under `:rule' and the
+name of the carrier that holds it under `:origin': `global' and
+`project' are the files of the user and of the project, and `process'
+is the memory of this Emacs.  The order follows the effective rules:
+the broadest carrier first, the freshest last."
+  (append
+   (let ((grants nil))
+     (dolist (entry (reverse yeah-perm--carriers))
+       (when-let* ((file-fn (nth 3 entry)))
+         (let ((origin (yeah-perm-scope-name (nth 0 entry))))
+           (dolist (rule (yeah-perm--read-rules-file (funcall file-fn)))
+             (when (eq (plist-get rule :effect) 'allow)
+               (push (list :origin origin :rule rule) grants))))))
+     (nreverse grants))
+   (mapcar (lambda (rule) (list :origin "process" :rule rule))
+           (seq-filter (lambda (rule) (eq (plist-get rule :effect) 'allow))
+                       (yeah-perm-rules-list)))))
+
+(defun yeah-perm-grants-count ()
+  "Return the number of allow rules that stand now.
+The number is cached (`yeah-perm--grant-count'): the writers of the
+rules drop the cache, and an unknown number is computed once and
+held.  The cache is the price of a mode line that redraws often
+without reading a file on every redraw."
+  (or yeah-perm--grant-count
+      (setq yeah-perm--grant-count (length (yeah-perm-grants)))))
+
+(defun yeah-perm--retract-split (rules action resource)
+  "Split RULES around the allow rules of ACTION and RESOURCE.
+A rule is retracted when it allows, when its action is ACTION and
+when its resource is RESOURCE -- or any resource, when RESOURCE is
+nil.  Deny rules never move: this road takes back what it gave, and a
+refusal is a decision the person made as well.  Return a plist of
+`:retracted' and `:kept'."
+  (let ((retracted nil)
+        (kept nil))
+    (dolist (rule rules)
+      (if (and (eq (plist-get rule :effect) 'allow)
+               (equal action (plist-get rule :action))
+               (or (null resource)
+                   (equal resource (plist-get rule :resource))))
+          (push rule retracted)
+        (push rule kept)))
+    (list :retracted (nreverse retracted) :kept (nreverse kept))))
+
+(defun yeah-perm-rules-retract (action &optional resource origin)
+  "Take back the allow rules of ACTION from the carriers that hold them.
+RESOURCE, when given, narrows the retract to the rules of that one
+resource; nil takes every resource of the action.  ORIGIN, when given,
+names the one carrier to take them from, by the name a grant reports
+\(`yeah-perm-grants'): `global', `project' or `process'; nil takes them
+from every carrier at once.  The rules of the process leave the memory
+of this Emacs, and the rules of the files of the project and of the
+user are written back without them, atomically, through the road every
+writer uses.  Deny rules are never touched.
+
+Return the rules that were taken back, each as a plist of
+`yeah-perm-grants' -- the rule and the carrier it came from.  Signals
+`user-error' on an ACTION that is not a string, on a RESOURCE that is
+neither a string nor nil, on an ORIGIN no carrier answers to, and when
+a rules file cannot be read: a rule that cannot be read is never
+ignored.
+
+The retract reads before it moves: every carrier is read and the rules
+to take back are named first, and a file that cannot be read stops the
+retract before a single rule has moved.  The first version of this
+function emptied the rules of the process before it read the first
+file, so a broken file left the retract half done -- the grant of the
+process gone, the grant of the file standing.  A file that cannot be
+written still stops the retract midway and names the file: that
+failure is the disk, and it is not hidden.
+
+ORIGIN is the road of the ledger: a row there is one grant in one
+carrier, and the row takes back that grant and no other.  The first
+version knew every carrier or none, so the grant of the project and
+the grant of the user of one action left together."
+  (unless (stringp action)
+    (signal 'user-error
+            (list (format "yeah-perm-rules-retract: ACTION must be a string, got %S"
+                          (type-of action)))))
+  (unless (or (null resource) (stringp resource))
+    (signal 'user-error
+            (list (format "yeah-perm-rules-retract: RESOURCE must be a string or nil, got %S"
+                          (type-of resource)))))
+  (unless (or (null origin) (member origin (yeah-perm--origins)))
+    (signal 'user-error
+            (list (format "yeah-perm-rules-retract: ORIGIN must be one of %s or nil, got %S"
+                          (string-join (yeah-perm--origins) ", ")
+                          origin))))
+  (let* ((from-process (or (null origin) (equal origin "process")))
+         ;; The first phase reads every carrier that is named and keeps
+         ;; a file, and names the rules it would lose.  Nothing has
+         ;; moved yet.
+         (split (if from-process
+                    (yeah-perm--retract-split (yeah-perm-rules-list)
+                                              action resource)
+                  (list :retracted nil :kept (yeah-perm-rules-list))))
+         (plans
+          (mapcar
+           (lambda (entry)
+             (list :origin (yeah-perm-scope-name (nth 0 entry))
+                   :file (funcall (nth 3 entry))
+                   :split (yeah-perm--retract-split
+                           (or (yeah-perm--read-rules-file
+                                (funcall (nth 3 entry)))
+                               nil)
+                           action resource)))
+           (seq-filter (lambda (entry)
+                         (and (nth 3 entry)
+                              (or (null origin)
+                                  (equal origin
+                                         (yeah-perm-scope-name (nth 0 entry))))))
+                       (reverse yeah-perm--carriers))))
+         (retracted (mapcar (lambda (rule) (list :origin "process" :rule rule))
+                            (plist-get split :retracted))))
+    ;; The second phase moves what the first one named.  Every read is
+    ;; behind us here, so the rules move together or not at all.
+    (yeah-perm-grants-invalidate)
+    (setq yeah-perm--rules (plist-get split :kept))
+    (dolist (plan plans)
+      (when (plist-get (plist-get plan :split) :retracted)
+        (yeah-perm--write-rules-file (plist-get plan :file)
+                                     (plist-get (plist-get plan :split) :kept))
+        (setq retracted
+              (append retracted
+                      (mapcar (lambda (rule)
+                                (list :origin (plist-get plan :origin)
+                                      :rule rule))
+                              (plist-get (plist-get plan :split) :retracted))))))
+    retracted))
+
+(defun yeah-perm--origins ()
+  "Return the names of the carriers a grant reports.
+The memory of this Emacs is one of them, and every carrier that keeps
+its rules in a file is another.  The names come from the one table of
+the carriers: a list written here again would be a second spelling of
+the scopes."
+  (cons "process"
+        (mapcar (lambda (entry) (yeah-perm-scope-name (nth 0 entry)))
+                (seq-filter (lambda (entry) (nth 3 entry))
+                            yeah-perm--carriers))))
+
 (defun yeah-perm-rule-store (rule &optional carrier store)
   "Store RULE in the carrier of the scope that RULE carries.
 CARRIER is the carrier of the path that stores the rule, and STORE is
@@ -464,6 +626,7 @@ in a file is written here.
 A scope that has no carrier, a scope that holds no rule and a scope
 whose carrier the path does not hold, are refused by name: the rule is
 never written into the carrier of another scope.  Return RULE."
+  (yeah-perm-grants-invalidate)
   (let* ((scope (plist-get rule :scope))
          (entry (yeah-perm--carrier-entry scope)))
     (cond
@@ -525,6 +688,7 @@ in a file are taken back as well: a test that leaves a rule in the file
 of the user has changed the machine of the person, and a test does not
 change the machine of the person."
   (yeah-perm--forget-written-rules)
+  (yeah-perm-grants-invalidate)
   (setq yeah-perm--rules nil))
 
 ;;;; Evaluation
@@ -551,9 +715,29 @@ file (`yeah-perm-effective-rules').  The effect is one of `:allow',
 `:deny' or `:ask'.  The last matching rule wins, and no match means
 `:ask'.  This is the query without the signal: a caller that has
 somewhere else to ask asks there."
-  (let ((last-match nil)
-        (rule nil)
-        (rest (or rules (yeah-perm-effective-rules))))
+  (let* ((rules (or rules (yeah-perm-effective-rules)))
+          ;; The evaluation of the living Emacs is the meta-capability:
+          ;; a wildcard -- the allow-everything of a profile or of a
+          ;; generous person -- never opens it, and only a rule that
+          ;; names the action exactly does.  The filter lives here, so
+          ;; every road of the decision -- the standing rules, the
+          ;; profile, the evaluate -- asks the same question.
+          ;;
+          ;; A refusal stands however wide it is written.  The filter
+          ;; drops a wide ALLOW and nothing else: the first version kept
+          ;; the rules that named the action exactly and dropped every
+          ;; other rule, so `deny * *' -- the person who refused
+          ;; everything -- refused the living Emacs not at all, and the
+          ;; call asked instead of being refused.
+          (rules (if (equal action "eval")
+                     (seq-filter (lambda (rule)
+                                   (or (not (eq (plist-get rule :effect) 'allow))
+                                       (equal "eval" (plist-get rule :action))))
+                                 rules)
+                   rules)))
+    (let ((last-match nil)
+          (rule nil)
+          (rest rules))
     (while rest
       (setq rule (car rest))
       (when (yeah-perm--rule-matches-p rule action resource)
@@ -561,7 +745,7 @@ somewhere else to ask asks there."
       (setq rest (cdr rest)))
     (if last-match
         (plist-get last-match :effect)
-      'ask)))
+        'ask))))
 
 (defun yeah-perm-evaluate (action resource &optional rules)
   "Evaluate `(ACTION RESOURCE)' against the current ruleset.

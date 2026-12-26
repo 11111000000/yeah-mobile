@@ -9,6 +9,14 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.62 — 2026-12-26
+
+- The tools of the phone speak the network: `ssh`, `scp` and `ssh-keygen` are built for the phone — until now they were x86-64 binaries the phone could not run — `curl` carries its libcurl inside with the CA bundle of the payload, and git ships its https remote, so `git clone` over https works on the phone. The release build had never rebuilt them: three of its guards skipped a tool that already existed, openssh needed seven answers about bionic before it compiled for the phone, and the static curl was neither read where the build puts it nor installed for git to read. SSHFP records are not verified on the phone: the lookup behind them rides the internals of a resolver bionic does not expose.
+- The release carries its sources as a clone: `files/src/yeah-mobile` on the phone is a shallow checkout with origin on the public repository, and `git pull` there plus a restart updates the agent.
+- The tool bar is one purple stage again: white glyphs on the brand stage, no pill under the icon — the verdict of the owner with the screenshot; the pills of v0.61 were a change nobody wanted.
+- The agent inside carries kernel v0.18.0. The permissions of the person are a thing they can see: the approval question asks one line and unfolds the paperwork behind `d', the ledger of the standing grants shows every allow rule and takes one back by a tap, and the answer `a' for a tool covers its next call — the key of a grant is the thing the action acts on, not the text of the command, which is why the phone kept asking again. Emacs Lisp runs in the living Emacs behind one explicit grant and in a child Emacs that is always there; the prose of a message reads as prose; three screens that did not open — the composer's add file, the shell, the trash restore — open now, the composer's two repairs carried into the phone's own composer.
+- Installs as a regular update over v0.61 — the key and the sessions stay.
+
 ## v0.61 — 2026-12-24
 
 - The tool bar buttons look like buttons: every icon draws a rounded pill of the brand with transparent margins on both axes, and the bar itself wears a darker stage — the buttons no longer read as one glued strip.

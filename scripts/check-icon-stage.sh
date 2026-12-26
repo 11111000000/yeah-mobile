@@ -25,14 +25,17 @@ fi
 
 for png in "$icons"/yeah-*.png; do
   name=$(basename "$png")
-  mean=$(magick "$png" -format "%[fx:mean.a]" info:)
+  # -alpha set gives a palette PNG without an alpha channel one before it
+  # is measured: a full-bleed opaque stage (v0.60's icons) is opaque, and
+  # an image measured without the channel answered alpha 0.
+  mean=$(magick "$png" -alpha set -format "%[fx:mean.a]" info:)
   # a full-bleed opaque stage: the alpha is one everywhere
   ok=$(awk -v m="$mean" 'BEGIN {print (m >= 0.999) ? "yes" : "no"}')
   if [ "$ok" != "yes" ]; then
     echo "icon-stage: $name mean alpha $mean -- margins, not a full-bleed stage"
     fail=1
   fi
-  if ! magick "$png" -format %c histogram:info: 2>/dev/null \
+  if ! magick "$png" -alpha set -format %c histogram:info: 2>/dev/null \
        | grep -q "srgba($brand"; then
     echo "icon-stage: $name carries no brand stage"
     fail=1

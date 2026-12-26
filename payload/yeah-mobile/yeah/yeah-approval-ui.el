@@ -35,17 +35,56 @@
   :group 'yeah)
 
 (defface yeah-approval-button
-  '((t :inverse-video t :height 1.2))
+  '((t :inherit yeah-faces-press :height 1.2))
   "Face of one answer button of the approval view.
-An inverted stage reads as a thing a person presses, on a screen and
-on a phone alike; an underlined word reads as a link, and the phone
-walk of 2026-12-24 expected buttons and met links.  The touch layer of
-a phone may repaint the stage with its own colours: the shape belongs
-to the kernel, the paint to the surface."
+The stage is the one every pressed thing wears (`yeah-faces-press');
+the answer is a little larger, because it is the thing the person came
+to press."
   :group 'yeah-approval-ui)
 
 (defvar-local yeah-approval--request nil
   "The request shown in the current approval buffer.")
+
+(defvar-local yeah-approval--details-p nil
+  "Non-nil when the verbose block of the question is unfolded.
+The minimal view asks the question; the key `d' carries the
+arguments, the resource and the read-only preview to the person who
+wants the paperwork.")
+
+(defvar yeah-approval-ui--blink nil
+  "The phase of the blink of the waiting word, or nil when quiet.
+The blink timer flips the phase once a second while a question waits,
+and the word the person reads alternates between bright and quiet -- a
+waiting question catches the eye without stealing the screen.")
+
+(defvar yeah-approval-ui--blink-timer nil
+  "The blink timer, or nil when no question waits.")
+
+(defun yeah-approval-ui--blink-start ()
+  "Start the blink timer while a question waits."
+  (unless yeah-approval-ui--blink-timer
+    (setq yeah-approval-ui--blink nil
+          yeah-approval-ui--blink-timer
+          (run-with-timer 1.0 1.0 #'yeah-approval-ui--blink-tick))))
+
+(defun yeah-approval-ui--blink-stop ()
+  "Stop the blink timer: no question waits any more."
+  (when yeah-approval-ui--blink-timer
+    (cancel-timer yeah-approval-ui--blink-timer)
+    (setq yeah-approval-ui--blink-timer nil
+          yeah-approval-ui--blink nil)))
+
+(defun yeah-approval-ui--blink-tick ()
+  "Flip the blink phase and ask the Yeah buffers to redraw.
+The mode of a buffer is read inside that buffer: the tick used to ask
+the mode of whatever buffer was current when the timer fired, and the
+journal redrew only when the timer happened to fire in it."
+  (setq yeah-approval-ui--blink (not yeah-approval-ui--blink))
+  (dolist (buffer (buffer-list))
+    (when (buffer-live-p buffer)
+      (with-current-buffer buffer
+        (when (derived-mode-p 'yeah-journal-mode)
+          (force-mode-line-update t))))))
 
 (defvar-local yeah-approval--callback nil
   "Function called with the selected reply.")
@@ -172,7 +211,10 @@ button that does nothing.  One answer takes one line: a row of
 answers on a phone is a row of mis-taps, and a line of its own
 gives the finger a target the width of the question -- the walk of
 2026-12-24 read the row as buttons glued to each other, on both
-axes."
+axes.  The buttons keep a line of air between neighbours, and the
+hotkey of the answer leads its label: buttons on one background read
+as one block, and the distance is the border the eye can follow (the
+walk of 2026-12-25)."
   (mapconcat
    (lambda (offer)
      (let ((command
@@ -180,32 +222,21 @@ axes."
                        yeah-approval--answer-commands))))
        (if (and command (fboundp command))
            (concat (yeah-approval--button
-                    (plist-get offer :label) command)
-                   "\n")
+                    (format "%s · %s"
+                            (or (plist-get offer :key) " ")
+                            (plist-get offer :label))
+                    command)
+                   "\n\n")
          (concat (yeah-approval--offer-line offer) "\n"))))
    (yeah-approval--offers)
    ""))
 
 (defun yeah-approval--button (label command)
   "Return LABEL as one answer button running COMMAND.
-The button answers RET, mouse-1 and mouse-3: the finger of a phone
-arrives as mouse-1, the stylus as mouse-3 (the walk of 2026-12-24),
-and the keyboard keeps its road.  The press stays unbound: a swipe
-that begins on a button must not answer the question -- the phone
-scrolls the view to read the diff, and a swipe that fired on the press
-would grant what the person only meant to scroll past (the walk of
-2026-12-23).  The stage keeps a column of air on each side of the
-word: a button whose tap target is the whole stage is a button the
-finger cannot miss."
-  (let ((map (make-sparse-keymap)))
-    (define-key map "\r" command)
-    (define-key map [mouse-1] command)
-    (define-key map [mouse-3] command)
-    (propertize (concat "    " label "    ")
-                'face 'yeah-approval-button
-                'mouse-face 'highlight
-                'help-echo (format "%s -- click, tap or RET" label)
-                'keymap map)))
+The road of the press is `yeah-faces-pressable`; the answer wears the
+stage of the answers, a little larger than the other pressed things,
+because it is the thing the person came to press."
+  (yeah-faces-pressable label command 'yeah-approval-button))
 
 (defun yeah-approval--preview (request)
   "Return the diff preview plist for REQUEST, or nil."
@@ -214,11 +245,53 @@ finger cannot miss."
     (when (member action '("edit" "write"))
       (yeah-diff-preview action arguments))))
 
+
+(defun yeah-approval--call-words (action arguments)
+  "Return the words of a call of ACTION with ARGUMENTS, or nil.
+The words are the first string argument of the call: the command of
+`bash', the code of `eval', the message of a commit.  A call that
+names a path is about the path -- its resource is the path -- and has
+no words to carry beside it.  The arguments come positional from the
+kernel or by name from a client; both are read."
+  (when (and (listp arguments) arguments)
+    (if (keywordp (car arguments))
+        (unless (plist-get arguments :path)
+          ;; the first value that is a word: a keyword is a symbol,
+          ;; so the find walks past the names to the first string
+          (seq-find #'stringp (cdr arguments)))
+      (unless (plist-get (yeah-tools-named-args action arguments) :path)
+        (seq-find #'stringp arguments)))))
+
+(defun yeah-approval--subject (request)
+  "Return the subject of REQUEST: its resource and the words of its call.
+The resource is what a grant is about.  A call that names a path is
+about the path, and the resource says it all.  A call of a tool that
+touches something else -- the shell, the repository -- carries its
+words beside the resource: the resource names the thing so that one
+grant covers the next call (the walk of 2026-12-24), and a person who
+grants a command reads the command."
+  (let ((words (yeah-approval--call-words
+                (plist-get request :action)
+                (or (plist-get request :arguments)
+                    (plist-get request :args)))))
+    (concat (propertize (or (plist-get request :resource) "")
+                        'face 'yeah-faces-metadata)
+            (and words
+                 (concat "  ·  " (yeah-approval--one-line words))))))
+
+
 (defun yeah-approval--render (request)
-  "Return the rendered contents of REQUEST."
+  "Return the rendered contents of REQUEST.
+The question is one line -- the action, its resource and the words of
+the call, the risk -- and the answers take one line of stage each,
+with a line of air between neighbours.  The verbose block -- the
+resource, the arguments, the preview -- unfolds behind `d'
+\(`yeah-approval-toggle-details'): the person answers the question,
+not the paperwork, and the paperwork is never lost."
   (let* ((action (or (plist-get request :action) "tool"))
          (resource (or (plist-get request :resource) ""))
-         (arguments (plist-get request :arguments))
+         (arguments (or (plist-get request :arguments)
+                        (plist-get request :args)))
          (preview (yeah-approval--preview request))
          (argument-lines (yeah-approval--argument-lines arguments))
          (text
@@ -227,29 +300,70 @@ finger cannot miss."
            "  "
            (yeah-approval--risk-line action)
            "\n\n"
-           (concat "Action: " (yeah-faces-label 'tool action) "\n")
-           (format "Resource: %s\n" resource)
-           (if argument-lines
-               (concat "Arguments:\n"
-                       (mapconcat (lambda (line)
-                                    (concat "  " line "\n"))
-                                  argument-lines ""))
-             "")
-           "\nWhat this allows\n"
-           (mapconcat (lambda (offer)
-                        (concat "  " (yeah-approval--offer-line offer) "\n"))
-                      (yeah-approval--offers)
-                      "")
-           (if (plist-get preview :ok)
-               (concat "\nPreview\n" (plist-get preview :text))
-             (concat "\n"
-                     (format "No read-only preview is available: %s\n"
-                             (or (plist-get preview :error)
-                                 "this tool has no diff preview"))))
-           "\n"
+           (yeah-faces-label 'tool action)
+           "  ·  "
+           (yeah-approval--subject request)
+           "\n\n"
            (yeah-approval--choice-line)
+           (when yeah-approval--details-p
+             (concat
+              "\n"
+              (concat "Action: " (yeah-faces-label 'tool action) "\n")
+              (format "Resource: %s\n" resource)
+              (if argument-lines
+                  (concat "Arguments:\n"
+                          (mapconcat (lambda (line)
+                                       (concat "  " line "\n"))
+                                     argument-lines ""))
+                "")
+              (if (plist-get preview :ok)
+                  (concat "\nPreview\n" (plist-get preview :text))
+                (concat "\n"
+                        (format "No read-only preview is available: %s\n"
+                                (or (plist-get preview :error)
+                                    "this tool has no diff preview"))))))
+           "\n"
+           (yeah-approval--footer)
            "\n")))
     text))
+
+(defun yeah-approval--footer ()
+  "Return the pressed things under the answers: the paperwork and the queue.
+The first version wrote the two keys as a line of text: a phone has
+no keyboard, so the list of the questions was a road nobody could walk
+there.  The list is offered when another question waits behind the one
+the view shows -- a list of one question names the question the person
+is already reading -- and the key `l' stays on the keyboard for a
+queue of one.  The two are quieter than the answers: they are not
+answers, and a person who taps one must not believe a question left."
+  (concat
+   (yeah-faces-pressable "d · details" #'yeah-approval-toggle-details)
+   (when (> (length yeah-approval-ui--current) 1)
+     (concat "\n"
+             (yeah-faces-pressable
+              (format "l · all questions (%d)"
+                      (length yeah-approval-ui--current))
+              #'yeah-approval-ui-pick)))
+   "\n"))
+
+(defun yeah-approval--refresh ()
+  "Render the current question again in the current buffer."
+  (let ((inhibit-read-only t)
+        (request yeah-approval--request))
+    (erase-buffer)
+    (insert (yeah-approval--render request))
+    (goto-char (point-min))))
+
+(defun yeah-approval-toggle-details ()
+  "Unfold or fold the verbose block of the current question.
+The arguments, the resource and the read-only preview are the
+paperwork of the question: the minimal view asks the question, and
+the key `d' carries the paperwork to the person who wants it."
+  (interactive)
+  (unless (derived-mode-p 'yeah-approval-mode)
+    (user-error "Not in a Yeah approval"))
+  (setq yeah-approval--details-p (not yeah-approval--details-p))
+  (yeah-approval--refresh))
 
 (defun yeah-approval--decide (reply)
   "Decide the current approval with REPLY.
@@ -275,8 +389,144 @@ the answer `session' and is accepted as well."
         ;; selection carries the current buffer with it -- a kill of
         ;; the buffer that is current after the move kills the person's
         ;; scratch, not the question.
+        (yeah-approval-ui--blink-stop)
         (yeah-layout-hide-question)
         (kill-buffer dead)))))
+
+
+(defun yeah-approval-ui-pick ()
+  "Open the list of the questions that wait, and raise the chosen one.
+The queue holds every question the person still owes an answer: the
+list names them in the order they arrived, and raising one moves it to
+the head of the queue -- the view shows the question the person
+chose, and the answers that wait keep their order behind it.  The list
+is a visitor of the road of the question: it takes the window of the
+question when one is open and a bottom window of its own otherwise,
+and the layout under it -- the journal, the composer -- stays where
+the person left it (the walk of 2026-12-24: a question that replaced
+the window took the work away from the person).  `q' closes the list
+and gives the window back to the question, without choosing one."
+  (interactive)
+  (unless yeah-approval-ui--current
+    (user-error "No question waits"))
+  (let ((buffer (get-buffer-create "*Yeah Approvals*"))
+        (n 1))
+    (with-current-buffer buffer
+      (unless (derived-mode-p 'yeah-approvals-list-mode)
+        (yeah-approvals-list-mode))
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert (propertize "Yeah approvals" 'face 'mode-line-emphasis)
+                "  "
+                (propertize "the questions that wait"
+                            'face 'yeah-faces-metadata)
+                "\n\n")
+        (dolist (entry yeah-approval-ui--current)
+          (insert (yeah-approval-ui--row entry n))
+          (setq n (1+ n)))
+        (insert "\n")
+        (insert (propertize
+                 "RET or tap  raise the question   ·   q  back to the question"
+                 'face 'help-key-binding))
+        (insert "\n")
+        (goto-char (point-min))))
+    (let ((window (yeah-layout-question-window)))
+      (if window
+          ;; the list sits in the window of the question, and the
+          ;; selection follows it
+          (progn
+            (set-window-buffer window buffer)
+            (select-window window))
+        (yeah-layout-show-question buffer t)))
+    buffer))
+
+
+(defun yeah-approval-ui--row (entry n)
+  "Return the row of one waiting question, the Nth of the queue.
+ENTRY is the question as the queue holds it.  The row is a pressed
+thing: the finger of a phone has no RET, and a list of plain lines
+was a list nobody could walk there."
+  (let ((request (plist-get entry :request)))
+    (concat
+     (yeah-faces-pressable
+      (format "%d  ·  %s  ·  %s"
+              n
+              (or (plist-get request :action) "tool")
+              (yeah-approval--subject request))
+      #'yeah-approval-ui-raise-at-point
+      nil 'yeah-approval-entry entry)
+     "\n")))
+
+(defun yeah-approval-ui-raise-at-point ()
+  "Raise the waiting question at point, or at the row of a tap.
+The question moves to the head of the queue, the view shows it, and
+the list of the questions goes away.  A tap names its place by its
+event: the finger of a phone does not move point."
+  (interactive)
+  (let ((entry (yeah-faces-row-value
+                (if (mouse-event-p last-input-event)
+                    (posn-point (event-start last-input-event))
+                  (point))
+                'yeah-approval-entry)))
+    (unless entry
+      (user-error "No question at point"))
+    (setq yeah-approval-ui--current
+          (cons entry (delq entry yeah-approval-ui--current)))
+    (yeah-approval-ui--unpick)))
+
+(defun yeah-approval-ui--unpick ()
+  "Take the list of the questions away, and give its window back.
+The window of the list is the window of the question: the list only
+ever sits there (`yeah-approval-ui-restore')."
+  (let ((window (yeah-layout-question-window))
+        (list (get-buffer "*Yeah Approvals*")))
+    (when (buffer-live-p list)
+      (kill-buffer list))
+    (yeah-approval-ui-restore window)))
+
+(defun yeah-approval-ui-restore (window)
+  "Give WINDOW back to the question that waits, or take WINDOW away.
+A visitor that sat in the window of the question -- the list of the
+questions, the ledger of the grants -- calls this when it leaves: the
+oldest question that still waits is shown again in WINDOW, and no
+question waiting -- the window goes away and the layout the person had
+returns, as it does when the last answer leaves.  The window is not
+deleted and raised again: a window that goes and comes back is a
+flicker the person reads as a change of screen.  Return WINDOW when a
+question took it, nil otherwise."
+  (when (window-live-p window)
+    (let ((view (get-buffer "*Yeah Approval*")))
+      (cond
+       ((and yeah-approval-ui--current (buffer-live-p view))
+        (yeah-approval--show-question view)
+        (set-window-buffer window view)
+        (select-window window)
+        window)
+       (t (yeah-layout-hide-question) nil)))))
+
+(defun yeah-approval-ui-close-list ()
+  "Close the list of the questions without choosing one.
+The list was a visitor in the window of the question: the question
+that waits is shown again, and a queue that emptied while the list was
+open takes the window away.  A person is never left with a blinking
+mode line and no question to answer."
+  (interactive)
+  (unless (derived-mode-p 'yeah-approvals-list-mode)
+    (user-error "Not in the list of the questions"))
+  (yeah-approval-ui--unpick))
+
+(defvar yeah-approvals-list-mode-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map (kbd "RET") #'yeah-approval-ui-raise-at-point)
+    (define-key map [mouse-1] #'yeah-approval-ui-raise-at-point)
+    (define-key map (kbd "q") #'yeah-approval-ui-close-list)
+    map)
+  "Keymap of the list of the questions that wait.
+RET and a tap raise the question of the row, and `q' goes back to the
+question without choosing.")
+
+(define-derived-mode yeah-approvals-list-mode special-mode "Yeah-Approvals"
+  "The list of the approval questions that wait.")
 
 (defun yeah-approval-allow-once ()
   "Allow the current tool call once.
@@ -330,7 +580,8 @@ The refusal is forgotten: nothing is written into the rules."
     (define-key map (kbd "p") #'yeah-approval-allow-project)
     (define-key map (kbd "a") #'yeah-approval-allow-always)
     (define-key map (kbd "r") #'yeah-approval-reject)
-    (define-key map (kbd "d") #'yeah-approval-show-diff)
+    (define-key map (kbd "d") #'yeah-approval-toggle-details)
+    (define-key map (kbd "l") #'yeah-approval-ui-pick)
     map)
   "Keymap for `yeah-approval-mode'.")
 
@@ -338,7 +589,12 @@ The refusal is forgotten: nothing is written into the rules."
   "Approve or refuse one Yeah tool call."
   (setq-local mode-line-format (yeah-mode-line-plain "approval"))
   (setq-local buffer-read-only t)
-  (visual-line-mode 1))
+  (visual-line-mode 1)
+  ;; Every surface of Yeah reads in the type of Yeah; the approval
+  ;; missed its call when the list view rewrote the question (wave
+  ;; i244 carried the corrected test that caught it; the repair also
+  ;; landed from the mode-line branch as a587904).
+  (yeah-faces-adopt))
 
 ;;;###autoload
 (defun yeah-approval-open (request callback)
@@ -376,6 +632,7 @@ arrived."
                    (not yeah-approval--decided)))
       (yeah-approval--show-question buffer))
     (yeah-layout-show-question buffer t)
+    (yeah-approval-ui--blink-start)
     buffer))
 
 (defun yeah-approval--show-question (buffer &optional note)
@@ -494,6 +751,7 @@ the view names the expiry and a late answer is refused."
     (yeah-approval-open request callback)
     timer))
 
+
 (defun yeah-approval-ui--withdraw (request note)
   "Withdraw the question REQUEST from the queue; NOTE names why it left.
 The answer arrived on another road -- the deadline of the question,
@@ -501,11 +759,20 @@ not the person -- and a question that is settled must not sit in the
 queue as if the person could still answer it.  When the withdrawn
 question is the one the view shows, the note stays above the next
 question, or alone when no question waits: the person reads why the
-question they were considering is gone."
+question they were considering is gone.  A list of the questions that
+sat in the window of the question leaves with the question: a list
+that names a question nobody can answer is a lie."
   (setq yeah-approval-ui--current
         (cl-remove-if (lambda (entry)
                         (eq (plist-get entry :request) request))
                       yeah-approval-ui--current))
+  (let ((list (get-buffer "*Yeah Approvals*"))
+        (window (yeah-layout-question-window)))
+    (when (and (buffer-live-p list) window
+               (eq (window-buffer window) list))
+      (kill-buffer list)
+      (when-let* ((view (get-buffer "*Yeah Approval*")))
+        (set-window-buffer window view))))
   (when-let* ((buffer (get-buffer "*Yeah Approval*"))
               ((buffer-live-p buffer)))
     (when (with-current-buffer buffer

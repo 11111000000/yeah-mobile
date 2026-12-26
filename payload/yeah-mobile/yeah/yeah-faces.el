@@ -23,6 +23,11 @@
 ;; be trusted to name what it can draw.  Chrome that wants a symbol
 ;; asks the build (`yeah-faces--android-build-p') and falls back to
 ;; text the bundled fonts carry.
+;;
+;; The type of a surface is a remapping local to the buffer
+;; (`yeah-faces-adopt'): a family rides into the Yeah buffers, the font
+;; of the frame is never touched, and a family the display does not
+;; carry is not remapped at all.
 
 ;;; Code:
 
@@ -49,6 +54,25 @@ alone."
   :type '(choice (const :tag "Use displayable icons when available" auto)
                  (const :tag "Always use nerd-icons when present" always)
                  (const :tag "Never use icons" never))
+  :group 'yeah-faces)
+
+(defcustom yeah-faces-mono-family "Fira Code"
+  "Family of the fixed-pitch type of every Yeah surface.
+A journal, a composer, a sidebar, an approval or a doctor view reads
+in this family when the display carries it.  The kernel never
+changes the font of the frame: the family rides a remapping that is
+local to the buffer, a display without the family keeps the frame's
+own type, and nil keeps it everywhere."
+  :type '(choice (const :tag "The font of the frame" nil) string)
+  :group 'yeah-faces)
+
+(defcustom yeah-faces-prose-family "Fira Sans"
+  "Family of the proportional type of every Yeah surface.
+It answers `variable-pitch' inside a Yeah buffer -- the face the
+prose of an answer takes -- under the same rule as
+`yeah-faces-mono-family': local to the buffer, and only where the
+display carries the family."
+  :type '(choice (const :tag "The font of the frame" nil) string)
   :group 'yeah-faces)
 
 (defface yeah-faces-user-heading
@@ -128,6 +152,101 @@ foreground changes the frame with it, and no color is hard-coded."
   "Face for local text buttons."
   :group 'yeah-faces)
 
+(defface yeah-faces-prose
+  '((t :inherit variable-pitch))
+  "Face of the prose of a message.
+The prose is neither code nor a log: where the display has a second
+font it can trust (`yeah-faces-second-font-p'), the words read in
+`variable-pitch' while code, tables and pasted blocks keep the fixed
+pitch.  The face carries the family alone -- the size, the weight and
+the color stay the person's."
+  :group 'yeah-faces)
+
+(defface yeah-faces-prose-heading-1
+  '((t :inherit bold :height 1.3))
+  "Face of the title of a first-level heading inside a message.
+The scale is the one NANO Emacs gives its writer -- 1.3, 1.15, 1.05 --
+the step of a document read on a screen and not the shout of a title
+page.  The face carries no family: the heading follows the prose where
+there is a second font and the default type where there is not."
+  :group 'yeah-faces)
+
+(defface yeah-faces-prose-heading-2
+  '((t :inherit bold :height 1.15))
+  "Face of the title of a second-level heading inside a message."
+  :group 'yeah-faces)
+
+(defface yeah-faces-prose-heading-3
+  '((t :inherit bold :height 1.05))
+  "Face of the title of a heading of the third level and deeper."
+  :group 'yeah-faces)
+
+(defface yeah-faces-prose-quote
+  '((t :inherit italic))
+  "Face of the words of a quotation inside a message."
+  :group 'yeah-faces)
+(defface yeah-faces-press
+  '((t :inverse-video t))
+  "Face of a thing a person presses: a stage, not a link.
+An inverted stage reads as a thing a person presses, on a screen and
+on a phone alike; an underlined word reads as a link, and the phone
+walk of 2026-12-24 expected buttons and met links.  The answer buttons
+of the approval view and the rows of the ledger of the grants wear it,
+so one thing that is pressed looks like one thing.  The touch layer of
+a phone may repaint the stage with its own colours: the shape belongs
+to the kernel, the paint to the surface."
+  :group 'yeah-faces)
+
+(defun yeah-faces-pressable (label command &optional face &rest properties)
+  "Return LABEL as one thing a person presses, running COMMAND.
+The thing answers RET, `mouse-1' and `mouse-3': the finger of a phone
+arrives as `mouse-1' and the stylus as `mouse-3' (the walk of 2026-12-24),
+and the keyboard keeps its road.  The press stays unbound: a swipe
+that begins on a button must not fire it -- the phone scrolls the
+question to read the diff, and a swipe that fired on the press would
+grant what the person only meant to scroll past (the walk of
+2026-12-23).  The stage keeps a column of air on each side of the
+word: a button whose tap target is the whole stage is a button the
+finger cannot miss.
+
+FACE is the stage, and the default is the stage of every pressed
+thing (`yeah-faces-press'): a view may ask for its own -- the answers
+of the approval view are a little larger than the rows of a list.
+PROPERTIES are more text properties of the thing, and they are placed
+on the whole row, so a command may find its own subject where the
+press landed.
+
+This is the one road of a pressed thing in a buffer: the answers of a
+question, the rows of the ledger of the grants and the rows of the
+queue of the questions all go through it.  A second keymap of the
+same three events would be a second behaviour of the same press."
+  (let ((map (make-sparse-keymap)))
+    (define-key map "\r" command)
+    (define-key map [mouse-1] command)
+    (define-key map [mouse-3] command)
+    (apply #'propertize
+           (concat "    " label "    ")
+           'face (or face 'yeah-faces-press)
+           'mouse-face 'highlight
+           'help-echo (format "%s -- click, tap or RET" label)
+           'keymap map
+           properties)))
+
+(defun yeah-faces-row-value (position property)
+  "Return the value of PROPERTY of the pressed row at POSITION, or nil.
+A tap may land past the last word of a row, on the air of its stage or
+beyond the end of its line: the row is the line, and the line names
+its subject from its first character to its end.  POSITION outside
+the buffer names no row."
+  (when (and (integerp position)
+             (<= (point-min) position)
+             (<= position (point-max)))
+    (or (get-text-property position property)
+        (save-excursion
+          (goto-char position)
+          (or (get-text-property (line-end-position) property)
+              (get-text-property (line-beginning-position) property))))))
+
 (defconst yeah-faces--kind-specs
   '((user :face yeah-faces-user-heading :label "User" :icon "nf-cod-account")
     (assistant :face yeah-faces-assistant-heading :label "Assistant" :icon "nf-cod-hubot")
@@ -142,6 +261,7 @@ foreground changes the frame with it, and no color is hard-coded."
     (success :face yeah-faces-success :label "Success" :icon "nf-cod-check")
     (warning :face yeah-faces-warning :label "Warning" :icon "nf-cod-warning")
     (error :face yeah-faces-error :label "Error" :icon "nf-cod-error")
+    (grants :face yeah-faces-pending :label "Grants" :icon "nf-cod-shield")
     (code :face yeah-faces-code :label "Code" :icon "nf-cod-code")
     (output :face yeah-faces-output :label "Output" :icon "nf-cod-output")
     (key-hint :face yeah-faces-key-hint :label "Key" :icon "nf-cod-record_keys")
@@ -227,6 +347,37 @@ The predicate is a function -- not an inline call -- so a check can
 stub the build the way it stubs the visibility of a frame."
   (featurep 'android))
 
+(defun yeah-faces--available-p (family)
+  "Return non-nil when the display carries the font FAMILY.
+An absent family is not a neutral remapping: the display would draw
+the buffer in whatever font it substitutes for a name it does not
+know -- a proportional face in a monospace buffer, measured on a
+real frame of Emacs 30.2 -- so the family is asked for by name."
+  (and (stringp family)
+       (not (string-empty-p family))
+       (member family (font-family-list))
+       t))
+
+(defun yeah-faces-adopt ()
+  "Make the current buffer read in the type of Yeah.
+Every surface of Yeah calls this when its mode starts: the default
+and the fixed-pitch faces take `yeah-faces-mono-family', and the
+variable-pitch face takes `yeah-faces-prose-family'.  The
+remappings are local to the buffer and ride on top of the type of
+the frame -- the height, the weight and the colors stay the
+frame's, so a scale that steps the frame down still steps the
+surface down.  A family the display does not carry is not
+remapped, and a nil family leaves its face alone.  Return the
+remapping table of the buffer."
+  (dolist (entry (list (cons 'default yeah-faces-mono-family)
+                       (cons 'fixed-pitch yeah-faces-mono-family)
+                       (cons 'variable-pitch yeah-faces-prose-family)))
+    (when (yeah-faces--available-p (cdr entry))
+      (let ((remap (list (car entry) :family (cdr entry))))
+        (setq-local face-remapping-alist
+              (cons remap (delete remap face-remapping-alist))))))
+  face-remapping-alist)
+
 (defun yeah-faces-glyph (glyph &optional fallback)
   "Return GLYPH when the display can be trusted to draw it.
 Otherwise return FALLBACK, or nil when FALLBACK is absent.  The
@@ -242,6 +393,31 @@ decoration is an addition, never a replacement of the text."
            (char-displayable-p (string-to-char glyph)))
       glyph
     fallback))
+
+(defun yeah-faces-icon (kind face)
+  "Return the default decoration icon of KIND in FACE, or nil.
+KIND names a semantic kind (`running', `success', `grants' and their
+neighbors); the icon is the one `yeah-faces--kind-specs' names for it,
+rendered through the Nerd Icons provider.  The same policy as every
+decoration applies: `yeah-icons', the display, the fonts and the
+Android build all have to agree before a glyph rides the text; nil
+means the text alone."
+  (yeah-faces--icon kind nil face))
+
+(defun yeah-faces-second-font-p ()
+  "Return non-nil when the display has a second font the prose can trust.
+A graphic display with more than one font has one, and Emacs falls back
+to another font for a character the chosen font lacks.  The Android
+build promises neither: its fallback draws a missing letter as the
+glyphless box (the walks of 2026-12-23 and 2026-12-24), and a
+proportional font without the letters of the person's language would
+box the whole message -- so the prose keeps the default type there.
+A text terminal has one font set and no families to choose.  The
+predicate is a function -- not an inline call -- so a check can stub
+the display the way it stubs the build."
+  (and (display-graphic-p)
+       (display-multi-font-p)
+       (not (yeah-faces--android-build-p))))
 
 (defun yeah-faces--icon (kind override face)
   "Return an icon for KIND with FACE, or nil when it is unavailable.

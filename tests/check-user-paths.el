@@ -585,14 +585,14 @@ Return non-nil when the tap happened."
          map)
         (yeah-check--note-equal "the staged tool bar lost its image items"
                                 seen (length names))
-        ;; The icons are white glyphs on a transparent stage: without
-        ;; the brand background they drown on the port's light bar --
-        ;; the blank buttons of v0.51.  The paint must answer here,
-        ;; where the staged icons meet the real map.
+        ;; The tool bar is one brand stage (the owner's verdict of
+        ;; 2026-12-24 with the screenshot: the pills of v0.61 were a
+        ;; change nobody wanted): the style must paint the bar the
+        ;; brand, the stage the white glyphs of the icons ride on.
         (yeah-touch--style-tool-bar)
         (yeah-check--note-equal
-         "the staged tool bar kept the light stage: the pill backdrop never ran"
-         (face-attribute 'tool-bar :background) yeah-touch--bar-stage))
+         "the styled tool bar lost the brand stage: the white glyphs would drown"
+         (face-attribute 'tool-bar :background) yeah-touch--brand))
     (delete-directory home t)))
 
 ;; P12d: the activation itself wires the brand stage.  The style

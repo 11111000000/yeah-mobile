@@ -438,8 +438,8 @@
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
-      "status": "active",
-      "archived": false,
+      "status": "archived",
+      "archived": true,
       "risks": [],
       "requirements": [
         { "kind": "verifier", "spec": "bash scripts/check-icon-pills.sh" }
@@ -517,6 +517,28 @@
       "falsifier": "the build does not clone the sources, the clone carries no public origin, the bootstrap does not copy the sources into the files of the phone, or the init does not prefer the payload of the sources",
       "register": "fact",
       "control": "sed -i 's/git clone --depth 1 --quiet/git clone --quiet/' scripts/build-yeah-mobile.sh",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-tool-bar-is-one-brand-stage",
+      "text": "every icon of the tool bar is a full-bleed opaque stage of the brand with the white glyph on it, and the bar itself wears the brand, so the tool bar reads as one quiet purple surface - the verdict of the owner with the screenshot of 2026-12-24: the pills of v0.61 were a change nobody wanted",
+      "scope": [
+        "payload/yeah-mobile/yeah/icons", "scripts/check-icon-stage.sh"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        { "kind": "verifier", "spec": "bash scripts/check-icon-stage.sh" }
+      ],
+      "falsifier": "an icon with transparent margins or without the brand stage, an incomplete set, or a bar that does not wear the brand",
+      "register": "fact",
+      "control": "magick -size 48x48 xc:none -fill '#3D3D6B' -draw 'roundrectangle 4,4 43,43 10,10' payload/yeah-mobile/yeah/icons/yeah-send.png",
       "catches": null,
       "control_twin": null,
       "waiver": null
