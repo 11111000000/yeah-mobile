@@ -611,6 +611,26 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-child-emacs-speaks-the-installed-package",
+      "text": "every packaged apk lets the noninteractive child Emacs start: the three package constants of EmacsNoninteractive are renamed to org.yeah.mobile with the manifest, the loadClass literal keeps the Java package, and the check refuses a stock constant in the built tree, an unrenamed dex, and an apk that is not at hand",
+      "scope": [ "scripts/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        { "kind": "verifier", "spec": "./scripts/check-child-package.sh" }
+      ],
+      "falsifier": "the check stays green on an apk whose EmacsNoninteractive still passes org.gnu.emacs to ActivityThread.getPackageInfo, on a built tree that keeps a stock constant or loses the loadClass literal, or without any apk at hand",
+      "register": "fact",
+      "control": null,
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }
