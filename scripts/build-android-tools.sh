@@ -116,6 +116,13 @@ fi
 SSH_V=10.0p1
 fetch https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-$SSH_V.tar.gz openssh-$SSH_V.tar.gz
 unpack openssh-$SSH_V.tar.gz openssh-$SSH_V
+# bionic declares mblen in stdlib.h at every API level while the symbol
+# appears only at API 26: the compat macro of openssh shadows the
+# declaration, and every file that includes the header stops compiling.
+# On Android the declaration stands; the one caller of mblen is sftp,
+# which the phone does not ship.
+sed -i 's/^#ifndef HAVE_MBLEN$/#if !defined(HAVE_MBLEN) \&\& !defined(__ANDROID__)/' \
+  "$SRC/openssh-$SSH_V/openbsd-compat/openbsd-compat.h"
 # The guard reads the installed tool, not the source tree: a checkout
 # that built ssh for the host (no cross compiler) holds an executable
 # named ssh and would keep the x86-64 binary forever.
