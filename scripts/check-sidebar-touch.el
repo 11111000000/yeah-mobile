@@ -24,7 +24,29 @@
       (let ((btn (yeah-touch--header-button "X" #'ignore)))
         (let ((map (get-text-property 0 'keymap btn)))
           (unless (lookup-key map [header-line mouse-3])
-            (error "the header button misses the stylus button"))))
+            (error "the header button misses the stylus button"))
+          (unless (lookup-key map [header-line drag-mouse-3])
+            (error "the header button misses the stylus slide"))
+          (unless (lookup-key map [header-line drag-mouse-1])
+            (error "the header button misses the sliding finger"))
+          ;; The control: the drag road must bite by staying, not by
+          ;; firing blind.  A slide that stayed on the strip runs the
+          ;; button; a swipe that left the header line runs nothing --
+          ;; the walk of 2026-12-23 forbids the button a scroll fired.
+          ;; The positions wear the shape `event-end' returns: window,
+          ;; area or point, the x-y pair, and the rest of the fields.
+          (let* ((ran nil)
+                 (probe (yeah-touch--release (lambda () (setq ran t))))
+                 (here (list (selected-window) 'header-line '(1 . 1)
+                             nil nil nil nil nil nil nil nil))
+                 (there (list (selected-window) 1 '(1 . 1)
+                              nil nil nil nil nil nil nil nil)))
+            (funcall probe (list 'drag-mouse-3 here there))
+            (when ran
+              (error "a drag that left the strip fired the button"))
+            (funcall probe (list 'drag-mouse-3 here here))
+            (unless ran
+              (error "a stylus slide that stayed did not fire")))))
       (let ((report (with-temp-buffer
                       (let ((inhibit-read-only t))
                         (insert (yeah-doctor-ui--render

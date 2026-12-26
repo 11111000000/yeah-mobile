@@ -601,20 +601,30 @@ the tappable menu of the journal commands.")
   (propertize (concat " " label " ")
               'face 'yeah-touch-button
               'mouse-face 'highlight
-              'keymap (let ((map (make-sparse-keymap)))
-                        (define-key map [header-line mouse-1] command)
-                        ;; The stylus of the walk of 2026-12-21 tapped
-                        ;; the strip and nothing happened: a pen tap on
-                        ;; the port can arrive as mouse-3, and the
-                        ;; global header-line mouse-3 (the screen
-                        ;; history) swallowed it.  A button answers on
-                        ;; both buttons -- on the release, never on the
-                        ;; press: a press fires before the port can see
-                        ;; the drag, and a swipe that began on a button
-                        ;; read as the button firing itself (the walk
-                        ;; of 2026-12-23).
-                        (define-key map [header-line mouse-3] command)
-                        map)))
+              'keymap (yeah-touch--close-keymap command)))
+
+(defun yeah-touch--drag-stayed (event)
+  "Return non-nil when the drag EVENT ended in the header line.
+A stylus tap slides between press and release, and the port
+delivers the slide as a drag; a scroll that only began on a button
+leaves the strip.  The release names which one it was -- the walk
+of 2026-12-26 tapped Send and Close with the pen and nothing
+happened, because a slide past the click fuzz never arrives as a
+clean click."
+  (and (consp (event-end event))
+       (eq (posn-area (event-end event)) 'header-line)))
+
+(defun yeah-touch--release (command)
+  "Return a command that runs COMMAND when a drag EVENT stayed.
+The guarded drag road of a header button: a stylus tap whose nib
+slid fires here, and a swipe that began on the button but left the
+header line runs nothing.  The press stays unbound -- a press
+fires before the port can see the drag (the walk of 2026-12-23) --
+and the release answers only when it stayed."
+  (lambda (event)
+    (interactive "e")
+    (when (yeah-touch--drag-stayed event)
+      (funcall command))))
 
 (defun yeah-touch--close-keymap (command)
   "Return the keymap of a header button answering every pointer.
@@ -623,10 +633,15 @@ pointer that answers one button only is a button half the phone
 cannot press (the walk of 2026-12-21).  Both answer on the release:
 a press fires before the port can see a drag, and a swipe that
 began on the button must not run the button (the walk of
-2026-12-23)."
-  (let ((map (make-sparse-keymap)))
+2026-12-23).  The drag answers too, guarded: the pen tap slides,
+and a release past the click fuzz arrives as a `drag-mouse-*' the
+clean bindings never saw (the walk of 2026-12-26)."
+  (let ((map (make-sparse-keymap))
+        (drag (yeah-touch--release command)))
     (define-key map [header-line mouse-1] command)
     (define-key map [header-line mouse-3] command)
+    (define-key map [header-line drag-mouse-1] drag)
+    (define-key map [header-line drag-mouse-3] drag)
     map))
 
 (defun yeah-touch--close-screen ()
