@@ -227,7 +227,10 @@ fetch https://curl.se/download/curl-$CURL_V.tar.xz curl-$CURL_V.tar.xz
 unpack curl-$CURL_V.tar.xz curl-$CURL_V
 # The guard reads the installed curl: a dynamic curl names libcurl.so,
 # a library the APK does not carry, and must be built again as static.
-if [ ! -x "$TOOLS/bin/curl" ] || grep -qa "libcurl.so" "$TOOLS/bin/curl"; then
+# The headers count too: git reads include/curl through CURL_CFLAGS, so a
+# curl that was copied without its install is not a finished tool.
+if [ ! -x "$TOOLS/bin/curl" ] || grep -qa "libcurl.so" "$TOOLS/bin/curl" \
+   || [ ! -f "$TOOLS/include/curl/curl.h" ]; then
   # a tree with shared objects keeps them: clean it before the static build
   (cd "$SRC/curl-$CURL_V" && make distclean >/dev/null 2>&1) || true
   (cd "$SRC/curl-$CURL_V" &&
