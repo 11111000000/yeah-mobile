@@ -185,6 +185,12 @@ if [ ! -x "$TOOLS/bin/ssh" ] || ! file "$TOOLS/bin/ssh" | grep -q "ARM aarch64";
      --without-pam --without-libedit --without-openssl-header-check \
      --disable-strip \
      ac_cv_func_bcopy=yes ac_cv_func_bzero=yes >/dev/null &&
+   # getrrsetbyname.o is the compat RRset lookup over the internals of
+   # BIND's resolver, which bionic does not expose; ssh calls it only
+   # under HAVE_GETRRSETBYNAME, a name configure leaves undefined here,
+   # so DNS host-key records (SSHFP) are not verified on the phone and
+   # the object is not built.
+   sed -i '/^[[:space:]]*getrrsetbyname\.o[[:space:]]*\\$/d' openbsd-compat/Makefile &&
    make -j4 ssh scp ssh-keygen >/dev/null)
   for b in ssh scp ssh-keygen; do "$STRIP" "$SRC/openssh-$SSH_V/$b"; cp "$SRC/openssh-$SSH_V/$b" "$TOOLS/bin/"; done
   echo "tools: openssh built"
