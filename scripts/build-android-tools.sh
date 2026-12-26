@@ -42,7 +42,10 @@ build_git () {
 GIT_V=2.47.2
 fetch https://www.kernel.org/pub/software/scm/git/git-$GIT_V.tar.xz git-$GIT_V.tar.xz
 unpack git-$GIT_V.tar.xz git-$GIT_V
-if [ ! -x "$TOOLS/bin/git" ]; then
+# The guard reads the https remote, not git: a checkout that built git
+# without libcurl (before the network fix) holds a git and no
+# git-remote-https, and a guard on git would never build the remote.
+if [ ! -x "$TOOLS/bin/git-remote-https" ]; then
   # The NDK dropped the pthread_cancel declarations: bionic never
   # implemented real cancellation.  Git's async machinery only needs
   # the calls to exist and to say "nothing was cancelled" -- a compat
@@ -113,7 +116,12 @@ fi
 SSH_V=10.0p1
 fetch https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-$SSH_V.tar.gz openssh-$SSH_V.tar.gz
 unpack openssh-$SSH_V.tar.gz openssh-$SSH_V
-if [ ! -x "$SRC/openssh-$SSH_V/ssh" ]; then
+# The guard reads the installed tool, not the source tree: a checkout
+# that built ssh for the host (no cross compiler) holds an executable
+# named ssh and would keep the x86-64 binary forever.
+if [ ! -x "$TOOLS/bin/ssh" ] || ! file "$TOOLS/bin/ssh" | grep -q "ARM aarch64"; then
+  # a tree configured for another host keeps its objects: clean it first
+  (cd "$SRC/openssh-$SSH_V" && make distclean >/dev/null 2>&1) || true
   (cd "$SRC/openssh-$SSH_V" &&
    CC="$CC" AR="$AR" ./configure --host=$HOST --prefix="$TOOLS" \
      --with-cflags="-I$TOOLS/include" \
@@ -131,7 +139,11 @@ fi
 CURL_V=8.13.0
 fetch https://curl.se/download/curl-$CURL_V.tar.xz curl-$CURL_V.tar.xz
 unpack curl-$CURL_V.tar.xz curl-$CURL_V
-if [ ! -x "$SRC/curl-$CURL_V/curl" ]; then
+# The guard reads the installed curl: a dynamic curl names libcurl.so,
+# a library the APK does not carry, and must be built again as static.
+if [ ! -x "$TOOLS/bin/curl" ] || grep -qa "libcurl.so" "$TOOLS/bin/curl"; then
+  # a tree with shared objects keeps them: clean it before the static build
+  (cd "$SRC/curl-$CURL_V" && make distclean >/dev/null 2>&1) || true
   (cd "$SRC/curl-$CURL_V" &&
    CC="$CC" AR="$AR" RANLIB="$RANLIB" \
    CFLAGS="-O2 -I$TOOLS/include" LDFLAGS="-L$TOOLS/lib" \
