@@ -127,11 +127,15 @@ sed -i 's/^#ifndef HAVE_MBLEN$/#if !defined(HAVE_MBLEN) \&\& !defined(__ANDROID_
 # that built ssh for the host (no cross compiler) holds an executable
 # named ssh and would keep the x86-64 binary forever.
 if [ ! -x "$TOOLS/bin/ssh" ] || ! file "$TOOLS/bin/ssh" | grep -q "ARM aarch64"; then
-  # a tree configured for another host keeps its objects: clean it first
+  # The configure of openssh cannot test attribute keywords when it cross
+# compiles, answers no for __sentinel__, and its defines.h then makes the
+# keyword an empty macro; bionic uses the attribute in unistd.h.  clang
+# carries the attribute: the cflags say so.
+# a tree configured for another host keeps its objects: clean it first
   (cd "$SRC/openssh-$SSH_V" && make distclean >/dev/null 2>&1) || true
   (cd "$SRC/openssh-$SSH_V" &&
    CC="$CC" AR="$AR" ./configure --host=$HOST --prefix="$TOOLS" \
-     --with-cflags="-I$TOOLS/include" \
+     --with-cflags="-I$TOOLS/include -DHAVE_ATTRIBUTE__SENTINEL__=1" \
      --with-ldflags="-L$TOOLS/lib" \
      --with-ssl-dir="$TOOLS" \
      --with-zlib="$TOOLS" \
