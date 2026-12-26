@@ -240,7 +240,9 @@ if [ ! -x "$TOOLS/bin/curl" ] || grep -qa "libcurl.so" "$TOOLS/bin/curl"; then
      --disable-shared --enable-static \
      --disable-ldap --disable-ldaps --disable-manual \
      --disable-dependency-tracking
-   make -j4 >/dev/null)
+   make -j4 >/dev/null && make install >/dev/null)
+  # make install puts the headers under include/curl and libcurl.a under
+  # lib: the build of git reads both through CURL_CFLAGS and CURL_LDFLAGS.
   # a static-only build puts the real binary in src/ -- no libtool
   # wrapper and no .libs directory; a shared build leaves it in
   # src/.libs/.
