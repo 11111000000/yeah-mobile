@@ -15,3 +15,17 @@
  
  (defun yeah-journal--render-tool (tool &optional level)
    "Return the rendered text of TOOL as an outline heading at LEVEL.
+@@ -1217,12 +1221,7 @@
+     (if (and yeah-presentation-margins (display-graphic-p))
+         (yeah-layout-center (selected-window)
+                             yeah-presentation-body-width)
+-      (set-window-margins (selected-window) 0 0))
+-    ;; Thin lines between the windows while the switch is on; off puts
+-    ;; the dividers of the frame back to what they carried.
+-    (if yeah-presentation-dividers
+-        (yeah-layout-thin-dividers (window-frame (selected-window)))
+-      (yeah-layout-thin-dividers-reset (window-frame (selected-window))))))
++      (set-window-margins (selected-window) 0 0))))
+ 
+ (define-derived-mode yeah-journal-mode special-mode "Yeah"
+   "A read-only journal of one Yeah session."

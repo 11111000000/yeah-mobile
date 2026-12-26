@@ -75,6 +75,19 @@ display carries the family."
   :type '(choice (const :tag "The font of the frame" nil) string)
   :group 'yeah-faces)
 
+(defcustom yeah-faces-icon-font "SymbolsNerdFontMono-Regular.ttf"
+  "File name of the decoration font `yeah-faces-install-icons' puts
+in place."
+  :type 'string
+  :group 'yeah-faces)
+
+(defcustom yeah-faces-icon-font-dir "~/.local/share/fonts/yeah"
+  "Directory `yeah-faces-install-icons' puts the decoration font
+into.  The XDG user fonts directory of the station picks it up
+without root and without touching the system configuration."
+  :type 'directory
+  :group 'yeah-faces)
+
 (defface yeah-faces-user-heading
   '((t :inherit font-lock-keyword-face :weight bold))
   "Face for the heading of a person's message."
@@ -197,17 +210,35 @@ a phone may repaint the stage with its own colours: the shape belongs
 to the kernel, the paint to the surface."
   :group 'yeah-faces)
 
+(defun yeah-faces--drag-stayed (event map)
+  "Return non-nil when the drag EVENT ended still on MAP's stage.
+A stylus tap slides between press and release, and the port
+delivers the slide as a drag; a scroll that only began on the
+button leaves the stage.  The release names which one it was: the
+release position still carries the stage's keymap, or it carries
+nothing (the walk of 2026-12-26 found Send and Close dead to the
+pen, because a slide past the click fuzz never arrives as a clean
+click)."
+  (let ((end (event-end event)))
+    (and (consp end)
+         (posn-point end)
+         (eq (get-char-property (posn-point end) 'keymap) map))))
+
 (defun yeah-faces-pressable (label command &optional face &rest properties)
   "Return LABEL as one thing a person presses, running COMMAND.
 The thing answers RET, `mouse-1' and `mouse-3': the finger of a phone
 arrives as `mouse-1' and the stylus as `mouse-3' (the walk of 2026-12-24),
-and the keyboard keeps its road.  The press stays unbound: a swipe
-that begins on a button must not fire it -- the phone scrolls the
-question to read the diff, and a swipe that fired on the press would
+and the keyboard keeps its road.  The drag answers too, guarded: a
+stylus tap slides between press and release, and the port delivers
+the slide as a drag the clean bindings never saw (the walk of
+2026-12-26) -- a drag fires only when its release stayed on the
+stage, so a swipe that began on the button and left it runs
+nothing.  The press and the double stay unbound: a swipe must not
 grant what the person only meant to scroll past (the walk of
-2026-12-23).  The stage keeps a column of air on each side of the
-word: a button whose tap target is the whole stage is a button the
-finger cannot miss.
+2026-12-23), and a second tap must not answer the next question of
+the queue by accident.  The stage keeps a column of air on each
+side of the word: a button whose tap target is the whole stage is a
+button the finger cannot miss.
 
 FACE is the stage, and the default is the stage of every pressed
 thing (`yeah-faces-press'): a view may ask for its own -- the answers
@@ -219,11 +250,17 @@ press landed.
 This is the one road of a pressed thing in a buffer: the answers of a
 question, the rows of the ledger of the grants and the rows of the
 queue of the questions all go through it.  A second keymap of the
-same three events would be a second behaviour of the same press."
-  (let ((map (make-sparse-keymap)))
+same events would be a second behaviour of the same press."
+  (let* ((map (make-sparse-keymap))
+         (drag (lambda (event)
+                 (interactive "e")
+                 (when (yeah-faces--drag-stayed event map)
+                   (funcall command)))))
     (define-key map "\r" command)
     (define-key map [mouse-1] command)
     (define-key map [mouse-3] command)
+    (define-key map [drag-mouse-1] drag)
+    (define-key map [drag-mouse-3] drag)
     (apply #'propertize
            (concat "    " label "    ")
            'face (or face 'yeah-faces-press)
@@ -406,6 +443,35 @@ decoration applies: `yeah-icons', the display, the fonts and the
 Android build all have to agree before a glyph rides the text; nil
 means the text alone."
   (yeah-faces--icon kind nil face))
+
+(defun yeah-faces-install-icons ()
+  "Install the decoration font of Yeah into the person's fonts.
+Copies the bundled Symbols Nerd Font Mono into
+`yeah-faces-icon-font-dir' and refreshes the font cache of that
+directory, so the private-use glyphs of the mode line and the journal
+render on this station.  No root and no system configuration: the
+font lives in the person's own fonts directory, and a second call
+just refreshes the copy.  On a station without fontconfig the file is
+still copied -- a display that cannot use it never draws the glyphs
+anyway.  Interactively this is the road to the icons of the mode line
+and the journal; the policy of `yeah-icons' stays what it was."
+  (interactive)
+  (let* ((lib (file-name-directory
+               (or (locate-library "yeah-faces") "")))
+         (root (expand-file-name ".." lib))
+         (source (expand-file-name
+                  yeah-faces-icon-font
+                  (expand-file-name "fonts" root)))
+         (dir (expand-file-name yeah-faces-icon-font-dir))
+         (target (expand-file-name yeah-faces-icon-font dir)))
+    (unless (and (file-exists-p source) (file-regular-p source))
+      (user-error "The decoration font is missing: %s" source))
+    (make-directory dir 'parents)
+    (copy-file source target 'ok-if-exists)
+    (when (executable-find "fc-cache")
+      (call-process "fc-cache" nil nil nil "-f" dir))
+    (message "Yeah: the decoration font is in %s; a new frame draws the icons"
+             dir)))
 
 (defun yeah-faces-second-font-p ()
   "Return non-nil when the display has a second font the prose can trust.
