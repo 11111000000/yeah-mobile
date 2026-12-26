@@ -1,0 +1,54 @@
+--- lib/yeah-product.el
++++ payload/yeah-mobile/yeah/yeah-product.el
+@@ -25,7 +25,7 @@
+ (require 'yeah-input)
+ (require 'yeah-journal)
+ (require 'yeah-layout)
+-(require 'yeah-type-scale)
++(require 'yeah-look)
+ (require 'yeah-skill)
+ (require 'yeah-org)
+ (require 'yeah-result)
+@@ -260,6 +260,7 @@
+                               failure)))))
+       scoped)))
+ 
++;;;###autoload
+ (defun yeah-product-human-answerer (request)
+   "Answer REQUEST through a one-key approval of the person.
+ This is the answerer of the attached placement: the run lives in the
+@@ -617,8 +618,21 @@
+                              (when (buffer-live-p (yeah-journal-buffer journal))
+                                (with-current-buffer
+                                    (yeah-journal-buffer journal)
+-                                 (yeah-product--note-beat)
+-                                 (yeah-product--refresh)))))))
++                                 ;; A hidden frame does no work: the OS
++                                 ;; froze the process in the background.
++                                 ;; An error in one beat is swallowed --
++                                 ;; the error bell of the walk of
++                                 ;; 2026-12-21 rang every half second
++                                 ;; after the app closed, and only a
++                                 ;; force stop silenced it.
++                                 (unless (eq (frame-visible-p
++                                              (selected-frame))
++                                             'icon)
++                                   (condition-case nil
++                                       (progn
++                                         (yeah-product--note-beat)
++                                         (yeah-product--refresh))
++                                     (error nil)))))))))
+         ;; A fresh session has nothing to read yet: the composer is the
+         ;; first screen.  A resumed session opens the transcript the
+         ;; person left -- and an explicit COMPOSE opens the input over
+@@ -735,5 +749,10 @@
+   (interactive)
+   (yeah-doctor-ui-open))
+ 
++;; The dress of the mode line is this bundle's own: the kernel keeps
++;; its pulse plain (the owner's decision of 2026-12-24), and the
++;; product of the phone raises the dress beside the pulse it renders.
++(yeah-look-enable)
++
+ (provide 'yeah-product)
+ ;;; yeah-product.el ends here

@@ -35,7 +35,7 @@ cell carries the whole menu-item: (permission menu-item LABEL COMMAND)."
 (condition-case err
     (progn
       ;; the queue fakes are the contract: the layer reads the count
-      ;; and the raise road, it never owns them
+      ;; and the road of the queue, it never owns them
       (cl-letf (((symbol-function 'yeah-approval-ui-count) (lambda () 1))
                 ((symbol-function 'yeah-approval-ui-raise) #'ignore)
                 ((symbol-function 'yeah-touch--icon) (lambda (_name) nil)))
@@ -54,12 +54,19 @@ cell carries the whole menu-item: (permission menu-item LABEL COMMAND)."
                    (cdr map))))
         (cl-letf (((symbol-function 'yeah-approval-ui-count) (lambda () 2))
                   ((symbol-function 'yeah-approval-ui-raise) #'ignore)
+                  ((symbol-function 'yeah-approval-ui-pick) #'ignore)
                   ((symbol-function 'yeah-touch--icon) (lambda (_name) nil)))
           (let* ((map (yeah-touch--build-tool-bar-map))
                  (cell (check-permission-toolbar--cell map))
                  (label (check-permission-toolbar--label cell)))
             (unless (equal label "Разрешение ·2")
-              (error "the label lost the count: %S" label))))
+              (error "the label lost the count: %S" label))
+            ;; more than one question opens the list the person picks
+            ;; from; one question takes the view
+            (unless (eq (check-permission-toolbar--command cell)
+                        'yeah-approval-ui-pick)
+              (error "a queue of two must open the list: %S"
+                     (check-permission-toolbar--command cell)))))
         (cl-letf (((symbol-function 'yeah-approval-ui-count) (lambda () 0)))
           (let ((map (yeah-touch--build-tool-bar-map)))
             (when (check-permission-toolbar--cell map)

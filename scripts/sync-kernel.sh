@@ -10,15 +10,22 @@
 #
 # Modes:
 #   (default)  apply: copy the projection from the parent's lib/,
-#              regenerate MANIFEST.sha256, write KERNEL.sha, and
-#              report the drift of every fork
+#              re-record every fork's drift as its patch under
+#              forks/, regenerate MANIFEST.sha256, write KERNEL.sha,
+#              and report the drift of every fork
 #   --check    verify: the projection is byte-identical at the
 #              recorded SHA, the exception lists are consistent,
-#              and no unexpected kernel file rides in the payload
+#              no unexpected kernel file rides in the payload, and
+#              every fork's drift is exactly its recorded patch --
+#              a fork whose patch no longer matches makes the check
+#              red until the carry is re-recorded on purpose
 #
 # The parent repository: YEAH_REPO (default $HOME/Projects/yeah).
 # Exit codes: 0 pass, 1 fail, 2 blocked/input error.
 set -u
+
+tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/sync-kernel.XXXXXX")"
+trap 'rm -rf "$tmpdir"' EXIT
 
 root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 parent="${YEAH_REPO:-$HOME/Projects/yeah}"
@@ -97,12 +104,33 @@ apply_sync() {
       printf 'kernel: removed %s (gone from the parent)\n' "$name"
     fi
   done
+  record_patches "$sha"
   (cd "$payload_root" && find . -type f ! -name MANIFEST.sha256 -print0 \
      | sort -z | xargs -0 sha256sum) > "$payload_root/MANIFEST.sha256"
   printf '%s\n' "$sha" > "$kernel_sha_file"
   echo "kernel: projection applied at parent $sha"
   fork_drift
-  echo "kernel: review the fork drift before you commit"
+  echo "kernel: the drift of every fork is recorded under forks/; review it before you commit"
+}
+
+# fork_patch REPO SHA FORK -- the recorded shape of a fork's drift:
+# one unified diff, fixed labels, no timestamps.  The same function
+# answers apply and check, so there is one behavior of the drift.
+fork_patch() {
+  local repo="$1" sha="$2" fork="$3"
+  git -C "$repo" show "$sha:lib/$fork" > "$tmpdir/parent-$fork" 2>/dev/null || return 2
+  diff -u --label "lib/$fork" --label "payload/yeah-mobile/yeah/$fork" \
+       "$tmpdir/parent-$fork" "$payload/$fork" || true
+}
+
+record_patches() {
+  local sha="$1" fork
+  mkdir -p "$root/forks"
+  for fork in $forks; do
+    fork_patch "$parent" "$sha" "$fork" > "$root/forks/$fork.patch"
+    printf 'kernel: recorded forks/%s.patch (%s changed lines)\n' \
+           "$fork" "$(grep -c '^[+-]' "$root/forks/$fork.patch")"
+  done
 }
 
 check_sync() {
@@ -153,6 +181,15 @@ check_sync() {
   for fork in $forks; do
     if [ ! -f "$payload/$fork" ]; then
       echo "kernel: the fork list names $fork, but the payload lacks it" >&2
+      failed=1
+      continue
+    fi
+    fork_patch "$parent" "$sha" "$fork" > "$tmpdir/live-$fork.patch"
+    if [ ! -f "$root/forks/$fork.patch" ]; then
+      echo "kernel: $fork carries drift with no recorded patch (forks/$fork.patch is missing); run sync-kernel.sh to record the carry" >&2
+      failed=1
+    elif ! cmp -s "$tmpdir/live-$fork.patch" "$root/forks/$fork.patch"; then
+      echo "kernel: $fork's drift no longer matches forks/$fork.patch -- the carry must be re-recorded on purpose" >&2
       failed=1
     fi
   done

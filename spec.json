@@ -364,7 +364,7 @@
     },
     {
       "id": "the-bar-carries-the-waiting-question",
-      "text": "every tool bar of the phone and the journal strip carry the Разрешение button while the kernel holds a waiting question: the button stands first and ships its own icon, the count rides the label in the bar and in the strip, the tap walks the kernel's raise road, the answer buttons of the approval view wear the touch stage, an empty queue carries no button, and the default bar of a foreign screen learns the change only when the queue crosses",
+      "text": "every tool bar of the phone and the journal strip carry the Разрешение button while the kernel holds a waiting question: the button stands first and ships its own icon, the count rides the label in the bar and in the strip, the tap walks the kernel's roads -- one question raises its view, more than one opens the list the person picks from -- and the strip's button blinks with the kernel's blink phase while a question waits, the answer buttons of the approval view wear the touch stage, an empty queue carries no button, and the default bar of a foreign screen learns the change only when the queue crosses",
       "scope": [ "payload/", "scripts/", "branding/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
@@ -378,7 +378,7 @@
           "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-permission-toolbar.el"
         }
       ],
-      "falsifier": "the bar misses the button while a question waits, the label loses the count, an empty queue carries the button, or the default bar of a foreign screen never learns the change",
+      "falsifier": "the bar misses the button while a question waits, the label loses the count, a queue of two raises instead of opening the list, an empty queue carries the button, or the default bar of a foreign screen never learns the change",
       "register": "fact",
       "control": "sed -i \"/yeah-touch--add-permission-item map/d\" payload/yeah-mobile/yeah/yeah-touch.el",
       "catches": null,
