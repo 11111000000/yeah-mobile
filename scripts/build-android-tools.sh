@@ -187,7 +187,7 @@ if [ ! -x "$TOOLS/bin/ssh" ] || ! file "$TOOLS/bin/ssh" | grep -q "ARM aarch64";
      --with-zlib="$TOOLS" \
      --without-pam --without-libedit --without-openssl-header-check \
      --disable-strip \
-     ac_cv_func_bcopy=yes ac_cv_func_bzero=yes \\
+     ac_cv_func_bcopy=yes ac_cv_func_bzero=yes \
      ac_cv_header_ifaddrs_h=no >/dev/null &&
    # getrrsetbyname.o is the compat RRset lookup over the internals of
    # BIND's resolver, which bionic does not expose; ssh calls it only
