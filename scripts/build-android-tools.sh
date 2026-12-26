@@ -131,6 +131,10 @@ if [ ! -x "$TOOLS/bin/ssh" ] || ! file "$TOOLS/bin/ssh" | grep -q "ARM aarch64";
 # compiles, answers no for __sentinel__, and its defines.h then makes the
 # keyword an empty macro; bionic uses the attribute in unistd.h.  clang
 # carries the attribute: the cflags say so.
+# bionic implements bcopy and bzero as inline functions behind macros,
+# without a symbol in libc: the link test of configure answers no, and
+# the compat copies of openssh then collide with the macros.  The two
+# answers are given to configure by hand; the functions are there.
 # a tree configured for another host keeps its objects: clean it first
   (cd "$SRC/openssh-$SSH_V" && make distclean >/dev/null 2>&1) || true
   (cd "$SRC/openssh-$SSH_V" &&
@@ -140,7 +144,8 @@ if [ ! -x "$TOOLS/bin/ssh" ] || ! file "$TOOLS/bin/ssh" | grep -q "ARM aarch64";
      --with-ssl-dir="$TOOLS" \
      --with-zlib="$TOOLS" \
      --without-pam --without-libedit --without-openssl-header-check \
-     --disable-strip >/dev/null &&
+     --disable-strip \
+     ac_cv_func_bcopy=yes ac_cv_func_bzero=yes >/dev/null &&
    make -j4 ssh scp ssh-keygen >/dev/null)
   for b in ssh scp ssh-keygen; do "$STRIP" "$SRC/openssh-$SSH_V/$b"; cp "$SRC/openssh-$SSH_V/$b" "$TOOLS/bin/"; done
   echo "tools: openssh built"
