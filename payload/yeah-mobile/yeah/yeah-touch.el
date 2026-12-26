@@ -362,15 +362,19 @@ person knows the answer they give is not the last one the run needs."
   "Add the permission button to MAP when a question waits.
 The journal may be closed while a question waits, so the button
 belongs in the bar of every screen, not only the agent's own.  The
-tap walks the kernel's raise road: the oldest question takes the
-view (the walk of 2026-12-24 lost the oldest question exactly
-because a second one replaced it).  No icon is shipped for it yet,
-so the item stays textual -- a text button is the one shape every
-renderer draws."
+tap walks the road the queue names: one question takes the view (the
+walk of 2026-12-24 lost the oldest question exactly because a second
+one replaced it), more than one opens the list the person picks
+from -- the picker the owner asked for beside the one-line question
+(PLAN §17.1 item 18).  No icon is shipped for it yet, so the item
+stays textual -- a text button is the one shape every renderer
+draws."
   (when (> (yeah-touch--permission-count) 0)
     (yeah-touch--tool-bar-item map [permission]
                                (yeah-touch--permission-label)
-                               #'yeah-approval-ui-raise
+                               (if (> (yeah-touch--permission-count) 1)
+                                   #'yeah-approval-ui-pick
+                                 #'yeah-approval-ui-raise)
                                (yeah-touch--icon "yeah-permission"))))
 
 (defun yeah-touch--tool-bar-item (map key label command icon)
@@ -596,10 +600,12 @@ stayed invisible on the phone (the walks of 2026-12-21, v0.41 and
 v0.42).  «Назад» is the screen history (winner-undo); «Меню» opens
 the tappable menu of the journal commands.")
 
-(defun yeah-touch--header-button (label command)
-  "Return the header-line segment LABEL that runs COMMAND on a tap."
+(defun yeah-touch--header-button (label command &optional face)
+  "Return the header-line segment LABEL that runs COMMAND on a tap.
+FACE, when given, dresses this one button -- the blink of the
+waiting question paints it quiet and bright without a second timer."
   (propertize (concat " " label " ")
-              'face 'yeah-touch-button
+              'face (or face 'yeah-touch-button)
               'mouse-face 'highlight
               'keymap (let ((map (make-sparse-keymap)))
                         (define-key map [header-line mouse-1] command)
@@ -839,10 +845,7 @@ override the default and are never seen here."
                (derived-mode-p 'yeah-journal-mode))
           (concat
            (when (> (yeah-touch--permission-count) 0)
-             (concat (yeah-touch--header-button
-                      (yeah-touch--permission-label)
-                      #'yeah-approval-ui-raise)
-                     " "))
+             (concat (yeah-touch--permission-button) " "))
            (mapconcat
             (lambda (pair)
               (yeah-touch--header-button (car pair) (cdr pair)))
@@ -851,6 +854,23 @@ override the default and are never seen here."
            (yeah-touch--close-button #'yeah-splash-show nil 5))
         "")
     (error "")))
+
+(defun yeah-touch--permission-button ()
+  "Return the strip's permission button.
+The label blinks while a question waits: the kernel's blink phase
+paints the button bright and quiet -- the kernel's blink tick
+already asks every journal to redraw its lines, so the strip pays
+no second timer of its own (PLAN §18 T4.7).  The tap walks the road
+the queue names: one question takes the view, more than one opens
+the list the person picks from."
+  (yeah-touch--header-button
+   (yeah-touch--permission-label)
+   (if (> (yeah-touch--permission-count) 1)
+       #'yeah-approval-ui-pick
+     #'yeah-approval-ui-raise)
+   (if (and (boundp 'yeah-approval-ui--blink) yeah-approval-ui--blink)
+       'yeah-touch-button
+     '(:inherit yeah-touch-button :foreground "grey50"))))
 
 (defconst yeah-touch--qwerty-cyrillic
   '((?й . "q") (?ц . "w") (?у . "e") (?к . "r") (?е . "t") (?н . "y")
