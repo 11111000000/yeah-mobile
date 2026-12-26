@@ -140,7 +140,7 @@ cbc26c825388c9e5f94f668d366ef0d0c72567a871a4dc8377dc1c60c12578eb  ./yeah/yeah-se
 3ceb301a3d7ca2701961c8e3bdcde56b2c1ac94def2e02fbfcee6e966ed3a2dd  ./yeah/yeah-shell.el
 518612133b4ae1e0b60d4d43fa67d9efed7603aba5b8f82f97112df987231ae6  ./yeah/yeah-sidebar.el
 70d64755a1a850c885b2b97dbca287117a2545a86d4f23f31c9eae440db8615a  ./yeah/yeah-skill.el
-41449dddec488d3d26bc5597d1e071223d05ba65caed2f737368bf6a519f9cc8  ./yeah/yeah-splash.el
+1a922d86b824dc61a6470083fe3aa5e26cc799a071c0ef91d40a59f1c0ea2f52  ./yeah/yeah-splash.el
 3ca91ab65dc2e9103c4e54a45e05f68ee2c6739c3e98de1f21a92b365969e859  ./yeah/yeah-state-diagram.el
 0ecde0a651303cff1b3bd6c2298fcea4d05d6fd01faf8d0c784f3be3c70781b9  ./yeah/yeah-state.el
 ae180a81ce54d24ffa4798955ab1d7ab05357641ca781d39ec1ef8ab73e5ff1e  ./yeah/yeah-subagent.el

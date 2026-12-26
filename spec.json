@@ -565,6 +565,29 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-theme-line-is-replaced-whole",
+      "text": "the theme toggle replaces the whole active load-theme line in settings.el, so no old tail or extra closing parenthesis remains",
+      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "high",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-settings-theme.el"
+        }
+      ],
+      "falsifier": "the theme toggle leaves the tail of the previous load-theme form and settings.el stops reading with Invalid read syntax: ) at column 47",
+      "register": "fact",
+      "control": "python3 -c 'p=\"payload/yeah-mobile/yeah/yeah-splash.el\"; s=open(p).read(); s=s.replace(\"\\\"^(load-theme .*)$\\\"\", \"\\\"^(load-theme \\\"\"); open(p,\"w\").write(s)'",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }
