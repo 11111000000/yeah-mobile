@@ -9,12 +9,18 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## v0.63 — 2026-12-26
+## v0.64 — 2026-12-26
 
 - The mode line tells the truth about a run that is gone: a question the run left behind — by Stop, by a cancel, by the death of the app — no longer keeps the journal reading `awaiting-approval` forever. The kernel now settles every unanswered question at the word that ends the run, and a session that is opened after its app died is marked so before the first screen is drawn. The spinner and its clock live while a question genuinely waits.
 - The journal of the phone carries the kernel's appearance waves at last: the prose reads in the Fira pitch with its headings, quotations and code, the lines breathe, and the composer, the session list and the sidebar wear the families the kernel shipped — the six forked files were carried onto the current kernel instead of drifting beside it, and every fork's drift is now a recorded patch that the kernel sync refuses to break silently.
 - The «Разрешение» button walks the road the queue names: one question takes its view, more than one opens the list of every question the person still owes. The strip's button blinks with the kernel's blink phase while a question waits — no second timer of its own.
 - The mode line keeps the kernel's grants word and its blink; the dress falls back to the plain pulse whole.
+- The first window answers with the brand: the boot preloader covers the cold start with the logo until Emacs draws.
+- The finger gets arrows: while a scroll runs, the edge arrows show at the far edge, a tap rides to the beginning or the end, and any other gesture hides them again.
+- The stylus slide answers the pressed header button instead of the one the finger rested on.
+- A pick in the sidebar opens the session's journal instead of nothing.
+- The theme line in settings is replaced whole: the prefix edit glued new words to the old ones.
+- The symbols of the journals ship in the APK: the typographic dashes and arrows draw from the bundled set, not from the device's fallback.
 - Installs as a regular update over v0.62 — the key and the sessions stay.
 
 ## v0.62 — 2026-12-26
