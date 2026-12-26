@@ -9,6 +9,12 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.66 — 2026-12-26
+
+- The journal of the phone carries the surfaces of its kernel: the ux polish of the session surfaces — `w` copies the body of the section at point, and the session surfaces read the way the kernel's own do (i260–i263).
+- The agent inside rides the kernel at dba573e (i260–i269): the handoff survives the spent budget, the walk of the screens walks its service again, and lib passes checkdoc whole.
+- Installs as a regular update over v0.65 — the key and the sessions stay. If the installer calls the package broken, download again over the direct link: a truncated download is the usual cause, and the sha256 on the site must match.
+
 ## v0.65 — 2026-12-26
 
 - The phone starts again: the init the app writes at every start carried a stray closing paren (v0.64 answered «Invalid read syntax: ")", 18, 46» and died before Emacs read anything), the paren is gone, and the build now reads the generated init itself — an init the reader refuses refuses the build.
