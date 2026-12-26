@@ -96,6 +96,17 @@ grep -q custom-package "$SRC/java/Makefile.in" || \
   sed -i 's|$(AAPT) p -I "$(ANDROID_JAR)" -F $@|$(AAPT) p -I "$(ANDROID_JAR)" -F $@ --custom-package org.gnu.emacs|; s|-J $(dir $@) -M AndroidManifest.xml|--custom-package org.gnu.emacs -J $(dir $@) -M AndroidManifest.xml|' \
   "$SRC/java/Makefile.in"
 
+# The noninteractive child Emacs asks ActivityThread for its package by
+# the stock name in three places (EmacsNoninteractive.main; the run of
+# 2026-12-26 14:43 answered «getPackageInfo returned NULL» on every
+# start), and this distribution is installed as org.yeah.mobile.  The
+# three constants follow the manifest rename; the loadClass literal
+# keeps the Java package -- --custom-package compiles the classes as
+# org.gnu.emacs.
+grep -q '"org\.yeah\.mobile",' "$SRC/java/org/gnu/emacs/EmacsNoninteractive.java" || \
+  sed -i 's/"org\.gnu\.emacs",/"org.yeah.mobile",/g' \
+    "$SRC/java/org/gnu/emacs/EmacsNoninteractive.java"
+
 cat > "$SRC/java/res/drawable/emacs_foreground.xml" <<'ICON'
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
   android:width="108dp" android:height="108dp"
