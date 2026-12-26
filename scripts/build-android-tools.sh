@@ -162,6 +162,28 @@ new = ("#if defined(__ANDROID__)\n"
 open(path, "w").write(src.replace(old, new, 1))
 PYZ
 fi
+# getrrsetbyname.c is openssh's own RRset lookup over the internals of
+# BIND's resolver, which bionic does not expose.  A stub answers in its
+# place: the lookup fails, and ssh never calls it here, so DNS host-key
+# records (SSHFP) are not verified on the phone.
+cat > "$SRC/openssh-$SSH_V/openbsd-compat/getrrsetbyname-android.c" <<'STUB'
+/* Android: no resolver internals for openssh's RRset lookup. */
+#include "includes.h"
+#include "getrrsetbyname.h"
+
+int
+getrrsetbyname(const char *hostname, unsigned int rdclass, unsigned int rdtype,
+    unsigned int flags, struct rrsetinfo **res)
+{
+	return ERRSET_FAIL;
+}
+
+void
+freerrset(struct rrsetinfo *rrset)
+{
+	/* nothing is ever allocated: nothing to free */
+}
+STUB
 # The guard reads the installed tool, not the source tree: a checkout
 # that built ssh for the host (no cross compiler) holds an executable
 # named ssh and would keep the x86-64 binary forever.
@@ -189,12 +211,11 @@ if [ ! -x "$TOOLS/bin/ssh" ] || ! file "$TOOLS/bin/ssh" | grep -q "ARM aarch64";
      --disable-strip \
      ac_cv_func_bcopy=yes ac_cv_func_bzero=yes \
      ac_cv_header_ifaddrs_h=no >/dev/null &&
-   # getrrsetbyname.o is the compat RRset lookup over the internals of
-   # BIND's resolver, which bionic does not expose; ssh calls it only
-   # under HAVE_GETRRSETBYNAME, a name configure leaves undefined here,
-   # so DNS host-key records (SSHFP) are not verified on the phone and
-   # the object is not built.
-   sed -i '/^[[:space:]]*getrrsetbyname\.o[[:space:]]*\\$/d' openbsd-compat/Makefile &&
+   # The stub takes the place of the RRset lookup openssh wrote for
+   # BIND's resolver: ssh links dns.o, which calls the lookup, and calls
+   # it itself only under HAVE_GETRRSETBYNAME, a name configure leaves
+   # undefined here.
+   sed -i 's/^\([[:space:]]*\)getrrsetbyname\.o[[:space:]]*\\$/\1getrrsetbyname-android.o \\/' openbsd-compat/Makefile &&
    make -j4 ssh scp ssh-keygen >/dev/null)
   for b in ssh scp ssh-keygen; do "$STRIP" "$SRC/openssh-$SSH_V/$b"; cp "$SRC/openssh-$SSH_V/$b" "$TOOLS/bin/"; done
   echo "tools: openssh built"
