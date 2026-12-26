@@ -4,11 +4,11 @@
     "text": "Yeah Mobile: a private Android distribution of Emacs with bundled POSIX tools, TLS and the Yeah agent preinstalled",
     "scope": [
       "build/", "install/", "waves/", "PLAN.md", "scripts/", "artifacts/",
-      "patches/", "payload/"
+      "patches/", "payload/", "branding/"
     ],
     "by": "p.b.kosov@yandex.ru",
-    "at": 1797618373,
-    "reason": "the payload update is part of the aim: the update pins a release and verifies the manifest, so the standing aim must cover the payload surface"
+    "at": 1798286681,
+    "reason": "branding is the APK's own source: the symbol fonts ship in the APK, and a claim that watches them cannot reach them from a scope that does not name branding (measured 2026-12-26: the isolated copy omitted branding and the new claim answered inconclusive with control_reach nothing)"
   },
   "claims": [
     {
@@ -628,6 +628,26 @@
       "falsifier": "the check stays green on an apk whose EmacsNoninteractive still passes org.gnu.emacs to ActivityThread.getPackageInfo, on a built tree that keeps a stock constant or loses the loadClass literal, or without any apk at hand",
       "register": "fact",
       "control": null,
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-symbols-of-the-journals-ship",
+      "text": "every glyph the journals and the interface actually carry — ✓ ✗ ❌ ✅ ⚠ №, the Braille spinner of the live view, the arrows ⇒ ⇄, the math ⌈ ⌋ ∝ and the emoji — is drawn by a font the APK ships; the walk of 2026-12-24 measured ❌ ✅ and the spinner as glyphless hex boxes",
+      "scope": [ "scripts/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        { "kind": "verifier", "spec": "bash scripts/check-symbol-fonts.sh" }
+      ],
+      "falsifier": "the check stays green while a shipped font lacks ✔ ✗ ⚠, a Braille spinner frame, ❌ ✅ or the emoji, or the build no longer copies branding/fonts into the APK",
+      "register": "fact",
+      "control": "mv branding/fonts/NotoSansMath-Regular.ttf branding/fonts/.NotoSansMath-Regular.ttf.hidden",
       "catches": null,
       "control_twin": null,
       "waiver": null
