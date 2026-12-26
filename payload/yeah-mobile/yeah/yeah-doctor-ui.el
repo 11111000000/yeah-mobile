@@ -226,24 +226,17 @@ Each check has `:name', `:status', `:detail' and optional `:action'."
            (if (or (featurep 'nerd-icons) (locate-library "nerd-icons"))
                "Optional nerd-icons are available"
              "Text labels will be used; nerd-icons is optional"))
-      ;; the walk of 2026-12-21 drew a tool bar with no buttons at
-      ;; all, and the walk of 2026-12-22 killed the whole report with
-      ;; «Symbol's value as variable is void: items»: the let* closed
-      ;; before the frame probe read the counter.  Both probes ride
-      ;; in one scope now, and the «Tool bar» line answers the native
-      ;; bar -- the custom panel of v0.41 is gone, and a probe that
-      ;; looks for it cries wolf forever.
       (let* ((map (default-value 'tool-bar-map))
              (items 0))
         (when (keymapp map)
           (map-keymap (lambda (_e _b) (setq items (1+ items))) map))
         (add "Touch activation"
-           (if (and (boundp 'yeah-touch--errors) yeah-touch--errors)
-               :warning
-             :ok)
-           (if (and (boundp 'yeah-touch--errors) yeah-touch--errors)
-               (mapconcat #'identity (reverse yeah-touch--errors) " | ")
-             "Every activation step ran clean"))
+             (if (and (boundp 'yeah-touch--errors) yeah-touch--errors)
+                 :warning
+               :ok)
+             (if (and (boundp 'yeah-touch--errors) yeah-touch--errors)
+                 (mapconcat #'identity (reverse yeah-touch--errors) " | ")
+               "Every activation step ran clean"))
         (let ((native-on (and (boundp 'tool-bar-mode) tool-bar-mode)))
           (add "Tool bar"
                (if (and native-on (> items 0)) :ok :action)
@@ -260,10 +253,7 @@ Each check has `:name', `:status', `:detail' and optional `:action'."
                      (or (frame-parameter nil 'tool-bar-position) "default")
                      (or (frame-parameter nil 'tool-bar-lines) 0)
                      items)
-             "The probe of 2026-12-21: lines 0 with mode on means the
-frame holds no tool-bar window at all -- the port's rendering side;
-lines above 0 with an empty screen name a draw that never reaches
-the pixels"))
+             "The probe of 2026-12-21: lines 0 with mode on means the frame holds no tool-bar window at all -- the port's rendering side; lines above 0 with an empty screen name a draw that never reaches the pixels"))
       (add "Debrief"
            :ok
            "M-x yeah-debrief reports recent errors and stalls as one copyable report")
@@ -310,7 +300,8 @@ CHECKS are the diagnostics that were run."
 (define-derived-mode yeah-doctor-ui-mode special-mode "Yeah-Doctor"
   "Show Yeah's local diagnostics."
   (setq-local buffer-read-only t)
-  (visual-line-mode 1))
+  (visual-line-mode 1)
+  (yeah-faces-adopt))
 
 ;;;###autoload
 (defun yeah-doctor-ui-open ()
@@ -322,11 +313,7 @@ CHECKS are the diagnostics that were run."
       (let ((inhibit-read-only t))
         (erase-buffer)
         (insert (yeah-doctor-ui--render checks)))
-      (goto-char (point-min))
-      (setq-local header-line-format
-                  (concat "Yeah Doctor"
-                          (yeah-touch--close-button
-                           #'quit-window nil 5))))
+      (goto-char (point-min)))
     ;; the report is read whole: it takes the main window instead of
     ;; sharing it with scratch -- on a 24-row terminal the bottom
     ;; window showed three checks of eleven

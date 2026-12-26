@@ -1,0 +1,100 @@
+--- lib/yeah-doctor-ui.el
++++ payload/yeah-mobile/yeah/yeah-doctor-ui.el
+@@ -192,26 +192,68 @@
+                (plist-get report :detail)
+                (and (not (eq (plist-get report :status) :ok))
+                     "Choose a writable data directory"))))
+-      (add "Service Emacs"
+-           (if (and (file-executable-p yeah-service-emacs)
+-                    (fboundp 'make-network-process))
+-               :ok :action)
+-           (if (file-executable-p yeah-service-emacs)
+-               (format "%s is executable" yeah-service-emacs)
+-             "No executable service Emacs was found")
+-           (unless (and (file-executable-p yeah-service-emacs)
+-                        (fboundp 'make-network-process))
+-             "Set yeah-service-emacs or install Emacs 30.2"))
+-      (let ((report (yeah-doctor-ui--cgroup-report)))
+-        (add "Cgroup memory"
+-             (plist-get report :status)
+-             (plist-get report :detail)
+-             (plist-get report :action)))
++      (if (featurep 'android)
++          ;; The Android image carries one Emacs, and the placement of
++          ;; the phone is the attached one: there is no second Emacs to
++          ;; find, and naming its absence as an action confused the
++          ;; doctor of the live run of 2026-12-19.
++          (add "Service Emacs"
++               :na
++               "Attached placement: no service Emacs applies on Android")
++        (add "Service Emacs"
++             (if (and (file-executable-p yeah-service-emacs)
++                      (fboundp 'make-network-process))
++                 :ok :action)
++             (if (file-executable-p yeah-service-emacs)
++                 (format "%s is executable" yeah-service-emacs)
++               "No executable service Emacs was found")
++             (unless (and (file-executable-p yeah-service-emacs)
++                          (fboundp 'make-network-process))
++               "Set yeah-service-emacs or install Emacs 30.2")))
++      (if (featurep 'android)
++          ;; Android exposes no cgroup of the process: the memory of the
++          ;; app is the OS's business, and the check has no file to read.
++          (add "Cgroup memory"
++               :na
++               "Android manages the memory of the app; no cgroup is exposed")
++        (let ((report (yeah-doctor-ui--cgroup-report)))
++          (add "Cgroup memory"
++               (plist-get report :status)
++               (plist-get report :detail)
++               (plist-get report :action))))
+       (add "Icons"
+            :ok
+            (if (or (featurep 'nerd-icons) (locate-library "nerd-icons"))
+                "Optional nerd-icons are available"
+              "Text labels will be used; nerd-icons is optional"))
++      (let* ((map (default-value 'tool-bar-map))
++             (items 0))
++        (when (keymapp map)
++          (map-keymap (lambda (_e _b) (setq items (1+ items))) map))
++        (add "Touch activation"
++             (if (and (boundp 'yeah-touch--errors) yeah-touch--errors)
++                 :warning
++               :ok)
++             (if (and (boundp 'yeah-touch--errors) yeah-touch--errors)
++                 (mapconcat #'identity (reverse yeah-touch--errors) " | ")
++               "Every activation step ran clean"))
++        (let ((native-on (and (boundp 'tool-bar-mode) tool-bar-mode)))
++          (add "Tool bar"
++               (if (and native-on (> items 0)) :ok :action)
++               (format "mode %s · map items %d"
++                       (if native-on "on" "off") items)
++               (and (not (and native-on (> items 0)))
++                    "The native bar needs its mode on and a map with items")))
++        (add "Tool bar frame"
++             (if (> (or (frame-parameter nil 'tool-bar-lines) 0) 0)
++                 :ok :action)
++             (format "mode %s · position %s · frame lines %s · map items %s"
++                     (if (and (boundp 'tool-bar-mode) tool-bar-mode)
++                         "on" "off")
++                     (or (frame-parameter nil 'tool-bar-position) "default")
++                     (or (frame-parameter nil 'tool-bar-lines) 0)
++                     items)
++             "The probe of 2026-12-21: lines 0 with mode on means the frame holds no tool-bar window at all -- the port's rendering side; lines above 0 with an empty screen name a draw that never reaches the pixels"))
+       (add "Debrief"
+            :ok
+            "M-x yeah-debrief reports recent errors and stalls as one copyable report")
+@@ -239,8 +281,11 @@
+              (label (yeah-doctor-ui--status-label status))
+              (action (plist-get check :action)))
+         (concat
+-         (propertize (format "%-14s" (car label)) 'face (cdr label))
+-         (format " %s\n" (plist-get check :name))
++         ;; The text leads and the verdict follows: the walk of
++         ;; 2026-12-21 read the status before it knew which check
++         ;; the status was about.
++         (format "%s\n" (plist-get check :name))
++         (propertize (format "  — %s\n" (car label)) 'face (cdr label))
+          (format "  %s\n" (plist-get check :detail))
+          (when action
+            (format "  Next: %s\n" action))

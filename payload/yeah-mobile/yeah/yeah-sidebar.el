@@ -75,9 +75,10 @@ first, so the position rides in the event."
     (require 'yeah-product nil t)
     (if (fboundp 'yeah-product-open)
         ;; The pick of a session is a request for its journal: the
-        ;; transcript is the thing the person chose to see.  A fresh
-        ;; session still opens its first composer; a resumed session
-        ;; does not bury the journal under an input pane.
+        ;; transcript is the thing the person chose to see, and a
+        ;; resumed session does not bury the journal under an input
+        ;; pane -- the phone's own walk of 2026-12-23, held by
+        ;; check-user-paths (the kernel's i198 is the desktop's road).
         (yeah-product-open yeah-sidebar--root
                            nil nil nil nil nil nil id nil)
       (user-error "No session opener is available"))))
@@ -166,7 +167,7 @@ Return the number of sessions listed."
                      session (equal (plist-get session :id) current)))))
         (when (null sessions)
           (insert "\n")
-         (insert-button
+          (insert-button
            "  Новая сессия  "
            'face '(:inherit yeah-touch-button :height 1.2)
            'mouse-face 'highlight
@@ -315,7 +316,8 @@ profile question through the placement and opens the composer."
               "  "
               (propertize "RET open · g · q"
                           'face 'shadow
-                          'help-echo "RET open · g refresh · q close"))))
+                          'help-echo "RET open · g refresh · q close")))
+  (yeah-faces-adopt))
 
 (provide 'yeah-sidebar)
 ;;; yeah-sidebar.el ends here

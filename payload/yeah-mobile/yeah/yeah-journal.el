@@ -25,8 +25,11 @@
 (require 'yeah-compose)
 (require 'yeah-faces)
 (require 'yeah-layout)
+(require 'yeah-perm)
 (require 'yeah-presentation)
+(require 'yeah-presentation-typography)
 (require 'yeah-mode-line)
+(require 'yeah-approval-ui)
 (require 'yeah-markdown)
 (require 'yeah-sidebar)
 
@@ -78,8 +81,11 @@ It is a display, not a poll: no process is watched and no log is read."
   :type 'boolean
   :group 'yeah-journal)
 
-(defconst yeah-journal--live-states '("running" "pending")
-  "Projection states during which the run is alive on the screen.")
+(defconst yeah-journal--live-states '("running" "pending" "awaiting-approval")
+  "Projection states during which the run is alive on the screen.
+Waiting for the person's answer is alive too: the run is working
+under the question, the clock of the pulse keeps counting, and the
+word of the state blinks until the question is answered.")
 
 (defconst yeah-journal--spinner-frames
   '("⠋" "⠙" "⠹" "⠸" "⠼" "⠴" "⠦" "⠧" "⠇" "⠏")
@@ -199,6 +205,28 @@ under the heading: the prefixes are display-only, and the text a person
 copies keeps its own shape."
   (propertize text 'wrap-prefix "  " 'line-prefix "  "))
 
+(defvar yeah-journal--prose-p nil
+  "Non-nil while the renderer types the prose of a message.
+`yeah-journal--apply-view' binds it around the render of a message of
+the chat view.  The journal view leaves it nil: the audit shows the
+words as they were recorded, in the type they were recorded in.")
+
+(defun yeah-journal--prose (text)
+  "Return the body TEXT of a message with a hanging indent and its type.
+In the chat view the words take the typography of prose
+\(`yeah-presentation-typography'): the pitch, the headings, the
+quotations and the code.  The prefixes are display-only, and the text
+a person copies keeps its own shape."
+  (if (not yeah-journal--prose-p)
+      (yeah-journal--body text)
+    ;; The typography answers a copy, so the prefixes land on the copy
+    ;; and never on the text the projection holds.
+    (let ((body (yeah-presentation-typography-body text)))
+      (add-text-properties 0 (length body)
+                           (list 'wrap-prefix "  " 'line-prefix "  ")
+                           body)
+      body)))
+
 (defun yeah-journal--turn-rule ()
   "Return the dim rule that separates one turn from the next.
 The rule stays ASCII on Android: the system font lacks the
@@ -212,7 +240,7 @@ box-drawing glyph, and a line of tofu is not a rule (the live run of
 The heading carries the icon, the name, the state, the measured
 duration and the count of the lines the result holds; the arguments
 and the result are the body, folded by default in the chat view
-(`TAB' shows them).  The state draws as a chip while
+\(`TAB' shows them).  The state draws as a chip while
 `yeah-presentation-chips' holds, the counter rides on
 `yeah-presentation-counters', the body draws as a block while
 `yeah-presentation-blocks' holds, and a result that is a diff paints
@@ -295,7 +323,7 @@ belongs to the display, not to the record."
       copy)))
 
 (defun yeah-journal--result-count (result)
-  "Return the dim count of the lines RESULT holds, or nil.
+  "Return the dim count of the lines of RESULT, or nil.
 The count is the record's own count: the display truncates a long
 result, the record keeps it whole, and the folded summary says how
 much is behind the fold.  Off with `yeah-presentation-counters'."
@@ -373,14 +401,14 @@ what the truth is."
         (yeah-journal--heading-line 1 'yeah-faces-user-heading 'user "User"
                                     (yeah-journal--clock
                                      (plist-get block :timestamp)))
-        (format "\n%s" (yeah-journal--body
+        (format "\n%s" (yeah-journal--prose
                         (or (plist-get block :text) "")))))
       (:assistant
        (concat
         (yeah-journal--heading-line
          1 'yeah-faces-assistant-heading 'assistant "Yeah"
          (yeah-journal--clock (plist-get block :timestamp)))
-        (format "\n%s" (yeah-journal--body
+        (format "\n%s" (yeah-journal--prose
                         (or (plist-get block :text) "")))))
       (:reasoning
        (concat
@@ -649,7 +677,10 @@ FOLD hides the body of the machinery heading that begins it."
               (goto-char start)
               (insert text)
               (when fontify
-                (yeah-markdown-fontify-region start (point)))
+                (yeah-markdown-fontify-region start (point))
+                ;; The adapter painted last; a heading this journal
+                ;; typed keeps its own height.
+                (yeah-presentation-typography-settle-region start (point)))
               (when fold
                 (yeah-journal--fold-machinery start (point)))
               (set-marker start-marker start)
@@ -683,7 +714,10 @@ FOLD hides the body of the machinery heading that begins it."
         (let ((start (point)))
           (insert text)
           (when fontify
-            (yeah-markdown-fontify-region start (point)))
+            (yeah-markdown-fontify-region start (point))
+            ;; The adapter painted last; a heading this journal
+            ;; typed keeps its own height.
+            (yeah-presentation-typography-settle-region start (point)))
           (when fold
             (yeah-journal--fold-machinery start (point)))
           (let ((start-marker (copy-marker start))
@@ -706,8 +740,14 @@ report of 2026-12-22 04:41)."
             (eq (yeah-journal--view-level) 'chat))))
     (cl-labels ((apply-block (block index)
                   (let* ((id (yeah-journal--block-id block index))
-                         (text (yeah-journal--render-block block index))
                          (kind (plist-get block :kind))
+                         ;; The chat view types the prose of a message;
+                         ;; the journal view is the audit and types
+                         ;; nothing.
+                         (text (let ((yeah-journal--prose-p
+                                      (and view-chat
+                                           (memq kind '(:user :assistant)))))
+                                 (yeah-journal--render-block block index)))
                          (entry (gethash id (yeah-journal-blocks journal)))
                          (fontify (and yeah-journal-fontify
                                        view-chat
@@ -805,7 +845,13 @@ the run is alive, then the state, the model and the human usage."
            (yeah-journal--spinner-glyph))
          (when (and yeah-journal--spinner-timer
                     yeah-journal--spinner-start)
-           (yeah-journal--spinner-elapsed)))
+           (yeah-journal--spinner-elapsed))
+         (yeah-perm-grants-count)
+         yeah-approval-ui--blink
+         ;; The width composes the line: the metrics stand at the right
+         ;; edge while the person keeps the NANO composition on.
+         (when yeah-presentation-mode-line
+           (yeah-journal--header-width)))
       (yeah-mode-line-plain "journal"))))
 
 (defun yeah-journal--spinner-stop (journal)
@@ -1184,6 +1230,10 @@ narrow window read the text edge to edge."
   (setq-local outline-regexp "^\\*+ ")
   (outline-minor-mode 1)
   (visual-line-mode 1)
+  ;; The lines breathe where the display has pixels to spare.
+  (when-let* ((spacing (yeah-presentation-typography-line-spacing)))
+    (setq-local line-spacing spacing))
+  (yeah-faces-adopt)
   (add-hook 'window-configuration-change-hook
             #'yeah-journal--apply-margins nil t)
   (yeah-journal--apply-margins)

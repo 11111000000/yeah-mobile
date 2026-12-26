@@ -34,7 +34,7 @@
 
 (declare-function nerd-icons-powerline "nerd-icons" (icon-name &rest args))
 (declare-function nerd-icons-set-font "nerd-icons" (&optional font-family frame))
-(declare-function yeah-mode-line--state "yeah-mode-line" (state &optional pending))
+(declare-function yeah-mode-line--state "yeah-mode-line" (state &optional pending blink))
 (declare-function yeah-mode-line--state-face "yeah-mode-line" (state))
 (declare-function yeah-mode-line--usage "yeah-mode-line" (usage))
 
@@ -182,12 +182,21 @@ wired: the dress keeps the road, not only the paint."
     (append (when keymap (list 'keymap keymap))
             (when help (list 'help-echo help)))))
 
-(defun yeah-look--left (state pending glyph elapsed)
-  "Return the left stage of the pulse."
-  (let* ((face (yeah-look--state-stage-face state))
+(defun yeah-look--left (state pending glyph elapsed &optional grants blink)
+  "Return the left stage of the pulse.
+GRANTS and BLINK are the kernel's pulse arguments (wave i242): the
+standing grants the person gave, and the bright phase of the blink
+of a waiting word.  A waiting stage alternates between its live
+stage and the neutral one, the way the kernel's word alternates, so
+the question catches the eye without a second timer."
+  (let* ((face (if (and (eq state 'awaiting-approval) blink)
+                   'yeah-look-stage
+                 (yeah-look--state-stage-face state)))
          (text (concat (when glyph (concat glyph " "))
                        (when elapsed (concat elapsed " "))
-                       (yeah-look--state-text state pending))))
+                       (yeah-look--state-text state pending)
+                       (when (and (numberp grants) (> grants 0))
+                         (concat " · grant·" (number-to-string grants))))))
     (list (yeah-look--stage text face (yeah-look--state-props state pending))
           (yeah-look--cap-right face))))
 
@@ -199,7 +208,7 @@ wired: the dress keeps the road, not only the paint."
         (concat model " · " usage)
       usage)))
 
-(defun yeah-look--compose (view &optional glyph elapsed)
+(defun yeah-look--compose (view &optional glyph elapsed grants blink)
   "Return the dressed mode-line format of a journal VIEW, or nil."
   (when yeah-look-dressed
     (let* ((status (or (plist-get view :status) '()))
@@ -209,7 +218,7 @@ wired: the dress keeps the road, not only the paint."
            (model (plist-get session :model))
            (usage (yeah-mode-line--usage (plist-get view :usage)))
            (width (max 20 (window-width)))
-           (left (yeah-look--left state pending glyph elapsed))
+           (left (yeah-look--left state pending glyph elapsed grants blink))
            (right-text (yeah-look--right-text model usage))
            (right (list (yeah-look--cap-left 'yeah-look-stage)
                         (yeah-look--stage right-text 'yeah-look-stage)))
@@ -223,7 +232,7 @@ wired: the dress keeps the road, not only the paint."
                           (yeah-look--stage right-text 'yeah-look-stage))
               right-width (yeah-look--width right)))
       (when (> (+ left-width right-width) (- width 2))
-        (setq left (yeah-look--left state pending nil nil)
+        (setq left (yeah-look--left state pending nil nil grants blink)
               left-width (yeah-look--width left)))
       ;; The last yield: the stage itself truncates.  The pulse never
       ;; overflows the screen it owes its width to.
@@ -240,10 +249,12 @@ wired: the dress keeps the road, not only the paint."
                           ?\s))
        right))))
 
-(defun yeah-look--journal (orig view &optional glyph elapsed)
-  "Return the dressed mode line of a journal VIEW, or ORIG's pulse."
-  (or (yeah-look--compose view glyph elapsed)
-      (funcall orig view glyph elapsed)))
+(defun yeah-look--journal (orig view &optional glyph elapsed grants blink width)
+  "Return the dressed mode line of a journal VIEW, or ORIG's pulse.
+The dress takes the kernel's whole pulse -- GRANTS, BLINK and WIDTH
+ride with it since the NANO wave -- and falls back to it whole."
+  (or (yeah-look--compose view glyph elapsed grants blink)
+      (funcall orig view glyph elapsed grants blink width)))
 
 (defun yeah-look-enable ()
   "Dress the mode line of every journal of this Emacs."

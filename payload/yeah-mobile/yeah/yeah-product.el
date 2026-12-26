@@ -224,19 +224,40 @@ nothing on this road remembered what the person had granted."
 The scope of the answer is the scope of the carrier of this path: the
 session answer names the rules of the process, the project answer the
 file of the project, and the always answer the file of the user.  A
-refusal and a one-time answer remember nothing.  A rule that cannot be
-written -- a broken file of a carrier -- does not eat the answer: the
-decision still travels, and the message names the rule that was lost."
+refusal and a one-time answer remember nothing.
+
+A rule that cannot be written does not eat the answer, and does not
+pretend to stand either.  The call runs, and the decision comes back as
+the answer of this call alone -- `once' -- with a reason that names the
+answer the person gave and the rule that was lost.  The journal then
+says what happened.  The first version returned the scoped answer with
+a message on the screen: the record claimed a standing grant that did
+not exist, the message was gone in seconds, and the next call asked
+again for a permission the person believed he had given."
   (if (not (eq (plist-get decision :effect) :allow))
       decision
     (let ((scoped (yeah-approval-scope-decision decision 'session)))
       (when (yeah-approval-remembers-p scoped)
-        (when-let* ((rule (yeah-approval-remember-rule request scoped)))
-          (condition-case err
-              (yeah-perm-rule-store rule 'session #'yeah-perm-rules-add)
-            (error
-             (message "Yeah: the answer was not remembered: %s"
-                      (error-message-string err))))))
+        (when-let* ((rule (yeah-approval-remember-rule request scoped))
+                    (failure
+                     (condition-case err
+                         (progn
+                           (yeah-perm-rule-store rule 'session
+                                                 #'yeah-perm-rules-add)
+                           nil)
+                       (error (error-message-string err)))))
+          (message "Yeah: the answer was not remembered: %s" failure)
+          (setq scoped
+                (list :effect :allow
+                      :reply :once
+                      :scope :once
+                      :reason
+                      (format "the answer %s was not remembered: %s; the call runs once and the next call asks again"
+                              (string-trim (symbol-name
+                                            (or (plist-get scoped :reply)
+                                                :once))
+                                           ":")
+                              failure)))))
       scoped)))
 
 ;;;###autoload
@@ -323,7 +344,7 @@ count changed moved; a session that holds its records stands still."
               (eql count (cdr yeah-product--projection))))))
 
 (defun yeah-product--live-session-buffer (session-id)
-  "Return the live journal buffer that reads SESSION-ID, or nil.
+  "Return the live journal buffer of SESSION-ID, or nil.
 A session is a durable thing with one window: a second open of the
 same session must focus the journal that already reads it, not grow a
 pile of twin buffers whose heartbeats each outlive the tap (the phone
@@ -631,7 +652,8 @@ input, and the input is what opens."
                 :test #'equal)))
 
 (defun yeah-product--compose-on-open-p (session &optional force)
-  "Return non-nil when opening SESSION should start in the composer."
+  "Return non-nil when opening SESSION should start in the composer.
+FORCE non-nil answers yes whatever the switches of the placement say."
   (or force
       ;; The always switch is an explicit decision of the placement:
       ;; it is honored wherever the open runs, batch included.
