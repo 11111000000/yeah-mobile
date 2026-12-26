@@ -11,10 +11,17 @@ writer emits -- every w.println literal of every init writer, Java
 escapes rendered -- and hands it to the Emacs reader: the text must
 read clean to the end and stay paren-balanced.
 
-Usage: check-generated-init.py [PATCH]
+Usage: check-generated-init.py [PATCH] [--apk APK]
 
-Exit 0 -- the generated init parses clean;
-exit 1 -- the reader refuses it (stray paren, unclosed form).
+The patch gate reproduces the text of every init writer and hands it
+to the Emacs reader.  The APK gate reads classes.dex of the packaged
+artifact and ties the artifact to the patch: every literal the writer
+emits must ride in the dex -- a stale build/emacs that skipped the
+patch carries the old paren and fails here, not on the phone.
+
+Exit 0 -- the generated init parses clean and the dex answers the
+patch (when --apk is given);
+exit 1 -- the reader refuses the init, or the dex disagrees.
 """
 import os
 import re
@@ -57,9 +64,70 @@ def writers(patch_path):
         yield n, ';;; init.el --- Yeah Mobile startup\n' + '\n'.join(lines) + '\n'
 
 
+def apk_gate(apk_path, patch_path):
+    """The dex must carry the init writers' constants, exactly.
+
+    A substring match cannot tell six closers from seven -- the old
+    constant contains the fixed one as its prefix.  Dex string data
+    items end with a 0x00 terminator, so every literal is matched
+    with its terminator: the constant in the dex must be exactly the
+    literal the patch writer emits.
+    """
+    import zipfile
+    with zipfile.ZipFile(apk_path) as z:
+        dex = z.read('classes.dex')
+    stale = "load-path dir)))))))".encode('utf-8') + b'\x00'
+    problems = []
+    if stale in dex:
+        problems.append(
+            'the dex carries the stray-paren add-to-list constant '
+            '(a stale build/emacs skipped the patch)')
+    for n, _text, literals in writer_literals(patch_path):
+        for lit in literals:
+            if lit + b'\x00' not in dex:
+                problems.append(
+                    f'writer {n}: a literal is not in the dex '
+                    f'({lit[:48].decode("utf-8", "replace")}...)')
+    return problems
+
+
+def writers(patch_path):
+    found = False
+    for n, text, _lits in writer_literals(patch_path):
+        found = True
+        yield n, text
+    if not found:
+        sys.exit('check-generated-init: the patch carries no init writer')
+
+
+def writer_literals(patch_path):
+    """(writer_no, rendered_text, [javac-decoded literal bytes])."""
+    text_src = open(patch_path, encoding='utf-8').read()
+    chunks = text_src.split(
+        'w.println (";;; init.el --- Yeah Mobile startup')[1:]
+    for n, chunk in enumerate(chunks, 1):
+        chunk = chunk[:chunk.index('w.close ()')]
+        lits = []
+        lines = []
+        for m in re.finditer(
+                r'w\.println \(((?:"(?:[^"\\]|\\.)*"(?:\s*\+\s*)?)+)\);',
+                chunk):
+            parts = re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))
+            raw = [java_unescape(x) for x in parts]
+            lines.append(''.join(raw))
+            lits.extend(x.encode('utf-8') for x in raw)
+        yield n, ';;; init.el --- Yeah Mobile startup\n' + '\n'.join(lines) + '\n', lits
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
-    patch = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+    args = sys.argv[1:]
+    apk = None
+    if '--apk' in args:
+        i = args.index('--apk')
+        apk = args[i + 1]
+        del args[i:i + 2]
+    patch = args[0] if args else os.path.join(
         here, '..', 'patches', 'EmacsApplication-bootstrap.patch')
     for n, text in writers(patch):
         with tempfile.NamedTemporaryFile(
@@ -85,8 +153,19 @@ def main():
                   f'text of writer {n}: '
                   f'{(probe.stdout + probe.stderr).strip()}')
             sys.exit(1)
-    print('check-generated-init: OK -- every init writer of the '
-          'bootstrap patch parses clean')
+    if apk is not None:
+        problems = apk_gate(apk, patch)
+        if problems:
+            print('check-generated-init: FAIL -- the dex disagrees with '
+                  'the patch writer:')
+            for problem in problems:
+                print(f'  {problem}')
+            sys.exit(1)
+        print('check-generated-init: OK -- the init writers parse clean '
+              'and the dex answers the patch')
+    else:
+        print('check-generated-init: OK -- every init writer of the '
+              'bootstrap patch parses clean')
 
 
 if __name__ == '__main__':

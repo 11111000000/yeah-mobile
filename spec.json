@@ -748,7 +748,7 @@
   },
   {
    "id": "the-generated-init-reads-clean",
-   "text": "the init the bootstrap writes into .emacs.d/init.el of the phone parses clean, top to bottom: the gate reproduces the exact text of every init writer of the bootstrap patch and hands it to the Emacs reader, and the build refuses a patch whose generated init the reader refuses",
+   "text": "the init the bootstrap writes into .emacs.d/init.el of the phone parses clean, top to bottom, and the packaged dex carries exactly the init the patch writer emits: the gate reproduces the text of every init writer of the bootstrap patch for the Emacs reader, ties classes.dex of the artifact to those literals, and the build refuses a patch whose init the reader refuses and an artifact whose dex disagrees",
    "scope": [
     "patches/",
     "scripts/"
@@ -762,10 +762,10 @@
    "requirements": [
     {
      "kind": "verifier",
-     "spec": "python3 scripts/check-generated-init.py"
+     "spec": "python3 scripts/check-generated-init.py --apk artifacts/yeah-mobile-v0.65-arm64.apk"
     }
    ],
-   "falsifier": "the gate stays green on a bootstrap patch whose init writer emits an unbalanced init (a stray or a missing closing paren)",
+   "falsifier": "the gate stays green on a bootstrap patch whose init writer emits an unbalanced init (a stray or a missing closing paren), or on an artifact whose classes.dex still carries a stale init writer the patch no longer names",
    "register": "fact",
    "control": "python3 scripts/break-generated-init-control.py",
    "catches": null,

@@ -273,6 +273,6 @@ echo "== 5.5 boot preloader: dex несёт прелоадер загрузки 
 python3 "$HERE/scripts/check-boot-preloader.py" "$OUT/yeah-mobile-$VER-arm64.apk"
 
 echo "== 5.6 generated init: bootstrap пишет читаемый init.el =="
-python3 "$HERE/scripts/check-generated-init.py"
+python3 "$HERE/scripts/check-generated-init.py" --apk "$OUT/yeah-mobile-$VER-arm64.apk"
 
 echo "OK: $OUT/yeah-mobile-$VER-arm64.apk"
