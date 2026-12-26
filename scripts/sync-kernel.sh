@@ -2,8 +2,8 @@
 # scripts/sync-kernel.sh — the kernel payload is a projection of yeah.
 #
 # The payload of yeah-mobile carries the kernel of the parent
-# repository (11111000000/yeah).  Seven files are mobile forks that
-# own their Android adaptations, and four files are mobile-only.
+# repository (11111000000/yeah).  Six files are mobile forks that
+# own their Android adaptations, and six files are mobile-only.
 # Every other kernel file of the payload must be a byte-identical
 # copy of lib/ of the parent at the SHA this script records in
 # KERNEL.sha: the fork owns its drift, the projection owns none.
@@ -43,6 +43,7 @@ yeah-session-list.el
 yeah-sidebar.el'
 mobile_only='yeah-look.el
 yeah-settings.el
+yeah-scroll.el
 yeah-splash.el
 yeah-touch.el
 yeah-update.el'

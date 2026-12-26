@@ -109,7 +109,7 @@ a version moves only forward.
 
 Yeah Mobile: a private Android distribution of Emacs with bundled POSIX tools, TLS and the Yeah agent preinstalled
 
-21 claim(s).
+23 claim(s).
 
 ```sh
 mathc run --changed # daily

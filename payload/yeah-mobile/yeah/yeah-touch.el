@@ -1154,5 +1154,13 @@ the one thing between the icons and the plain squares of the
 (add-hook 'after-make-frame-functions
           (lambda (_frame) (yeah-touch-activate)))
 
+;; The scroll hints (the request of 2026-12-26): the edge arrows
+;; ride on top of the buffer while the finger scrolls.  The wiring
+;; lives here because the hints are input chrome -- they listen to
+;; the commands of scrolling and leave the buffer alone otherwise.
+(require 'yeah-scroll)
+(when (and (featurep 'android) (display-graphic-p))
+  (yeah-scroll-hints-mode 1))
+
 (provide 'yeah-touch)
 ;;; yeah-touch.el ends here

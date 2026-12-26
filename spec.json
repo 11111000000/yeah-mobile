@@ -341,7 +341,7 @@
     },
     {
       "id": "the-payload-kernel-is-a-projection",
-      "text": "the kernel files of the payload are a byte-identical projection of lib/ of the parent yeah at the SHA recorded in KERNEL.sha, except the seven named mobile forks and four mobile-only files, and no unexpected kernel file rides in the payload",
+      "text": "the kernel files of the payload are a byte-identical projection of lib/ of the parent yeah at the SHA recorded in KERNEL.sha, except the six named mobile forks and six mobile-only files, and no unexpected kernel file rides in the payload",
       "scope": [ "payload/", "scripts/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
@@ -585,6 +585,29 @@
       "falsifier": "the theme toggle leaves the tail of the previous load-theme form and settings.el stops reading with Invalid read syntax: ) at column 47",
       "register": "fact",
       "control": "python3 -c 'p=\"payload/yeah-mobile/yeah/yeah-splash.el\"; s=open(p).read(); s=s.replace(\"\\\"^(load-theme .*)$\\\"\", \"\\\"^(load-theme \\\"\"); open(p,\"w\").write(s)'",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-touch-scroll-hints-ride-the-scroll",
+      "text": "while the finger scrolls, the edges still far away carry an arrow on a child frame over the buffer - up at the top, down at the bottom - and a tap opens the very edge of the buffer; the hints live only while the scroll commands run and go away on any other command or shortly after the scrolling stops",
+      "scope": [ "payload", "scripts" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-scroll-hints.el"
+        }
+      ],
+      "falsifier": "the check stays green when the command set loses a scroll road, the jump loses an edge, or the hints appear outside the scroll commands",
+      "register": "fact",
+      "control": "sed -i 's/pixel-scroll-precision/pixel-scroll-precision-disabled/g' payload/yeah-mobile/yeah/yeah-scroll.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
