@@ -16,6 +16,8 @@ with it.
 | compat | GPL-3.0-or-later | https://github.com/emacs-mirror/compat |
 | Fira Code, Fira Sans | SIL OFL 1.1 | https://github.com/tonsky/FiraCode, https://github.com/mozilla/Fira |
 | JetBrains Mono, Inter | SIL OFL 1.1 | https://github.com/JetBrains/JetBrainsMono, https://github.com/rsms/inter |
+| Noto Sans Symbols 2, Noto Sans Math | Apache 2.0 | https://github.com/notofonts/notofonts.github.io |
+| Noto Emoji | SIL OFL 1.1 | https://github.com/google/fonts/tree/main/ofl/notoemoji |
 | GnuTLS, libgmp, nettle, libtasn1, p11-kit (shared libraries) | LGPL-2.1-or-later / GPL / BSD | android-ported: https://sourceforge.net/projects/android-ports-for-gnu-emacs |
 | libjpeg-turbo | IJG / BSD-3-clause | same android ports project |
 | libpng | PNG Reference License | same android ports project |

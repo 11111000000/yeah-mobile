@@ -1,636 +1,750 @@
 {
-  "schema_version": 8,
-  "goal": {
-    "text": "Yeah Mobile: a private Android distribution of Emacs with bundled POSIX tools, TLS and the Yeah agent preinstalled",
-    "scope": [
-      "build/", "install/", "waves/", "PLAN.md", "scripts/", "artifacts/",
-      "patches/", "payload/"
-    ],
-    "by": "p.b.kosov@yandex.ru",
-    "at": 1797618373,
-    "reason": "the payload update is part of the aim: the update pins a release and verifies the manifest, so the standing aim must cover the payload surface"
-  },
-  "claims": [
+ "schema_version": 8,
+ "goal": {
+  "text": "Yeah Mobile: a private Android distribution of Emacs with bundled POSIX tools, TLS and the Yeah agent preinstalled",
+  "scope": [
+   "build/",
+   "install/",
+   "waves/",
+   "PLAN.md",
+   "scripts/",
+   "artifacts/",
+   "patches/",
+   "payload/",
+   "branding/"
+  ],
+  "by": "p.b.kosov@yandex.ru",
+  "at": 1798286681,
+  "reason": "branding is the APK's own source: the symbol fonts ship in the APK, and a claim that watches them cannot reach them from a scope that does not name branding (measured 2026-12-26: the isolated copy omitted branding and the new claim answered inconclusive with control_reach nothing)"
+ },
+ "claims": [
+  {
+   "id": "splash-in-every-build",
+   "text": "every packaged yeah-mobile APK carries the splash screen: logo.png, yeah-splash.el and the stamped version in assets, and the bootstrap dex calls the splash screen",
+   "scope": [
+    "scripts/",
+    "artifacts/",
+    "patches/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "archived",
+   "archived": true,
+   "risks": [],
+   "requirements": [
     {
-      "id": "splash-in-every-build",
-      "text": "every packaged yeah-mobile APK carries the splash screen: logo.png, yeah-splash.el and the stamped version in assets, and the bootstrap dex calls the splash screen",
-      "scope": [ "scripts/", "artifacts/", "patches/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "archived",
-      "archived": true,
-      "risks": [],
-      "requirements": [
-        { "kind": "verifier", "spec": "python3 scripts/check-splash.py" }
-      ],
-      "falsifier": "check-splash passes an APK that misses a splash asset, misses the version stamp or whose dex lacks the splash call",
-      "register": "fact",
-      "control": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.11-arm64.apk v0.11",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "splash-in-every-packaged-apk",
-      "text": "every packaged yeah-mobile APK carries the splash screen: logo.png, yeah-splash.el and the stamped version in assets, and the bootstrap dex calls the splash screen",
-      "scope": [ "scripts/", "artifacts/", "patches/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "archived",
-      "archived": true,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.16-arm64.apk v0.16"
-        }
-      ],
-      "falsifier": "check-splash passes an APK that misses a splash asset, misses the version stamp or whose dex lacks the splash call",
-      "register": "fact",
-      "control": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.11-arm64.apk v0.11",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "splash-gate-bites",
-      "text": "the splash gate of every packaged yeah-mobile APK refuses a build whose stamp does not answer the payload -- the agent version the payload carries is the one the gate accepts -- and passes the intact release (the gate is scripts/check-splash.py, the same road the build runs last)",
-      "scope": [ "scripts/", "payload/yeah-mobile/yeah/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.62-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.62'"
-        }
-      ],
-      "falsifier": "the gate stays green on an apk whose logo.png asset has been dropped",
-      "register": "fact",
-      "control": "sed -i 's/^;; Version: .*/;; Version: 0.0.0-control/' payload/yeah-mobile/yeah/yeah.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-payload-update-verifies-content",
-      "text": "the payload update pins the head of main, downloads at the pinned commit, and refuses a staged file whose sha256 differs from the payload manifest",
-      "scope": [ "payload/", "scripts/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        { "kind": "verifier", "spec": "scripts/check-update.sh" }
-      ],
-      "falsifier": "the update installs a payload whose file differs from its manifest hash, or reads any payload file from a URL that does not name the pinned commit",
-      "register": "fact",
-      "control": "printf '\\n;; the control tampers one payload byte\\n' >> payload/yeah-mobile/yeah/yeah.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-splash-names-the-build-and-the-agent",
-      "text": "Every packaged splash names both versions: the stamped version.el carries the mobile build and the Agent beside it, the splash renders the agent line, and the gate refuses a stamp that lost the agent version",
-      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.62-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.62'"
-        }
-      ],
-      "falsifier": "the splash gate stays green on an apk whose version.el lost the agent version, or whose splash elisp does not render it",
-      "register": "fact",
-      "control": "sed -i 's/^;; Version: .*/;; Version: 0.0.0-control/' payload/yeah-mobile/yeah/yeah.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-phone-answers-its-own-window",
-      "text": "The phone answers its own windows: a session line opens on a tap of finger or stylus, the sidebar header carries Обновить and Закрыть, the agent window keeps its four buttons and a foreign window rides no strip, and a header button answers both mouse buttons",
-      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-sidebar-touch.el"
-        }
-      ],
-      "falsifier": "a session line or a header button answers one mouse button only, or the agent window loses a button, or a foreign window rides the strip, or the sidebar header misses Закрыть",
-      "register": "fact",
-      "control": "sed -i 's/(define-key map \\[header-line mouse-3\\] command)//' payload/yeah-mobile/yeah/yeah-touch.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-apk-answers-its-sources",
-      "text": "every packaged APK answers its sources: the payload of the repository rides in the APK byte for byte, the manifest of the APK answers the files it carries, no nested layer hides a stale copy, and every elisp asset of the APK parses",
-      "scope": [ "scripts/", "payload/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "high",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.62-arm64.apk scripts/current.apk; python3 scripts/check-apk-assets.py scripts/current.apk'"
-        }
-      ],
-      "falsifier": "an APK whose asset differs from the payload of the repository by one byte, whose manifest does not answer its files, whose payload is nested inside a stale layer, or whose elisp does not parse",
-      "register": "fact",
-      "control": "printf '\\n;; the control changes a source byte\\n' >> payload/yeah-mobile/yeah/yeah.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-splash-versions-ride-the-phone-layout",
-      "text": "the splash reads the stamped version.el from the payload layout the bootstrap writes (lib/yeah/version.el) and names both the mobile build and the Agent; the user-paths walk stages the stamp where the phone keeps it and walks the real load, never a variable the test defines",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-user-paths.el"
-        }
-      ],
-      "falsifier": "the splash falls back to «Сборка dev · Агент неизвестно» on a phone whose APK carries the stamp, or the check passes by defining the version variable instead of loading the file",
-      "register": "fact",
-      "control": "sed -i 's#lib/yeah/version.el#yeah/version.el#' payload/yeah-mobile/yeah/yeah-splash.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-doctor-renders-its-tool-bar-probe",
-      "text": "the doctor report renders to the end: both tool bar probes count the map items inside one scope, and the «Tool bar» line answers the native bar's mode and items instead of the custom panel v0.41 removed",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-user-paths.el"
-        }
-      ],
-      "falsifier": "the report dies with «Symbol's value as variable is void: items», or the tool bar line reports the removed panel and cries wolf on a healthy build",
-      "register": "fact",
-      "control": "sed -i 's/(items 0))/)/' payload/yeah-mobile/yeah/yeah-doctor-ui.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-pinch-stops-at-the-walls",
-      "text": "The text scale of the phone stops at the walls: the pinch and the menu items Крупнее and Мельче cannot carry the transcript past 8 steps up or 4 steps down from the normal height, and the same gesture that pushed the text away brings it back",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-pinch-text-scale-bounds.el"
-        }
-      ],
-      "falsifier": "an unbounded pinch still carries the text to a gigantic or a microscopic height, or an honest zoom inside the walls lands elsewhere than it was asked",
-      "register": "fact",
-      "control": "sed -i 's/(and (not yeah-touch--clamping)/(and nil (not yeah-touch--clamping)/' payload/yeah-mobile/yeah/yeah-touch.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-payload-icons-are-real-images",
-      "text": "the payload icons hand the native tool bar a real image spec: every item of the map passes the image test of the display engine, and the seven buttons of the phone draw instead of the silent skip",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-user-paths.el"
-        }
-      ],
-      "falsifier": "the payload branch returns a bare (:type png ...) plist, the display engine drops every item that carries one, and the check still passes",
-      "register": "fact",
-      "control": "sed -i \"s/(find-image (list (list :type 'png :file file/(identity (list (list :type 'png :file file/\" payload/yeah-mobile/yeah/yeah-touch.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-screen-edges-own-the-history",
-      "text": "The horizontal drag of the phone answers the screen history only where it begins at an edge: the left edge walks the history back once per gesture (the road the Android back gesture promises), the right edge walks it forward, and a drag from the body of the screen keeps the standard scroll -- the centre never turns the page. The override that turned every centre swipe into a history step read as buffers changing on their own (the walk of 2026-12-23).",
-      "scope": [
-        "payload/yeah-mobile/yeah/yeah-touch.el",
-        "scripts/check-edge-history.el"
-      ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-edge-history.el"
-        }
-      ],
-      "falsifier": "a centre drag walks the history or loses the standard scroll, or an edge drag scrolls instead of the history, or an edge walks the history twice",
-      "register": "fact",
-      "control": "sed -i 's/(defcustom yeah-touch-edge-zone 96/(defcustom yeah-touch-edge-zone 0/' payload/yeah-mobile/yeah/yeah-touch.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-wizard-save-returns-to-its-origin",
-      "text": "A successful save of the provider wizard hands the screen back to the buffer the wizard was opened over and kills the wizard buffer; an error on the form keeps the form for the fix. A dead origin falls back to the splash. The walk of 2026-12-23: the master stayed on the screen after its Save, and the road home was a hunt.",
-      "scope": [
-        "payload/yeah-mobile/yeah/yeah-splash.el",
-        "scripts/check-wizard-return.el"
-      ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/gptel -l scripts/check-wizard-return.el"
-        }
-      ],
-      "falsifier": "the save stays on the wizard screen or keeps a dead wizard buffer, the save returns nowhere on a dead origin, or a refused save abandons the form or writes settings.el",
-      "register": "fact",
-      "control": "sed -i 's|(yeah-splash--wizard-return))|(switch-to-buffer (get-buffer-create \"*Yeah мастер*\")))|' payload/yeah-mobile/yeah/yeah-splash.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-touch-button-is-a-pill",
-      "text": "Every touch button carries a filled stage face with no box, and answers on the release, never on the press: the port drew the one-pixel box displaced from its text, and the person read the stray rectangles as unclear marks beside the buttons (the walk of 2026-12-23); a press fires before the port can see a drag, so a swipe that began on a button must not run the button.",
-      "scope": [
-        "payload/yeah-mobile/yeah/yeah-touch.el",
-        "payload/yeah-mobile/yeah/yeah-sidebar.el",
-        "payload/yeah-mobile/yeah/yeah-settings.el",
-        "payload/yeah-mobile/yeah/yeah-splash.el",
-        "scripts/check-button-faces.el"
-      ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-button-faces.el"
-        }
-      ],
-      "falsifier": "a touch button renders as an outline, the pill face carries a box, or a touch button fires on the press or misses a pointer",
-      "register": "fact",
-      "control": "sed -i 's|:background \"#3D3D6B\" :foreground \"white\" :height 1.2|:background \"#3D3D6B\" :foreground \"white\" :height 1.2 :box (:line-width 1 :color \"black\")|' payload/yeah-mobile/yeah/yeah-touch.el && sed -i 's|(define-key map \\[header-line mouse-3\\] command)|(define-key map [header-line mouse-3] command)\\n                        (define-key map [header-line down-mouse-1] command)|' payload/yeah-mobile/yeah/yeah-touch.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-payload-kernel-is-a-projection",
-      "text": "the kernel files of the payload are a byte-identical projection of lib/ of the parent yeah at the SHA recorded in KERNEL.sha, except the six named mobile forks and six mobile-only files, and no unexpected kernel file rides in the payload",
-      "scope": [ "payload/", "scripts/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "YEAH_REPO=/home/az/Projects/yeah scripts/sync-kernel.sh --check"
-        }
-      ],
-      "falsifier": "a kernel file of the payload differs from lib/ of the parent at the recorded SHA, is missing from the payload, or an unexpected kernel file rides in the payload",
-      "register": "fact",
-      "control": "printf '\\n;; the control tampers the projection\\n' >> payload/yeah-mobile/yeah/yeah-tools.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-bar-carries-the-waiting-question",
-      "text": "every tool bar of the phone and the journal strip carry the Разрешение button while the kernel holds a waiting question: the button stands first and ships its own icon, the count rides the label in the bar and in the strip, the tap walks the kernel's roads -- one question raises its view, more than one opens the list the person picks from -- and the strip's button blinks with the kernel's blink phase while a question waits, the answer buttons of the approval view wear the touch stage, an empty queue carries no button, and the default bar of a foreign screen learns the change only when the queue crosses",
-      "scope": [ "payload/", "scripts/", "branding/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-permission-toolbar.el"
-        }
-      ],
-      "falsifier": "the bar misses the button while a question waits, the label loses the count, a queue of two raises instead of opening the list, an empty queue carries the button, or the default bar of a foreign screen never learns the change",
-      "register": "fact",
-      "control": "sed -i \"/yeah-touch--add-permission-item map/d\" payload/yeah-mobile/yeah/yeah-touch.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "header-close-label-draws-on-android",
-      "text": "The close button of every touch screen carries a label the Android build can draw: no U+2715 under the Android predicate, U+00D7 there, the wider glyph on the desktop -- the phone walk of 2026-12-24 saw the glyphless hex box 27/15 where the close glyph was.",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-header-close-glyph.el"
-        }
-      ],
-      "falsifier": "the check stays green while the Android close label carries U+2715 -- the glyphless hex box the phone drew",
-      "register": "fact",
-      "control": "sed -i 's/(yeah-faces--android-build-p) \"×\" \"✕\"/(yeah-faces--android-build-p) \"✕\" \"✕\"/' payload/yeah-mobile/yeah/yeah-touch.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "header-close-target-is-the-whole-button",
-      "text": "The tap target of a touch button is the whole padded stage: the label rides with a tappable space on each side inside the propertized text, and the close segment keeps room from the right border -- the walk of 2026-12-24 saw the bare glyph highlight and refuse the tap.",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-header-close-glyph.el"
-        }
-      ],
-      "falsifier": "the check stays green while the button text carries no padding -- a release that drifts off the one-column glyph lands on unpropertized space and the tap dies",
-      "register": "fact",
-      "control": "perl -0777 -pi -e 's/\\(defun yeah-touch--button.*?\\K\\(concat \" \" label \" \"\\)/label/s' payload/yeah-mobile/yeah/yeah-touch.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-tool-bar-buttons-are-pills",
-      "text": "every icon of the tool bar draws a rounded pill of the brand with transparent margins on both axes, and the bar itself wears a darker stage, so the buttons read as separate buttons a finger lands on - the walk of 2026-12-24 read the bar as buttons glued to each other, horizontal and vertical",
-      "scope": [ "payload/", "scripts/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "archived",
-      "archived": true,
-      "risks": [],
-      "requirements": [
-        { "kind": "verifier", "spec": "bash scripts/check-icon-pills.sh" }
-      ],
-      "falsifier": "an icon of the tool bar draws full-bleed so the bar reads as one glued strip, or the bar wears the same stage as the pills so the margins show nothing",
-      "register": "fact",
-      "control": "magick -size 48x48 xc:#3D3D6B payload/yeah-mobile/yeah/icons/yeah-stop.png",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-phone-dresses-the-mode-line",
-      "text": "The phone dresses the pulse of the journal: a left stage carries the live indicator, the elapsed time and the state, a right stage carries the model and the usage, the space between is measured against the window, and each stage closes with the curved NerdFont half circle whose background and color are the stage's and the bar's. The kernel stays plain (the owner's decision of 2026-12-24); the dress is this bundle's own, it yields the model before the state on a narrow screen, it truncates before it overflows, and nil returns the kernel's pulse whole",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-look.el"
-        }
-      ],
-      "falsifier": "the curved caps carry no NerdFont family, or the joints paint no colors of the stages, or a narrow phone keeps the model and overflows, or the fallback rides a private-use glyph, or nil keeps the dress",
-      "register": "fact",
-      "control": "sed -i 's/(defcustom yeah-look-curved t/(defcustom yeah-look-curved nil/' payload/yeah-mobile/yeah/yeah-look.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-tools-of-the-phone-speak-the-network",
-      "text": "The tools of the phone speak the network: every tool answers aarch64, the openssh build passes its cross compiler, the curl build links its libcurl statically and carries the CA path of the real payload, the git build carries its https remote helper, and the APK ships git-remote-https into files/bin — the phone clones, pulls and runs ssh-keygen.",
-      "scope": [
-        "scripts/build-android-tools.sh", "scripts/build-yeah-mobile.sh",
-        "scripts/check-tools-network.sh",
-        "patches/EmacsApplication-bootstrap.patch"
-      ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        { "kind": "verifier", "spec": "./scripts/check-tools-network.sh" }
-      ],
-      "falsifier": "a tool is not aarch64, curl still references a libcurl.so the APK does not carry, the https remote helper of git is missing, the CA path does not name the real payload, or the build script loses one of its three decisions",
-      "register": "fact",
-      "control": "sed -i 's/--disable-shared //' scripts/build-android-tools.sh",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-sources-of-the-release-ride-as-a-clone",
-      "text": "The release carries the full Elisp tree as a shallow clone with origin on the public repository: the build packs the clone of the build commit, the bootstrap copies it into the files of the phone, and the init file prefers the payload of the sources when it exists - git pull in src/yeah-mobile updates the agent, and the restart reads the pulled lisp first.",
-      "scope": [
-        "scripts/build-yeah-mobile.sh", "scripts/check-sources-clone.sh",
-        "patches/EmacsApplication-bootstrap.patch"
-      ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        { "kind": "verifier", "spec": "./scripts/check-sources-clone.sh" }
-      ],
-      "falsifier": "the build does not clone the sources, the clone carries no public origin, the bootstrap does not copy the sources into the files of the phone, or the init does not prefer the payload of the sources",
-      "register": "fact",
-      "control": "sed -i 's/git clone --depth 1 --quiet/git clone --quiet/' scripts/build-yeah-mobile.sh",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-tool-bar-is-one-brand-stage",
-      "text": "every icon of the tool bar is a full-bleed opaque stage of the brand with the white glyph on it, and the bar itself wears the brand, so the tool bar reads as one quiet purple surface - the verdict of the owner with the screenshot of 2026-12-24: the pills of v0.61 were a change nobody wanted",
-      "scope": [
-        "payload/yeah-mobile/yeah/icons", "scripts/check-icon-stage.sh"
-      ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        { "kind": "verifier", "spec": "bash scripts/check-icon-stage.sh" }
-      ],
-      "falsifier": "an icon with transparent margins or without the brand stage, an incomplete set, or a bar that does not wear the brand",
-      "register": "fact",
-      "control": "magick -size 48x48 xc:none -fill '#3D3D6B' -draw 'roundrectangle 4,4 43,43 10,10' payload/yeah-mobile/yeah/icons/yeah-send.png",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-boot-preloader-covers-the-boot",
-      "text": "while Emacs starts, the window between the system splash and the first frame carries the brand logo centered on the brand stage: the bootstrap installs the overlay in EmacsActivity, removes it at the first frame, and the build refuses a dex without the preloader marker",
-      "scope": [ "patches", "scripts" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "bash scripts/check-boot-preloader.sh"
-        }
-      ],
-      "falsifier": "the gate stays green on a dex whose classes.dex lost the boot-preloader marker, or the wiring check stays green when the bootstrap patch loses the overlay",
-      "register": "fact",
-      "control": "sed -i 's/yeah-mobile-boot-overlay/yeah-mobile-boot-controls/' patches/EmacsApplication-bootstrap.patch",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-theme-line-is-replaced-whole",
-      "text": "the theme toggle replaces the whole active load-theme line in settings.el, so no old tail or extra closing parenthesis remains",
-      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "high",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-settings-theme.el"
-        }
-      ],
-      "falsifier": "the theme toggle leaves the tail of the previous load-theme form and settings.el stops reading with Invalid read syntax: ) at column 47",
-      "register": "fact",
-      "control": "python3 -c 'p=\"payload/yeah-mobile/yeah/yeah-splash.el\"; s=open(p).read(); s=s.replace(\"\\\"^(load-theme .*)$\\\"\", \"\\\"^(load-theme \\\"\"); open(p,\"w\").write(s)'",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-touch-scroll-hints-ride-the-scroll",
-      "text": "while the finger scrolls, the edges still far away carry an arrow on a child frame over the buffer - up at the top, down at the bottom - and a tap opens the very edge of the buffer; the hints live only while the scroll commands run and go away on any other command or shortly after the scrolling stops",
-      "scope": [ "payload", "scripts" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-scroll-hints.el"
-        }
-      ],
-      "falsifier": "the check stays green when the command set loses a scroll road, the jump loses an edge, or the hints appear outside the scroll commands",
-      "register": "fact",
-      "control": "sed -i 's/pixel-scroll-precision/pixel-scroll-precision-disabled/g' payload/yeah-mobile/yeah/yeah-scroll.el",
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
-    },
-    {
-      "id": "the-child-emacs-speaks-the-installed-package",
-      "text": "every packaged apk lets the noninteractive child Emacs start: the three package constants of EmacsNoninteractive are renamed to org.yeah.mobile with the manifest, the loadClass literal keeps the Java package, and the check refuses a stock constant in the built tree, an unrenamed dex, and an apk that is not at hand",
-      "scope": [ "scripts/" ],
-      "source": null,
-      "owner": "p.b.kosov@yandex.ru",
-      "risk": "medium",
-      "status": "active",
-      "archived": false,
-      "risks": [],
-      "requirements": [
-        { "kind": "verifier", "spec": "./scripts/check-child-package.sh" }
-      ],
-      "falsifier": "the check stays green on an apk whose EmacsNoninteractive still passes org.gnu.emacs to ActivityThread.getPackageInfo, on a built tree that keeps a stock constant or loses the loadClass literal, or without any apk at hand",
-      "register": "fact",
-      "control": null,
-      "catches": null,
-      "control_twin": null,
-      "waiver": null
+     "kind": "verifier",
+     "spec": "python3 scripts/check-splash.py"
     }
-  ]
+   ],
+   "falsifier": "check-splash passes an APK that misses a splash asset, misses the version stamp or whose dex lacks the splash call",
+   "register": "fact",
+   "control": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.11-arm64.apk v0.11",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "splash-in-every-packaged-apk",
+   "text": "every packaged yeah-mobile APK carries the splash screen: logo.png, yeah-splash.el and the stamped version in assets, and the bootstrap dex calls the splash screen",
+   "scope": [
+    "scripts/",
+    "artifacts/",
+    "patches/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "archived",
+   "archived": true,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.16-arm64.apk v0.16"
+    }
+   ],
+   "falsifier": "check-splash passes an APK that misses a splash asset, misses the version stamp or whose dex lacks the splash call",
+   "register": "fact",
+   "control": "python3 scripts/check-splash.py artifacts/yeah-mobile-v0.11-arm64.apk v0.11",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "splash-gate-bites",
+   "text": "the splash gate of every packaged yeah-mobile APK refuses a build whose stamp does not answer the payload -- the agent version the payload carries is the one the gate accepts -- and passes the intact release (the gate is scripts/check-splash.py, the same road the build runs last)",
+   "scope": [
+    "scripts/",
+    "payload/yeah-mobile/yeah/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.62-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.62'"
+    }
+   ],
+   "falsifier": "the gate stays green on an apk whose logo.png asset has been dropped",
+   "register": "fact",
+   "control": "sed -i 's/^;; Version: .*/;; Version: 0.0.0-control/' payload/yeah-mobile/yeah/yeah.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-payload-update-verifies-content",
+   "text": "the payload update pins the head of main, downloads at the pinned commit, and refuses a staged file whose sha256 differs from the payload manifest",
+   "scope": [
+    "payload/",
+    "scripts/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "scripts/check-update.sh"
+    }
+   ],
+   "falsifier": "the update installs a payload whose file differs from its manifest hash, or reads any payload file from a URL that does not name the pinned commit",
+   "register": "fact",
+   "control": "printf '\\n;; the control tampers one payload byte\\n' >> payload/yeah-mobile/yeah/yeah.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-splash-names-the-build-and-the-agent",
+   "text": "Every packaged splash names both versions: the stamped version.el carries the mobile build and the Agent beside it, the splash renders the agent line, and the gate refuses a stamp that lost the agent version",
+   "scope": [
+    "payload/yeah-mobile/yeah/",
+    "scripts/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.62-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.62'"
+    }
+   ],
+   "falsifier": "the splash gate stays green on an apk whose version.el lost the agent version, or whose splash elisp does not render it",
+   "register": "fact",
+   "control": "sed -i 's/^;; Version: .*/;; Version: 0.0.0-control/' payload/yeah-mobile/yeah/yeah.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-phone-answers-its-own-window",
+   "text": "The phone answers its own windows: a session line opens on a tap of finger or stylus, the sidebar header carries Обновить and Закрыть, the agent window keeps its four buttons and a foreign window rides no strip, and a header button answers both mouse buttons",
+   "scope": [
+    "payload/yeah-mobile/yeah/",
+    "scripts/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-sidebar-touch.el"
+    }
+   ],
+   "falsifier": "a session line or a header button answers one mouse button only, or the agent window loses a button, or a foreign window rides the strip, or the sidebar header misses Закрыть",
+   "register": "fact",
+   "control": "sed -i 's/(define-key map \\[header-line mouse-3\\] command)//' payload/yeah-mobile/yeah/yeah-touch.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-apk-answers-its-sources",
+   "text": "every packaged APK answers its sources: the payload of the repository rides in the APK byte for byte, the manifest of the APK answers the files it carries, no nested layer hides a stale copy, and every elisp asset of the APK parses",
+   "scope": [
+    "scripts/",
+    "payload/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "high",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.62-arm64.apk scripts/current.apk; python3 scripts/check-apk-assets.py scripts/current.apk'"
+    }
+   ],
+   "falsifier": "an APK whose asset differs from the payload of the repository by one byte, whose manifest does not answer its files, whose payload is nested inside a stale layer, or whose elisp does not parse",
+   "register": "fact",
+   "control": "printf '\\n;; the control changes a source byte\\n' >> payload/yeah-mobile/yeah/yeah.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-splash-versions-ride-the-phone-layout",
+   "text": "the splash reads the stamped version.el from the payload layout the bootstrap writes (lib/yeah/version.el) and names both the mobile build and the Agent; the user-paths walk stages the stamp where the phone keeps it and walks the real load, never a variable the test defines",
+   "scope": [
+    "payload/yeah-mobile/yeah/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-user-paths.el"
+    }
+   ],
+   "falsifier": "the splash falls back to «Сборка dev · Агент неизвестно» on a phone whose APK carries the stamp, or the check passes by defining the version variable instead of loading the file",
+   "register": "fact",
+   "control": "sed -i 's#lib/yeah/version.el#yeah/version.el#' payload/yeah-mobile/yeah/yeah-splash.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-doctor-renders-its-tool-bar-probe",
+   "text": "the doctor report renders to the end: both tool bar probes count the map items inside one scope, and the «Tool bar» line answers the native bar's mode and items instead of the custom panel v0.41 removed",
+   "scope": [
+    "payload/yeah-mobile/yeah/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-user-paths.el"
+    }
+   ],
+   "falsifier": "the report dies with «Symbol's value as variable is void: items», or the tool bar line reports the removed panel and cries wolf on a healthy build",
+   "register": "fact",
+   "control": "sed -i 's/(items 0))/)/' payload/yeah-mobile/yeah/yeah-doctor-ui.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-pinch-stops-at-the-walls",
+   "text": "The text scale of the phone stops at the walls: the pinch and the menu items Крупнее and Мельче cannot carry the transcript past 8 steps up or 4 steps down from the normal height, and the same gesture that pushed the text away brings it back",
+   "scope": [
+    "payload/yeah-mobile/yeah/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-pinch-text-scale-bounds.el"
+    }
+   ],
+   "falsifier": "an unbounded pinch still carries the text to a gigantic or a microscopic height, or an honest zoom inside the walls lands elsewhere than it was asked",
+   "register": "fact",
+   "control": "sed -i 's/(and (not yeah-touch--clamping)/(and nil (not yeah-touch--clamping)/' payload/yeah-mobile/yeah/yeah-touch.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-payload-icons-are-real-images",
+   "text": "the payload icons hand the native tool bar a real image spec: every item of the map passes the image test of the display engine, and the seven buttons of the phone draw instead of the silent skip",
+   "scope": [
+    "payload/yeah-mobile/yeah/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-user-paths.el"
+    }
+   ],
+   "falsifier": "the payload branch returns a bare (:type png ...) plist, the display engine drops every item that carries one, and the check still passes",
+   "register": "fact",
+   "control": "sed -i \"s/(find-image (list (list :type 'png :file file/(identity (list (list :type 'png :file file/\" payload/yeah-mobile/yeah/yeah-touch.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-screen-edges-own-the-history",
+   "text": "The horizontal drag of the phone answers the screen history only where it begins at an edge: the left edge walks the history back once per gesture (the road the Android back gesture promises), the right edge walks it forward, and a drag from the body of the screen keeps the standard scroll -- the centre never turns the page. The override that turned every centre swipe into a history step read as buffers changing on their own (the walk of 2026-12-23).",
+   "scope": [
+    "payload/yeah-mobile/yeah/yeah-touch.el",
+    "scripts/check-edge-history.el"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-edge-history.el"
+    }
+   ],
+   "falsifier": "a centre drag walks the history or loses the standard scroll, or an edge drag scrolls instead of the history, or an edge walks the history twice",
+   "register": "fact",
+   "control": "sed -i 's/(defcustom yeah-touch-edge-zone 96/(defcustom yeah-touch-edge-zone 0/' payload/yeah-mobile/yeah/yeah-touch.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-wizard-save-returns-to-its-origin",
+   "text": "A successful save of the provider wizard hands the screen back to the buffer the wizard was opened over and kills the wizard buffer; an error on the form keeps the form for the fix. A dead origin falls back to the splash. The walk of 2026-12-23: the master stayed on the screen after its Save, and the road home was a hunt.",
+   "scope": [
+    "payload/yeah-mobile/yeah/yeah-splash.el",
+    "scripts/check-wizard-return.el"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/gptel -l scripts/check-wizard-return.el"
+    }
+   ],
+   "falsifier": "the save stays on the wizard screen or keeps a dead wizard buffer, the save returns nowhere on a dead origin, or a refused save abandons the form or writes settings.el",
+   "register": "fact",
+   "control": "sed -i 's|(yeah-splash--wizard-return))|(switch-to-buffer (get-buffer-create \"*Yeah мастер*\")))|' payload/yeah-mobile/yeah/yeah-splash.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-touch-button-is-a-pill",
+   "text": "Every touch button carries a filled stage face with no box, and answers on the release, never on the press: the port drew the one-pixel box displaced from its text, and the person read the stray rectangles as unclear marks beside the buttons (the walk of 2026-12-23); a press fires before the port can see a drag, so a swipe that began on a button must not run the button.",
+   "scope": [
+    "payload/yeah-mobile/yeah/yeah-touch.el",
+    "payload/yeah-mobile/yeah/yeah-sidebar.el",
+    "payload/yeah-mobile/yeah/yeah-settings.el",
+    "payload/yeah-mobile/yeah/yeah-splash.el",
+    "scripts/check-button-faces.el"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-button-faces.el"
+    }
+   ],
+   "falsifier": "a touch button renders as an outline, the pill face carries a box, or a touch button fires on the press or misses a pointer",
+   "register": "fact",
+   "control": "sed -i 's|:background \"#3D3D6B\" :foreground \"white\" :height 1.2|:background \"#3D3D6B\" :foreground \"white\" :height 1.2 :box (:line-width 1 :color \"black\")|' payload/yeah-mobile/yeah/yeah-touch.el && sed -i 's|(define-key map \\[header-line mouse-3\\] command)|(define-key map [header-line mouse-3] command)\\n                        (define-key map [header-line down-mouse-1] command)|' payload/yeah-mobile/yeah/yeah-touch.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-payload-kernel-is-a-projection",
+   "text": "the kernel files of the payload are a byte-identical projection of lib/ of the parent yeah at the SHA recorded in KERNEL.sha, except the six named mobile forks and six mobile-only files, and no unexpected kernel file rides in the payload",
+   "scope": [
+    "payload/",
+    "scripts/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "YEAH_REPO=/home/az/Projects/yeah scripts/sync-kernel.sh --check"
+    }
+   ],
+   "falsifier": "a kernel file of the payload differs from lib/ of the parent at the recorded SHA, is missing from the payload, or an unexpected kernel file rides in the payload",
+   "register": "fact",
+   "control": "printf '\\n;; the control tampers the projection\\n' >> payload/yeah-mobile/yeah/yeah-tools.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-bar-carries-the-waiting-question",
+   "text": "every tool bar of the phone and the journal strip carry the Разрешение button while the kernel holds a waiting question: the button stands first and ships its own icon, the count rides the label in the bar and in the strip, the tap walks the kernel's roads -- one question raises its view, more than one opens the list the person picks from -- and the strip's button blinks with the kernel's blink phase while a question waits, the answer buttons of the approval view wear the touch stage, an empty queue carries no button, and the default bar of a foreign screen learns the change only when the queue crosses",
+   "scope": [
+    "payload/",
+    "scripts/",
+    "branding/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-permission-toolbar.el"
+    }
+   ],
+   "falsifier": "the bar misses the button while a question waits, the label loses the count, a queue of two raises instead of opening the list, an empty queue carries the button, or the default bar of a foreign screen never learns the change",
+   "register": "fact",
+   "control": "sed -i \"/yeah-touch--add-permission-item map/d\" payload/yeah-mobile/yeah/yeah-touch.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "header-close-label-draws-on-android",
+   "text": "The close button of every touch screen carries a label the Android build can draw: no U+2715 under the Android predicate, U+00D7 there, the wider glyph on the desktop -- the phone walk of 2026-12-24 saw the glyphless hex box 27/15 where the close glyph was.",
+   "scope": [
+    "payload/yeah-mobile/yeah/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-header-close-glyph.el"
+    }
+   ],
+   "falsifier": "the check stays green while the Android close label carries U+2715 -- the glyphless hex box the phone drew",
+   "register": "fact",
+   "control": "sed -i 's/(yeah-faces--android-build-p) \"×\" \"✕\"/(yeah-faces--android-build-p) \"✕\" \"✕\"/' payload/yeah-mobile/yeah/yeah-touch.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "header-close-target-is-the-whole-button",
+   "text": "The tap target of a touch button is the whole padded stage: the label rides with a tappable space on each side inside the propertized text, and the close segment keeps room from the right border -- the walk of 2026-12-24 saw the bare glyph highlight and refuse the tap.",
+   "scope": [
+    "payload/yeah-mobile/yeah/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-header-close-glyph.el"
+    }
+   ],
+   "falsifier": "the check stays green while the button text carries no padding -- a release that drifts off the one-column glyph lands on unpropertized space and the tap dies",
+   "register": "fact",
+   "control": "perl -0777 -pi -e 's/\\(defun yeah-touch--button.*?\\K\\(concat \" \" label \" \"\\)/label/s' payload/yeah-mobile/yeah/yeah-touch.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-tool-bar-buttons-are-pills",
+   "text": "every icon of the tool bar draws a rounded pill of the brand with transparent margins on both axes, and the bar itself wears a darker stage, so the buttons read as separate buttons a finger lands on - the walk of 2026-12-24 read the bar as buttons glued to each other, horizontal and vertical",
+   "scope": [
+    "payload/",
+    "scripts/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "archived",
+   "archived": true,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "bash scripts/check-icon-pills.sh"
+    }
+   ],
+   "falsifier": "an icon of the tool bar draws full-bleed so the bar reads as one glued strip, or the bar wears the same stage as the pills so the margins show nothing",
+   "register": "fact",
+   "control": "magick -size 48x48 xc:#3D3D6B payload/yeah-mobile/yeah/icons/yeah-stop.png",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-phone-dresses-the-mode-line",
+   "text": "The phone dresses the pulse of the journal: a left stage carries the live indicator, the elapsed time and the state, a right stage carries the model and the usage, the space between is measured against the window, and each stage closes with the curved NerdFont half circle whose background and color are the stage's and the bar's. The kernel stays plain (the owner's decision of 2026-12-24); the dress is this bundle's own, it yields the model before the state on a narrow screen, it truncates before it overflows, and nil returns the kernel's pulse whole",
+   "scope": [
+    "payload/yeah-mobile/yeah/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-look.el"
+    }
+   ],
+   "falsifier": "the curved caps carry no NerdFont family, or the joints paint no colors of the stages, or a narrow phone keeps the model and overflows, or the fallback rides a private-use glyph, or nil keeps the dress",
+   "register": "fact",
+   "control": "sed -i 's/(defcustom yeah-look-curved t/(defcustom yeah-look-curved nil/' payload/yeah-mobile/yeah/yeah-look.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-tools-of-the-phone-speak-the-network",
+   "text": "The tools of the phone speak the network: every tool answers aarch64, the openssh build passes its cross compiler, the curl build links its libcurl statically and carries the CA path of the real payload, the git build carries its https remote helper, and the APK ships git-remote-https into files/bin — the phone clones, pulls and runs ssh-keygen.",
+   "scope": [
+    "scripts/build-android-tools.sh",
+    "scripts/build-yeah-mobile.sh",
+    "scripts/check-tools-network.sh",
+    "patches/EmacsApplication-bootstrap.patch"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "./scripts/check-tools-network.sh"
+    }
+   ],
+   "falsifier": "a tool is not aarch64, curl still references a libcurl.so the APK does not carry, the https remote helper of git is missing, the CA path does not name the real payload, or the build script loses one of its three decisions",
+   "register": "fact",
+   "control": "sed -i 's/--disable-shared //' scripts/build-android-tools.sh",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-sources-of-the-release-ride-as-a-clone",
+   "text": "The release carries the full Elisp tree as a shallow clone with origin on the public repository: the build packs the clone of the build commit, the bootstrap copies it into the files of the phone, and the init file prefers the payload of the sources when it exists - git pull in src/yeah-mobile updates the agent, and the restart reads the pulled lisp first.",
+   "scope": [
+    "scripts/build-yeah-mobile.sh",
+    "scripts/check-sources-clone.sh",
+    "patches/EmacsApplication-bootstrap.patch"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "./scripts/check-sources-clone.sh"
+    }
+   ],
+   "falsifier": "the build does not clone the sources, the clone carries no public origin, the bootstrap does not copy the sources into the files of the phone, or the init does not prefer the payload of the sources",
+   "register": "fact",
+   "control": "sed -i 's/git clone --depth 1 --quiet/git clone --quiet/' scripts/build-yeah-mobile.sh",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-tool-bar-is-one-brand-stage",
+   "text": "every icon of the tool bar is a full-bleed opaque stage of the brand with the white glyph on it, and the bar itself wears the brand, so the tool bar reads as one quiet purple surface - the verdict of the owner with the screenshot of 2026-12-24: the pills of v0.61 were a change nobody wanted",
+   "scope": [
+    "payload/yeah-mobile/yeah/icons",
+    "scripts/check-icon-stage.sh"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "bash scripts/check-icon-stage.sh"
+    }
+   ],
+   "falsifier": "an icon with transparent margins or without the brand stage, an incomplete set, or a bar that does not wear the brand",
+   "register": "fact",
+   "control": "magick -size 48x48 xc:none -fill '#3D3D6B' -draw 'roundrectangle 4,4 43,43 10,10' payload/yeah-mobile/yeah/icons/yeah-send.png",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-boot-preloader-covers-the-boot",
+   "text": "while Emacs starts, the window between the system splash and the first frame carries the brand logo centered on the brand stage: the bootstrap installs the overlay in EmacsActivity, removes it at the first frame, and the build refuses a dex without the preloader marker",
+   "scope": [
+    "patches",
+    "scripts"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "bash scripts/check-boot-preloader.sh"
+    }
+   ],
+   "falsifier": "the gate stays green on a dex whose classes.dex lost the boot-preloader marker, or the wiring check stays green when the bootstrap patch loses the overlay",
+   "register": "fact",
+   "control": "sed -i 's/yeah-mobile-boot-overlay/yeah-mobile-boot-controls/' patches/EmacsApplication-bootstrap.patch",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-theme-line-is-replaced-whole",
+   "text": "the theme toggle replaces the whole active load-theme line in settings.el, so no old tail or extra closing parenthesis remains",
+   "scope": [
+    "payload/yeah-mobile/yeah/",
+    "scripts/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "high",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-settings-theme.el"
+    }
+   ],
+   "falsifier": "the theme toggle leaves the tail of the previous load-theme form and settings.el stops reading with Invalid read syntax: ) at column 47",
+   "register": "fact",
+   "control": "python3 -c 'p=\"payload/yeah-mobile/yeah/yeah-splash.el\"; s=open(p).read(); s=s.replace(\"\\\"^(load-theme .*)$\\\"\", \"\\\"^(load-theme \\\"\"); open(p,\"w\").write(s)'",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-touch-scroll-hints-ride-the-scroll",
+   "text": "while the finger scrolls, the edges still far away carry an arrow on a child frame over the buffer - up at the top, down at the bottom - and a tap opens the very edge of the buffer; the hints live only while the scroll commands run and go away on any other command or shortly after the scrolling stops",
+   "scope": [
+    "payload",
+    "scripts"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-scroll-hints.el"
+    }
+   ],
+   "falsifier": "the check stays green when the command set loses a scroll road, the jump loses an edge, or the hints appear outside the scroll commands",
+   "register": "fact",
+   "control": "sed -i 's/pixel-scroll-precision/pixel-scroll-precision-disabled/g' payload/yeah-mobile/yeah/yeah-scroll.el",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-child-emacs-speaks-the-installed-package",
+   "text": "every packaged apk lets the noninteractive child Emacs start: the three package constants of EmacsNoninteractive are renamed to org.yeah.mobile with the manifest, the loadClass literal keeps the Java package, and the check refuses a stock constant in the built tree, an unrenamed dex, and an apk that is not at hand",
+   "scope": [
+    "scripts/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "./scripts/check-child-package.sh"
+    }
+   ],
+   "falsifier": "the check stays green on an apk whose EmacsNoninteractive still passes org.gnu.emacs to ActivityThread.getPackageInfo, on a built tree that keeps a stock constant or loses the loadClass literal, or without any apk at hand",
+   "register": "fact",
+   "control": null,
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  },
+  {
+   "id": "the-symbols-of-the-journals-ship",
+   "text": "every glyph the journals and the interface actually carry — ✓ ✗ ❌ ✅ ⚠ №, the Braille spinner of the live view, the arrows ⇒ ⇄, the math ⌈ ⌋ ∝ and the emoji — is drawn by a font the APK ships; the walk of 2026-12-24 measured ❌ ✅ and the spinner as glyphless hex boxes",
+   "scope": [
+    "scripts/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "bash scripts/check-symbol-fonts.sh"
+    }
+   ],
+   "falsifier": "the check stays green while a shipped font lacks ✔ ✗ ⚠, a Braille spinner frame, ❌ ✅ or the emoji, or the build no longer copies branding/fonts into the APK",
+   "register": "fact",
+   "control": "sed -i 's|fonts/\\*\\.ttf|fonts/*.gone|' scripts/build-yeah-mobile.sh",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
+  }
+ ]
 }
