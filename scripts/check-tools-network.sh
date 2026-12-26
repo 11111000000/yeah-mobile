@@ -19,6 +19,31 @@ bin="$root/build/tools/bin"
 script="$root/scripts/build-android-tools.sh"
 fail=0
 
+# The tools live in two places: the build tree (build/tools/bin, which
+# never enters git) and the artifact the phone installs.  An isolated
+# copy of the repository carries no build tree; there the check reads
+# the tools the newest artifact of the checkout carries, under the
+# names the APK gives them (lib/arm64-v8a/libtool-NAME.so).
+if [ ! -x "$bin/ssh" ]; then
+  apk="$(ls -t "${YEAH_MOBILE_ARTIFACTS:-/home/az/Projects/yeah-mobile/artifacts}"/yeah-mobile-v*-arm64.apk 2>/dev/null | head -n 1)"
+  if [ -z "$apk" ]; then
+    echo "tools-network: no build tree and no artifact to read the tools from (build the tools first)"
+    exit 1
+  fi
+  echo "tools-network: read from the artifact $(basename "$apk")"
+  bin="$(mktemp -d)"
+  trap 'rm -rf "$bin"' EXIT
+  for t in git git-remote-https ssh scp ssh-keygen curl; do
+    python3 - "$apk" "lib/arm64-v8a/libtool-$t.so" "$bin/$t" <<'PY'
+import sys, zipfile
+apk, name, out = sys.argv[1:4]
+with zipfile.ZipFile(apk) as z:
+    open(out, "wb").write(z.read(name))
+PY
+    chmod 755 "$bin/$t" 2>/dev/null
+  done
+fi
+
 count=0
 for t in git git-remote-https ssh scp ssh-keygen curl; do
   count=$((count + 1))
