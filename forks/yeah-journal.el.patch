@@ -1,6 +1,6 @@
 --- lib/yeah-journal.el
 +++ payload/yeah-mobile/yeah/yeah-journal.el
-@@ -228,8 +228,12 @@
+@@ -244,8 +244,12 @@
        body)))
  
  (defun yeah-journal--turn-rule ()
@@ -15,7 +15,7 @@
  
  (defun yeah-journal--render-tool (tool &optional level)
    "Return the rendered text of TOOL as an outline heading at LEVEL.
-@@ -1217,12 +1221,7 @@
+@@ -1428,12 +1432,7 @@
      (if (and yeah-presentation-margins (display-graphic-p))
          (yeah-layout-center (selected-window)
                              yeah-presentation-body-width)

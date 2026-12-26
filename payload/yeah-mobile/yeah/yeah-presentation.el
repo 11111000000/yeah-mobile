@@ -110,12 +110,22 @@ another from the left."
   :type 'boolean
   :group 'yeah-presentation)
 
+(defcustom yeah-presentation-below t
+  "Say in the mode line of a journal how far below it goes on.
+While the reading place is above the end of the transcript, the mode
+line carries an arrow and the count of the lines that stand below
+it, where the display can be trusted with the arrow, and the count in
+words elsewhere; at the end of the transcript it carries nothing.  Set
+this to nil and the mode line keeps the pulse of before."
+  :type 'boolean
+  :group 'yeah-presentation)
+
 (defcustom yeah-presentation-dividers t
-  "When Yeah draws thin window dividers on the frames that show a
-journal: one pixel, right and bottom, in the color of the person's
-`window-divider' face.  Set this to nil and Yeah stops touching the
-dividers of the frame -- what Yeah drew stays drawn until the frame
-is restored."
+  "When Yeah draws thin window dividers on the frames that show a journal.
+The dividers are one pixel, right and bottom, in the color of the
+person's `window-divider' face.  Set this to nil and Yeah stops
+touching the dividers of the frame -- what Yeah drew stays drawn
+until the frame is restored."
   :type 'boolean
   :group 'yeah-presentation)
 
