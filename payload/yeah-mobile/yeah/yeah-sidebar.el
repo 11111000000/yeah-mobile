@@ -23,6 +23,7 @@
 (require 'yeah-faces)
 (require 'yeah-mode-line)
 (require 'yeah-sessions)
+(require 'yeah-touch)
 
 (declare-function yeah-product-open "yeah-product")
 (declare-function yeah-product--choose-profile "yeah-product" ())
@@ -180,14 +181,13 @@ The button answers a finger and a stylus alike: both mouse buttons
 carry the command (the walk of 2026-12-21) -- on the release, never
 on the press: a press fires before the port can see a drag, and a
 swipe that began on the button must not run the button (the walk of
-2026-12-23)."
+2026-12-23).  The road is the one header button road of the touch
+layer, and the guarded drag answers a pen tap that slid (the walk
+of 2026-12-26)."
   (propertize (concat " " label " ")
               'face 'yeah-touch-button
               'mouse-face 'highlight
-              'keymap (let ((map (make-sparse-keymap)))
-                        (define-key map [header-line mouse-1] command)
-                        (define-key map [header-line mouse-3] command)
-                        map)))
+              'keymap (yeah-touch--close-keymap command)))
 
 (defun yeah-sidebar--buffer (&optional root)
   "Return the sidebar buffer for ROOT, creating it if needed."
