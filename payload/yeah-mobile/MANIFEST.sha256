@@ -89,7 +89,7 @@ ff61f388826aeab5d83e2aff4b1e4af6d0bb808fc9d587cdc72a79c33fb2b6d2  ./yeah/yeah-ev
 bda4bebefc325dd8921dee322db9413b098e055cd166b7a7f97fcc0117e287b2  ./yeah/yeah-eval.el
 95c6e938dc60e2987ec47a63ef193267c26d831eed8a4580f99df7f337dc1d65  ./yeah/yeah-events.el
 54af783d91065e851bca668d879daf3177fc7c89d15d883426faaa0b8fc18a4c  ./yeah/yeah-exit-writer.el
-7c3dee61667fd9a3bcf60b349e9d73f938a17a086440149cb6f82c0034287f4b  ./yeah/yeah-faces.el
+7b667d48b35f3d8963df3268b479121b869cfa02c4624d46e35002eaf1162773  ./yeah/yeah-faces.el
 d51047ed006d9689929683f79590b73ee7bf55f8e280f3e0ca8b7158048e3434  ./yeah/yeah-fetch.el
 eab792805f065773e3e2c1e704dc4d4d15cec83faf144adbf7162f8c707fcc5b  ./yeah/yeah-files.el
 f61b8bc1902f60dbad25037d10d59c46f66e8ebfce61d45240ad59ee043cac97  ./yeah/yeah-git.el
@@ -116,7 +116,7 @@ fc8a7b92df3f761da82b8fc2401aee0ad76d638a2ea0ea8686a9040187afd478  ./yeah/yeah-mo
 8c4f49cced1555b74fd884c076ed7f8021cf68392fdabf219275a060c8eee06a  ./yeah/yeah-placement.el
 a666fee196eceb1359ee61ee7d49a5837da6d77cb0cf291af0dfb7af9e8b3672  ./yeah/yeah-platform.el
 c7e3b60cd8afe7dfefe49ac28314d0bd6adfd517a027cd121ddf1ebbea2e7e71  ./yeah/yeah-presentation-typography.el
-dc0e708598d569abce0cc3dabe243f578fe458905ea173f53ebae54429f25d6c  ./yeah/yeah-presentation.el
+3a7ec3ea5c20f529f2e48b9c0b6a9b197fe771d616b4cbe11de0aec614e1a13c  ./yeah/yeah-presentation.el
 6c10f7deb15a05db600ab9a76d081fa986a96051eee4e8469fffaabff8aa0b48  ./yeah/yeah-proc.el
 7b98adc2c15dd133ccd6f08e722fac2aae7c7c9b786779c3505a5d9fed93cd83  ./yeah/yeah-process.el
 978570e51d1bb4ac3c20e8406b53ff6b6576ff3fcf8874f9aab34608a10b4b96  ./yeah/yeah-product.el
@@ -131,7 +131,7 @@ be7e8a9140cffe6618da2180de6ad88a1e5281cc07e9fa7ec31118b244a0f59b  ./yeah/yeah-ru
 8c32b10d9480d534eaf3847bf5a685c5dc3a427a0720c94136f2f708d65664e4  ./yeah/yeah-scheduler.el
 9ae741a99db4b9e60f5c6cd6e1b55e2960c6de1361b5ece9cf84dee1c9d7a77a  ./yeah/yeah-scroll.el
 9a5baec39792f59b42481a046c1658cce36b828ac26d0fde796ae9298aca6849  ./yeah/yeah-service-log.el
-3531c0c0448a7a3873287954c10bc81c4096d306863f47814a525bc5064f669d  ./yeah/yeah-service-ui.el
+d7100ba99c355902ec5665b611e056e055dc83f00f2a2623b6054441f4b8de9e  ./yeah/yeah-service-ui.el
 e6bfa17f1b3bf9a07c7e351a52d4037d98cfb10501b851867e00524de399ee8d  ./yeah/yeah-service.el
 9a04e610c6bbb85949d80acc933cc984c3fdd17c1e137719d1e6fb16a837e3db  ./yeah/yeah-session-list.el
 c5ce1ab88c7713e9496cf4743167690eff76e899838dbaf25ad67c8f78753d0c  ./yeah/yeah-session-mcp.el
