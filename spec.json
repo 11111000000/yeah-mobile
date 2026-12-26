@@ -745,6 +745,32 @@
    "catches": null,
    "control_twin": null,
    "waiver": null
+  },
+  {
+   "id": "the-generated-init-reads-clean",
+   "text": "the init the bootstrap writes into .emacs.d/init.el of the phone parses clean, top to bottom: the gate reproduces the exact text of every init writer of the bootstrap patch and hands it to the Emacs reader, and the build refuses a patch whose generated init the reader refuses",
+   "scope": [
+    "patches/",
+    "scripts/"
+   ],
+   "source": null,
+   "owner": "p.b.kosov@yandex.ru",
+   "risk": "medium",
+   "status": "active",
+   "archived": false,
+   "risks": [],
+   "requirements": [
+    {
+     "kind": "verifier",
+     "spec": "python3 scripts/check-generated-init.py"
+    }
+   ],
+   "falsifier": "the gate stays green on a bootstrap patch whose init writer emits an unbalanced init (a stray or a missing closing paren)",
+   "register": "fact",
+   "control": "python3 scripts/break-generated-init-control.py",
+   "catches": null,
+   "control_twin": null,
+   "waiver": null
   }
  ]
 }
