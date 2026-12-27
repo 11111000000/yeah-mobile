@@ -697,6 +697,29 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-system-layout-owns-c-spc",
+      "text": "with the Samsung keyboard C-SPC rides to the system layout switch: the touch layer migrates an installation whose settings.el carries no explicit choice line to the system, the fresh template ships the active nil line, the mark chord is C-; bound directly, and an explicit choice line in settings.el always wins",
+      "scope": [ "payload/", "scripts/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-cspc-owner.el"
+        }
+      ],
+      "falsifier": "the gate stays green when the migration flips a settings.el that already carries an explicit choice, when the template ships no active nil choice line, or when C-; stops binding set-mark-command",
+      "register": "fact",
+      "control": "python3 scripts/break-cspc-owner-control.py",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }
