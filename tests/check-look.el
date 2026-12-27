@@ -147,6 +147,23 @@
 (yeah-check-look--note "the curves have no Customize type"
                        (get 'yeah-look-curved 'custom-type))
 
+;; The real road: the advice must take the kernel's whole pulse -- the
+;; eight arguments `yeah-journal--mode-line' passes since the BELOW
+;; wave.  A dress that refuses one of them stands the mode line empty
+;; on every redisplay (the phone of 2026-12-27).
+(require 'yeah-mode-line)
+(advice-add 'yeah-mode-line-journal :around #'yeah-look--journal)
+(cl-letf (((symbol-function 'display-graphic-p) (lambda () t))
+          ((symbol-function 'window-width) (lambda () 60)))
+  (yeah-check-look--note
+   "the advice refused the kernel's eight arguments"
+   (condition-case err
+       (progn (yeah-mode-line-journal
+               (yeah-check-look--view) nil nil nil nil nil nil)
+              t)
+     (error (message "look: %S" err) nil))))
+(advice-remove 'yeah-mode-line-journal #'yeah-look--journal)
+
 (dolist (failure yeah-check-look--failures)
   (message "look: %s" failure))
 (if yeah-check-look--failures

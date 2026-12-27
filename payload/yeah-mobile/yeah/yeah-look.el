@@ -249,12 +249,13 @@ the question catches the eye without a second timer."
                           ?\s))
        right))))
 
-(defun yeah-look--journal (orig view &optional glyph elapsed grants blink width)
+(defun yeah-look--journal (orig view &optional glyph elapsed grants blink width below)
   "Return the dressed mode line of a journal VIEW, or ORIG's pulse.
-The dress takes the kernel's whole pulse -- GRANTS, BLINK and WIDTH
-ride with it since the NANO wave -- and falls back to it whole."
+The dress takes the kernel's whole pulse -- GRANTS, BLINK, WIDTH and
+BELOW ride with it since the NANO and the BELOW waves -- and falls
+back to it whole."
   (or (yeah-look--compose view glyph elapsed grants blink)
-      (funcall orig view glyph elapsed grants blink width)))
+      (funcall orig view glyph elapsed grants blink width below)))
 
 (defun yeah-look-enable ()
   "Dress the mode line of every journal of this Emacs."

@@ -129,7 +129,7 @@ through the buffer by the keyboard or a tap sees no arrows.")
 
 (defun yeah-scroll-hints--direction ()
   "Return `up', `down' or `both' for the scroll that just ran."
-  (if-let ((event last-command-event))
+  (if-let* ((event last-command-event))
       (let ((type (event-basic-type event)))
         (cond ((memq type '(wheel-down mouse-5)) 'down)
               ((memq type '(wheel-up mouse-4)) 'up)

@@ -190,6 +190,10 @@ index d5d3b01..d3ffadc 100644
 +	  w.println ("        nil t)");
 +	  w.println ("(require 'gptel)");
 +	    w.println ("(require 'yeah)");
++	  w.println ("(when (boundp 'yeah-agent-directories)");
++	  w.println ("  (let ((agents (expand-file-name \"agents\" yeah-mobile-home)))");
++	  w.println ("    (when (file-directory-p agents)");
++	  w.println ("      (add-to-list 'yeah-agent-directories agents nil #'equal))))");
 +	  w.println ("(require 'yeah-touch)");
 +	  w.println ("(require 'yeah-splash)");
 +	    w.println ("(setq gptel-use-curl nil)");
