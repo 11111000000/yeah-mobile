@@ -914,7 +914,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah --eval '(byte-compile-file \"payload/yeah-mobile/yeah/yeah-scroll.el\")' 2>&1 | grep -c \"if-let\" | grep -q '^0$' && rm -f payload/yeah-mobile/yeah/yeah-scroll.elc"
+          "spec": "sh tests/check-scroll-if-let.sh"
         }
       ],
       "falsifier": "the byte compilation of yeah-scroll.el raises the obsolete if-let warning",
