@@ -716,7 +716,7 @@
       ],
       "falsifier": "the gate stays green when the migration flips a settings.el that already carries an explicit choice, when the template ships no active nil choice line, or when C-; stops binding set-mark-command",
       "register": "fact",
-      "control": "python3 scripts/break-cspc-owner-control.py",
+      "control": "sed -i 's/(setq android-intercept-control-space nil)))/(setq android-intercept-control-space android-intercept-control-space)))/' payload/yeah-mobile/yeah/yeah-touch.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
