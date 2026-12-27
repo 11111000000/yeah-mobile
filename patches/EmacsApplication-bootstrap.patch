@@ -55,7 +55,7 @@ diff --git a/java/org/gnu/emacs/EmacsApplication.java b/java/org/gnu/emacs/Emacs
 index d5d3b01..d3ffadc 100644
 --- a/java/org/gnu/emacs/EmacsApplication.java
 +++ b/java/org/gnu/emacs/EmacsApplication.java
-@@ -153,7 +153,364 @@ public final class EmacsApplication extends Application
+@@ -153,7 +153,369 @@
      /* Locate a suitable dump file.  */
      findDumpFile (this);
  
@@ -190,6 +190,7 @@ index d5d3b01..d3ffadc 100644
 +	  w.println ("        nil t)");
 +	  w.println ("(require 'gptel)");
 +	    w.println ("(require 'yeah)");
++	  w.println (";; yeah-mobile-agent-presets: the payload carries its agents");
 +	  w.println ("(when (boundp 'yeah-agent-directories)");
 +	  w.println ("  (let ((agents (expand-file-name \"agents\" yeah-mobile-home)))");
 +	  w.println ("    (when (file-directory-p agents)");
@@ -1003,7 +1004,7 @@ index d0d6ac4..a044863 100644
      /* Android 15 also realigns activity contents to originate beneath
         system windows, e.g. the navigation bar, so request the original
         behavior.  */
-@@ -375,6 +413,74 @@ public class EmacsActivity extends Activity
+@@ -375,7 +413,75 @@
      onWindowFocusChanged (false);
    }
  
@@ -1078,3 +1079,4 @@ index d0d6ac4..a044863 100644
    @Override
    public final void
    onGlobalLayout ()
+   {

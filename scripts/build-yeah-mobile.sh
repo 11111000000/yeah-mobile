@@ -51,7 +51,8 @@ PATCH_FILES="java/org/gnu/emacs/EmacsApplication.java java/org/gnu/emacs/EmacsVi
 java/org/gnu/emacs/EmacsActivity.java java/AndroidManifest.xml.in java/Makefile.in \
 java/res/drawable/emacs_foreground.xml \
 java/res/mipmap/emacs_icon.png"
-if ! grep -q yeah-mobile-tools-bin "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
+if ! grep -q yeah-mobile-agent-presets "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
+   || ! grep -q yeah-mobile-tools-bin "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
    || ! grep -q yeah-mobile-keypreime-down "$SRC/java/org/gnu/emacs/EmacsView.java" \
    || ! grep -q yeah-mobile-boot-overlay "$SRC/java/org/gnu/emacs/EmacsActivity.java"; then
   git -C "$SRC" checkout -- $PATCH_FILES

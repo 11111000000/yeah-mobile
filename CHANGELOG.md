@@ -9,6 +9,16 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.68 — 2026-12-27
+
+- The mode line of the journal dresses again and names its refusal: the dress takes the kernel's whole pulse — the eight arguments of the BELOW wave — and an error inside the pulse stands as words, never as an empty line.
+- `delegate` ships its first agents: the worker, researcher and reviewer presets ride the payload, and the generated init registers them — the tool no longer answers «the agents are: none».
+- A provider wait survives the phone's suspension: the silence and total bounds count the seconds the main thread ran, so a turn frozen in the background resumes instead of dying as «did not answer within 360 seconds» (the kernel's wave i271).
+- The stall record names what the silence was: the seconds the garbage collector spent and the seconds the system was awake and asleep.
+- The scroll hints use `if-let*`: the obsolete-macro warning at every child start is gone.
+- The agent inside rides the kernel at 5e564a0 (i271, i272 — the press of a pressed header button feeds the touch road).
+- Installs as a regular update over v0.67 — the key and the sessions stay.
+
 ## v0.67 — 2026-12-27
 
 - The mode line names its refusal: an error inside the pulse stood as an empty line — the silence read as a broken app (the report of 2026-12-27 with the screenshot). Now the refusal is written in the line itself and the full reason rides to the messages: the phone either shows the pulse or says what broke it.
