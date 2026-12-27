@@ -72,7 +72,7 @@ f65e9da178cb181fd6818e5920be03c1ef0cceb19882496051155269926ccc3b  ./yeah/yeah-br
 f1d098a19435e7ce2ca8adcbb083b3aa5bf230225cf17f1d2a597535a771a94a  ./yeah/yeah-client.el
 fa6582cd8e9d3ffb09d648e56092a6daba86f80492278729cddd46b17516d78d  ./yeah/yeah-codes.el
 fe28c5dd3ca03e56945bb04d538da1ed1ad5d35e0e5747c3185a1d35c1c321c7  ./yeah/yeah-compact.el
-71ac520c2c3f7b1df4ad4bd758ee912f8a6eb193362959b68bce9c9f858d8fd4  ./yeah/yeah-compose.el
+30b505737fac38e4be5c378afbef2618063121aa6429d56c77fa68c0969b92f3  ./yeah/yeah-compose.el
 26b96e9ccc64931e8f25614ea073fae6c9eaf6a8fdc3d06da3b076168d88f7e2  ./yeah/yeah-configure.el
 6fd2e9b6a7e57ccb9944c6fda3ad5235b85fed50c0b373db23e13d377fbe58a3  ./yeah/yeah-context.el
 0e44262d3f12a71e125c2a7f6069b2b55859b5e5582056af571753aa9a3e554a  ./yeah/yeah-control.el
@@ -152,7 +152,7 @@ ae180a81ce54d24ffa4798955ab1d7ab05357641ca781d39ec1ef8ab73e5ff1e  ./yeah/yeah-su
 aefd22610d0c87709dfc540698040d6403004bcd7e44189b41936065791525e7  ./yeah/yeah-text.el
 f30ae453e996b96381412a80784f22354bc6bdc95a94e048b1af313ebca15f04  ./yeah/yeah-todo.el
 69628210eea67bfafef8833b60571ad6c5f319ee14b73287e042187d471b0ee9  ./yeah/yeah-tools.el
-faaa4f12d0ec684f0140f9ea1c3a7e9378346f463a4be41e250cd1c1f2d01620  ./yeah/yeah-touch.el
+39a177aa13afb73d310251fec952c09e0d941d8cdac271e6d94a8d15ed738d2d  ./yeah/yeah-touch.el
 7684ecaf0ab02670e9f851faf46ea6ef474a964ec4e3502552fc54a0f1c3f1a0  ./yeah/yeah-trash.el
 b170364e367a5d52b9b96941d9154a1bc1c05d1b90fca2a6db866b6535b23827  ./yeah/yeah-turn.el
 1e04aefcf6918f9c0ef7a675c4e0ca40dc5e01aa7fcf10cc4efa505b8c6ce4d3  ./yeah/yeah-type-scale.el

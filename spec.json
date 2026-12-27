@@ -88,7 +88,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.62-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.62'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.68-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.68'"
         }
       ],
       "falsifier": "the gate stays green on an apk whose logo.png asset has been dropped",
@@ -140,7 +140,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.62-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.62'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.68-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.68'"
         }
       ],
       "falsifier": "the splash gate stays green on an apk whose version.el lost the agent version, or whose splash elisp does not render it",
@@ -762,7 +762,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "python3 scripts/check-generated-init.py --apk artifacts/yeah-mobile-v0.65-arm64.apk"
+          "spec": "python3 scripts/check-generated-init.py --apk artifacts/yeah-mobile-v0.68-arm64.apk"
         }
       ],
       "falsifier": "the gate stays green on a bootstrap patch whose init writer emits an unbalanced init (a stray or a missing closing paren), or on an artifact whose classes.dex still carries a stale init writer the patch no longer names",
