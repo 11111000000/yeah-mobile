@@ -44,7 +44,7 @@
         (push (format "the preset %S names no description"
                       (plist-get preset :name))
               failures))
-      (unless (yeah-agent--tool-list (plist-get preset :tools))
+      (unless (plist-get preset :tools)
         (push (format "the preset %S names no tools"
                       (plist-get preset :name))
               failures))))
