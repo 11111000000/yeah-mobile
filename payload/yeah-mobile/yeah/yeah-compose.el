@@ -86,18 +86,6 @@ called again (wave i104)."
 (defvar-local yeah-compose--sent nil
   "Non-nil after this composer has sent its prompt.")
 
-(defvar yeah-compose--send-keymap
-  (let ((map (make-sparse-keymap)))
-    (define-key map [header-line mouse-1] #'yeah-compose-send)
-    (define-key map [header-line mouse-3] #'yeah-compose-send)
-    (define-key map [header-line down-mouse-1] #'yeah-compose-send)
-    map)
-  "Keymap of the Send button in the composer's header line.
-The button answers every pointer the phone carries -- the finger
-presses down-mouse-1 first and the stylus answers mouse-3 -- one
-pointer that answers one button only is a button half the phone
-cannot press.")
-
 (defun yeah-compose--buffer-name (session kind)
   "Return the buffer name of the SESSION composer of KIND."
   (let ((stem (if (eq kind :steering) "*Yeah Steering*" "*Yeah Compose*")))
