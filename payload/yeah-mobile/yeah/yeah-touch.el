@@ -644,8 +644,18 @@ and a release past the click fuzz arrives as a `drag-mouse-*' the
 clean bindings never saw (the walk of 2026-12-26)."
   (let ((map (make-sparse-keymap))
         (drag (yeah-touch--release command)))
+    ;; The press answers with a no-op, never with the action: the
+    ;; touch road reads the press at the touch begin to choose the
+    ;; road of a tap, and an unbound press makes it read the tap as
+    ;; plain text -- the slide of a tap becomes a scroll and no click
+    ;; is born at all (the walk of 2026-12-27: the pen tapped Send
+    ;; three times, and only the tap that landed still answered).  A
+    ;; press that runs nothing keeps the walk of 2026-12-23 whole,
+    ;; and the guarded release answers only when it stayed.
     (define-key map [header-line mouse-1] command)
     (define-key map [header-line mouse-3] command)
+    (define-key map [header-line down-mouse-1] #'ignore)
+    (define-key map [header-line down-mouse-3] #'ignore)
     (define-key map [header-line drag-mouse-1] drag)
     (define-key map [header-line drag-mouse-3] drag)
     map))

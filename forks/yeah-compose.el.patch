@@ -9,7 +9,7 @@
  (defgroup yeah-compose nil
    "Prompt composition for Yeah."
    :group 'yeah)
-@@ -84,37 +86,17 @@
+@@ -84,38 +86,6 @@
  (defvar-local yeah-compose--sent nil
    "Non-nil after this composer has sent its prompt.")
  
@@ -30,30 +30,25 @@
 -  (when (yeah-compose--header-drag-stayed event)
 -    (yeah-compose-send)))
 -
- (defvar yeah-compose--send-keymap
-   (let ((map (make-sparse-keymap)))
-     (define-key map [header-line mouse-1] #'yeah-compose-send)
+-(defvar yeah-compose--send-keymap
+-  (let ((map (make-sparse-keymap)))
+-    (define-key map [header-line mouse-1] #'yeah-compose-send)
 -    ;; The stylus arrives as mouse-3, and a tap whose nib slid
 -    ;; arrives as a drag: a button that answers only the clean click
 -    ;; is a button the pen cannot press (the walks of 2026-12-21 and
 -    ;; 2026-12-26).  The drag answers only when it stayed in the
 -    ;; header line -- a swipe that began on the button runs nothing,
 -    ;; and the press stays unbound (the walk of 2026-12-23).
-     (define-key map [header-line mouse-3] #'yeah-compose-send)
+-    (define-key map [header-line mouse-3] #'yeah-compose-send)
 -    (define-key map [header-line drag-mouse-1] #'yeah-compose--send-drag)
 -    (define-key map [header-line drag-mouse-3] #'yeah-compose--send-drag)
-+    (define-key map [header-line down-mouse-1] #'yeah-compose-send)
-     map)
+-    map)
 -  "Keymap of the Send button in the composer's header line.")
-+  "Keymap of the Send button in the composer's header line.
-+The button answers every pointer the phone carries -- the finger
-+presses down-mouse-1 first and the stylus answers mouse-3 -- one
-+pointer that answers one button only is a button half the phone
-+cannot press.")
- 
+-
  (defun yeah-compose--buffer-name (session kind)
    "Return the buffer name of the SESSION composer of KIND."
-@@ -125,28 +107,29 @@
+   (let ((stem (if (eq kind :steering) "*Yeah Steering*" "*Yeah Compose*")))
+@@ -125,28 +95,29 @@
  
  (defun yeah-compose--send-button ()
    "Return the Send button of the composer's header line.

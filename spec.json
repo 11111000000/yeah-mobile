@@ -720,6 +720,29 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-header-press-answers-the-touch-road",
+      "text": "The press of a header button and of the composer's Send answers the touch road: the keymaps bind down-mouse-1 and down-mouse-3 to a command the road counts (one without the ignored-mouse-command property), the press itself runs nothing, the guarded drag and the clean clicks keep their road, and the composer carries one keymap of a press only.  The walk of 2026-12-27 (Galaxy S pen, v0.64-v0.67): with the press unbound the touch road read every sliding stylus tap as plain text, the slide became a scroll, and Send answered the pen only when a tap landed still.",
+      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-header-press.el"
+        }
+      ],
+      "falsifier": "an unbound press the touch road does not count, or a press that runs the action on the way down, or a second keymap of the same press on the composer",
+      "register": "fact",
+      "control": "sed -i 's/\\(define-key map \\[header-line down-mouse-1\\] \\).*/\\1nil)/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }
