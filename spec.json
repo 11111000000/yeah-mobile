@@ -900,8 +900,8 @@
       "waiver": null
     },
     {
-      "id": "the-phone-scroll-compiles-without-obsolete-if-let",
-      "text": "yeah-scroll.el -- the one file the phone byte-compiled with an obsolete if-let (Emacs 31.1 made it obsolete) -- byte-compiles without a single if-let warning",
+      "id": "the-phone-scroll-does-not-call-if-let",
+      "text": "the scroll hints of the phone call if-let* and carry no plain if-let call: Emacs 31.1 obsoleted if-let, and the phone's own journal printed the obsolete-macro warning from yeah-scroll.el at every child start",
       "scope": [
         "payload/yeah-mobile/yeah/"
       ],
@@ -914,10 +914,10 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh tests/check-scroll-if-let.sh"
+          "spec": "! grep -q '(if-let ' payload/yeah-mobile/yeah/yeah-scroll.el"
         }
       ],
-      "falsifier": "the byte compilation of yeah-scroll.el raises the obsolete if-let warning",
+      "falsifier": "the source of yeah-scroll.el carries a plain (if-let …) call",
       "register": "fact",
       "control": "sed -i 's/(if-let\\* ((event last-command-event))/ (if-let ((event last-command-event))/' payload/yeah-mobile/yeah/yeah-scroll.el",
       "catches": null,
