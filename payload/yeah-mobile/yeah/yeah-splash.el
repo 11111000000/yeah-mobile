@@ -502,10 +502,16 @@ dead origin falls back to the splash.")
   "Hand the screen back to the buffer the wizard was opened over.
 A successful save ends the wizard; an error on the form keeps it
 for the fix.  The origin buffer the person read before the wizard
-opened is the road home; a dead origin falls back to the splash."
+opened is the road home; a dead origin falls back to the splash.
+The dashboard is re-rendered, not merely revisited: its key line
+and its buttons are a snapshot of the moment it was drawn, and a
+save inside the wizard changes exactly what it shows -- a splash
+that kept the old picture said «не настроен» in the same minute
+the echo area said «провайдер записан» (the walk of 2026-12-27)."
   (let ((wizard (current-buffer))
         (origin yeah-splash--wizard-origin))
-    (if (buffer-live-p origin)
+    (if (and (buffer-live-p origin)
+             (not (equal (buffer-name origin) "*splash*")))
         (switch-to-buffer origin)
       (yeah-splash-show))
     (kill-buffer wizard)))

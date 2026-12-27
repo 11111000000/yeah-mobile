@@ -70,6 +70,38 @@
        (not (file-exists-p (expand-file-name "settings.el" home)))
        "a refused save wrote settings.el"))))
 
+;; The dashboard is re-rendered on the way home: a save that lands on
+;; the splash must replace the key line the splash drew before it.
+;; The walk of 2026-12-27 read «не настроен» on the splash in the
+;; same minute the echo area said «провайдер записан и загружен».
+(let* ((home (make-temp-file "yeah-wizard-splash" t))
+       (yeah-mobile-home home))
+  (setq gptel-api-key nil)
+  (yeah-splash-show)
+  (let ((splash (get-buffer "*splash*")))
+    (switch-to-buffer splash)
+    (yeah-wizard-check--note
+     (with-current-buffer splash
+       (goto-char (point-min))
+       (search-forward "не настроен" nil t))
+     "the splash did not draw its key-missing state")
+    (yeah-splash--wizard-open)
+    (yeah-splash--wizard-form 'zai-chat)
+    (let ((fence (cdr (assq :key yeah-splash--wizard-fields))))
+      (goto-char (car fence))
+      (insert "splash-check-key"))
+    (yeah-splash--wizard-save)
+    (yeah-wizard-check--note
+     (and (buffer-live-p splash)
+          (with-current-buffer splash
+            (goto-char (point-min))
+            (and (search-forward "Ключ API: настроен" nil t)
+                 (not (search-forward "не настроен" nil t)))))
+     "the save left the splash with its stale key-missing picture")
+    (yeah-wizard-check--note
+     (not (get-buffer "*Yeah мастер*"))
+     "the wizard buffer survived its own save")))
+
 (dolist (failure yeah-wizard-check--failures)
   (message "wizard-return: %s" failure))
 (if yeah-wizard-check--failures
