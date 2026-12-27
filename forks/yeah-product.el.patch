@@ -9,7 +9,52 @@
  (require 'yeah-skill)
  (require 'yeah-org)
  (require 'yeah-result)
-@@ -260,6 +260,7 @@
+@@ -120,6 +120,44 @@
+ frozen thread the person was looking at.  Without this the phone
+ named hours of stall on every return to the app (2026-12-21).")
+ 
++(defvar-local yeah-product--last-gc nil
++  "The `gc-elapsed' seconds of the last fire of the refresh timer.
++The difference across a stall names the seconds the silence spent in
++the garbage collector -- a thread that was busy, not a thread that was
++away.")
++
++(defvar-local yeah-product--last-uptime nil
++  "The seconds of system uptime of the last fire of the refresh timer.
++The difference of the system uptime against the wall clock of a gap
++names the seconds the system itself spent asleep.")
++
++(defun yeah-product--system-uptime ()
++  "Return the seconds the system has been up, or nil when it does not tell."
++  (let ((text (condition-case nil
++                  (with-temp-buffer
++                    (insert-file-contents "/proc/uptime" nil 0 256)
++                    (buffer-string))
++                (error nil))))
++    (when (and (stringp text)
++               (string-match "^\\([0-9]+\\.[0-9]+\\)" text))
++      (string-to-number (match-string 1 text)))))
++
++(defun yeah-product--stall-fields (gap gc awake)
++  "Return the fields of a stall record of GAP seconds.
++GC is the seconds the gap spent in the garbage collector, AWAKE the
++seconds the system was up during it -- nil when the phone does not
++tell.  The seconds of the gap the system spent asleep name
++themselves: a gap of 1 060 seconds over an uptime of 40 is the
++system sleeping, not a thread the person watched."
++  (let ((fields (list :duration_ms (round (* 1000 gap)))))
++    (when (numberp gc)
++      (setq fields (plist-put fields :gc_s (round (max gc 0)))))
++    (when (and (numberp awake) (> gap 0))
++      (setq fields (plist-put fields :awake_s (round (max awake 0))))
++      (setq fields (plist-put fields :sleep_s
++                              (round (max (- gap awake) 0)))))
++    fields))
++
+ (defvar-local yeah-product--profile nil
+   "Permission profile of the current Yeah session.")
+ 
+@@ -260,6 +298,7 @@
                                failure)))))
        scoped)))
  
@@ -17,7 +62,67 @@
  (defun yeah-product-human-answerer (request)
    "Answer REQUEST through a one-key approval of the person.
  This is the answerer of the attached placement: the run lives in the
-@@ -617,8 +618,21 @@
+@@ -388,19 +427,25 @@
+ before it suspended the process, so the silence is background time,
+ not a frozen thread -- the phone wrote hours of stall on every return
+ to the app (2026-12-21)."
+-  (let ((now (float-time))
+-        (iconified (eq (frame-visible-p (selected-frame)) 'icon)))
++  (let* ((now (float-time))
++         (gc gc-elapsed)
++         (up (yeah-product--system-uptime))
++         (iconified (eq (frame-visible-p (selected-frame)) 'icon)))
+     (cond
+      ;; The frame is away: the beats say nothing, the silence is
+      ;; suspension and starts no stall record.
+      (iconified
+       (setq yeah-product--last-beat nil
+-            yeah-product--suspended t))
++            yeah-product--suspended t
++            yeah-product--last-gc gc
++            yeah-product--last-uptime up))
+      ;; The first beat after the return: the silence crossed a hidden
+      ;; frame, so it starts the baseline again instead of a record.
+      (yeah-product--suspended
+       (setq yeah-product--suspended nil
+-            yeah-product--last-beat now))
++            yeah-product--last-beat now
++            yeah-product--last-gc gc
++            yeah-product--last-uptime up))
+      ;; A visible frame held its silence past the threshold: the
+      ;; stall the kernel survived, with the number the report owes.
+      ((and yeah-product--last-beat
+@@ -409,16 +454,24 @@
+       (when-let* ((session (and yeah-product--control
+                                 (yeah-control-session
+                                  yeah-product--control))))
+-        (yeah-events-write
+-         session "main-thread-stall"
+-         :duration_ms (round (* 1000 (- now yeah-product--last-beat))))
++        (apply #'yeah-events-write
++               session "main-thread-stall"
++               (yeah-product--stall-fields
++                (- now yeah-product--last-beat)
++                (and yeah-product--last-gc (- gc yeah-product--last-gc))
++                (and yeah-product--last-uptime up
++                     (- up yeah-product--last-uptime))))
+         (message
+          "Yeah: интерфейс молчал %.1f с — M-x yeah-debrief назовёт это"
+          (- now yeah-product--last-beat)))
+-      (setq yeah-product--last-beat now))
++      (setq yeah-product--last-beat now
++            yeah-product--last-gc gc
++            yeah-product--last-uptime up))
+      ;; A beat inside the patience: only the baseline moves.
+      (t
+-      (setq yeah-product--last-beat now)))))
++      (setq yeah-product--last-beat now
++            yeah-product--last-gc gc
++            yeah-product--last-uptime up)))))
+ 
+ (defun yeah-product-refresh ()
+   "Refresh the current Yeah session buffer."
+@@ -617,8 +670,21 @@
                               (when (buffer-live-p (yeah-journal-buffer journal))
                                 (with-current-buffer
                                     (yeah-journal-buffer journal)
@@ -41,7 +146,7 @@
          ;; A fresh session has nothing to read yet: the composer is the
          ;; first screen.  A resumed session opens the transcript the
          ;; person left -- and an explicit COMPOSE opens the input over
-@@ -735,5 +749,10 @@
+@@ -735,5 +801,10 @@
    (interactive)
    (yeah-doctor-ui-open))
  
