@@ -38,7 +38,7 @@ f89373c3a0cb07d292c06de2302e67d480435a9716deb710eac7e550cb0cbc73  ./nerd-icons/d
 6f559b6e33c584237d4538742987c8cb6e263d339941df10b17febeb431d8cc2  ./nerd-icons/nerd-icons-data.el
 8d28c277c60a24a999da68c8f3b81375a0dd1d28c2473395089948fafd1047d0  ./nerd-icons/nerd-icons-faces.el
 6265f0a1a46cbaaf0b08d9075115d2d25c2142a42edbbc78185809bf43d34f14  ./nerd-icons/nerd-icons.el
-7c0a40a4b02e7c8645ca04040bd7588727f82c9e9d27c1eb8fce0c38fec918c7  ./settings-template.el
+5c67c5fad21a45060c0c654bc0f5cdef45ff17f9630db4d4e2653260d09e24e5  ./settings-template.el
 e138f3d45f6638b7090db93b95d97dc36bd3ea6a4f7316c877c25397bd66760c  ./transient/transient.el
 747d1ac155552ea67b0b676f751c71057854a46b7681954e84df1a452effdb37  ./yeah/icons/yeah-agent.png
 6b8cdc393d6c01fb29e23f69a65fbfe70c9d1c23b67a44180c53ad1331564899  ./yeah/icons/yeah-ask.png
@@ -149,7 +149,8 @@ ae180a81ce54d24ffa4798955ab1d7ab05357641ca781d39ec1ef8ab73e5ff1e  ./yeah/yeah-su
 aefd22610d0c87709dfc540698040d6403004bcd7e44189b41936065791525e7  ./yeah/yeah-text.el
 f30ae453e996b96381412a80784f22354bc6bdc95a94e048b1af313ebca15f04  ./yeah/yeah-todo.el
 69628210eea67bfafef8833b60571ad6c5f319ee14b73287e042187d471b0ee9  ./yeah/yeah-tools.el
-7cbfd9cc3d7d6614b875d64b8080c748e40cd6c308c508eda4c349a5016226c0  ./yeah/yeah-touch.el
+faaa4f12d0ec684f0140f9ea1c3a7e9378346f463a4be41e250cd1c1f2d01620  ./yeah/yeah-touch.el
+b05f1b0ae3f5f8dc54c792d2fd3adde2f80e7f86a1aed0ac593996a53bf6e707  ./yeah/yeah-touch.elc
 7684ecaf0ab02670e9f851faf46ea6ef474a964ec4e3502552fc54a0f1c3f1a0  ./yeah/yeah-trash.el
 b170364e367a5d52b9b96941d9154a1bc1c05d1b90fca2a6db866b6535b23827  ./yeah/yeah-turn.el
 1e04aefcf6918f9c0ef7a675c4e0ca40dc5e01aa7fcf10cc4efa505b8c6ce4d3  ./yeah/yeah-type-scale.el

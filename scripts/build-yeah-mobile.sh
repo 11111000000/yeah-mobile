@@ -266,6 +266,9 @@ echo "== 4.5 user paths: каждый основной путь тапается
 echo "== 4.6 chords: аккорды переживают русскую раскладку =="
 ( cd "$HERE" && emacs -Q --batch -L "$PAYLOAD/yeah" -l "$HERE/tests/check-chord-translation.el" )
 
+echo "== 4.8 cspc: C-SPC принадлежит системной раскладке =="
+( cd "$HERE" && emacs -Q --batch -L "$PAYLOAD/yeah" -l "$HERE/scripts/check-cspc-owner.el" )
+
 echo "== 5. splash gate: каждая сборка несёт splash =="
 python3 "$HERE/scripts/check-splash.py" "$OUT/yeah-mobile-$VER-arm64.apk" "$VER"
 

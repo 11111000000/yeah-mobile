@@ -922,6 +922,46 @@ plain «с» carries no modifier bits and stays text."
                   (kbd (concat prefix (string (car pair))))
                   (kbd (concat prefix (cdr pair)))))))
 
+;; The port defines the variable in C (src/androidfns.c) with the
+;; default t; the defvar here names it off Android -- a variable
+;; that is already defined keeps its value.
+(defvar android-intercept-control-space t)
+
+(defconst yeah-touch--cspc-settings-line
+  "^[ \t]*(setq[ \t]+android-intercept-control-space[ \t]"
+  "The regexp of an explicit C-SPC choice line in settings.el.
+A commented line is history, not a choice: the choice is the line
+the settings row writes.")
+
+(defun yeah-touch--settings-chose-cspc-p ()
+  "Non-nil when settings.el carries an explicit C-SPC choice."
+  (and (boundp 'yeah-mobile-home) (stringp yeah-mobile-home)
+       (let ((settings (expand-file-name "settings.el" yeah-mobile-home)))
+         (and (file-exists-p settings)
+              (with-temp-buffer
+                (insert-file-contents settings)
+                (goto-char (point-min))
+                (re-search-forward yeah-touch--cspc-settings-line
+                                   nil t))))))
+
+(defun yeah-touch--cspc-default ()
+  "Hand C-SPC to the system layout switch unless settings.el chose.
+The port intercepts C-SPC for set-mark by default; on the phone of
+2026-12-27 the key belongs to the system layout switch (Samsung
+keyboard), so an installation whose settings.el carries no explicit
+choice line flips to nil.  An explicit line wins: the file loads
+around the touch layer, and the settings row keeps writing it."
+  (when (and (boundp 'android-intercept-control-space)
+             (not (yeah-touch--settings-chose-cspc-p)))
+    (setq android-intercept-control-space nil)))
+
+(defun yeah-touch--install-mark-chord ()
+  "Bind the mark chord to C-; directly.
+C-SPC rides to the system layout switch now, so a translation of
+C-; through C-SPC would chase a key the IME owns (the request of
+2026-12-27)."
+  (global-set-key (kbd "C-;") #'set-mark-command))
+
 (defun yeah-touch--journal-menu-open ()
   "Open the tappable menu of the journal commands.
 The transient menu of the desktop needs a keyboard and a popup the
@@ -1116,13 +1156,15 @@ nothing on the screen named it."
         (advice-add 'yeah-layout-show :after
                     #'yeah-touch--ensure-composer))))
     (yeah-touch--safe
-     "key-translation"
-     (lambda ()
-      (define-key key-translation-map (kbd "C-;") (kbd "C-SPC"))))
+     "mark-chord"
+     #'yeah-touch--install-mark-chord)
     (yeah-touch--safe
      "chord-translation"
      (lambda ()
        (yeah-touch--install-chord-translation)))
+    (yeah-touch--safe
+     "cspc-default"
+     #'yeah-touch--cspc-default)
     (yeah-touch--safe
      "composer"
      (lambda ()

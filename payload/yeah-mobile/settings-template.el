@@ -7,10 +7,12 @@
         :models '(glm-5.3-flash glm-4.6)))
 (setq gptel-model 'glm-5.3-flash)
 
+;; --- Клавиши (2026-12-27) --------------------------------------------
+;; C-SPC отдан системе: переключение раскладки клавиатуры (Samsung).
+;; Выделение: C-; или Shift.  Вернуть set-mark на C-SPC:
+;; (setq android-intercept-control-space t)
+(setq android-intercept-control-space nil)
+
 ;; --- Touch (i146) -----------------------------------------------------
-;; C-SPC: порт по умолчанию перехватывает его до IME, поэтому set-mark
-;; работает, а язык переключается кнопкой самого IME.  Отдать C-SPC
-;; системе (переключение языка) ценой потери set-mark на C-SPC:
-;; (setq android-intercept-control-space nil)
 ;; Порог long-press для выделения, секунд (yeah-touch ставит 0.5):
 ;; (setq touch-screen-delay 0.4)
