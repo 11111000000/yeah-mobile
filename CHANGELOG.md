@@ -9,6 +9,12 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.67 — 2026-12-27
+
+- The mode line names its refusal: an error inside the pulse stood as an empty line — the silence read as a broken app (the report of 2026-12-27 with the screenshot). Now the refusal is written in the line itself and the full reason rides to the messages: the phone either shows the pulse or says what broke it.
+- The agent inside rides the kernel at be8bd5b (i270).
+- Installs as a regular update over v0.66 — the key and the sessions stay.
+
 ## v0.66 — 2026-12-26
 
 - The journal of the phone carries the surfaces of its kernel: the ux polish of the session surfaces — `w` copies the body of the section at point, and the session surfaces read the way the kernel's own do (i260–i263).
