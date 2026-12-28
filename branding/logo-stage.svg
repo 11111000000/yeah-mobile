@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <!-- The brand stage of Yeah Mobile: the bare Y mark with its horn
+       circles in white on the full-bleed brand lilac.  rsvg-convert
+       renders this file into the legacy launcher icon (192 px) and the
+       Android 12+ system splash; the adaptive icon of the build carries
+       the same pair as its two layers.  The splash logo of the payload
+       stays the bare mark (logo-lilac.svg) on the white dashboard. -->
+  <rect width="48" height="48" fill="#3D3D6B"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="3.4"
+     stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9.5 10.5 L24 26.5"/>
+    <path d="M38.5 10.5 L24 26.5"/>
+    <path d="M24 26.5 L24 39"/>
+  </g>
+  <g fill="#FFFFFF">
+    <circle cx="9.5" cy="10.5" r="3.1"/>
+    <circle cx="38.5" cy="10.5" r="3.1"/>
+  </g>
+</svg>

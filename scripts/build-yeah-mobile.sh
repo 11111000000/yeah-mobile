@@ -11,7 +11,7 @@ BT="${YEAH_MOBILE_BUILD_TOOLS:-$HOME/android-toolchain/android-14}"
 NDK="${YEAH_MOBILE_NDK:-$HOME/android-toolchain/android-ndk-r27c}"
 JAR="${YEAH_MOBILE_JAR:-$HOME/android-toolchain/android-36/android.jar}"
 CC="${YEAH_MOBILE_CC:-$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android22-clang}"
-LOGO="${YEAH_LOGO:-$HERE/branding/logo-lilac.svg}"
+LOGO="${YEAH_LOGO:-$HERE/branding/logo-stage.svg}"
 VER="${YEAH_MOBILE_VERSION:-v0.9}"
 STAGE="${YEAH_MOBILE_STAGE:-$BUILD/stage-$VER}"
 KEYSTORE="${YEAH_MOBILE_KEYSTORE:-$HERE/keystore/yeah-mobile.keystore}"
@@ -54,7 +54,8 @@ java/res/mipmap/emacs_icon.png"
 if ! grep -q yeah-mobile-agent-presets "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
    || ! grep -q yeah-mobile-tools-bin "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
    || ! grep -q yeah-mobile-keypreime-down "$SRC/java/org/gnu/emacs/EmacsView.java" \
-   || ! grep -q yeah-mobile-boot-overlay "$SRC/java/org/gnu/emacs/EmacsActivity.java"; then
+   || ! grep -q yeah-mobile-boot-overlay "$SRC/java/org/gnu/emacs/EmacsActivity.java" \
+   || ! grep -q 'launcher tile' "$SRC/java/org/gnu/emacs/EmacsActivity.java"; then
   git -C "$SRC" checkout -- $PATCH_FILES
   git -C "$SRC" apply "$HERE/patches/EmacsApplication-bootstrap.patch"
 fi
@@ -112,7 +113,7 @@ cat > "$SRC/java/res/drawable/emacs_foreground.xml" <<'ICON'
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
   android:width="108dp" android:height="108dp"
   android:viewportWidth="48" android:viewportHeight="48">
-  <group android:scaleX="0.95" android:scaleY="0.95" android:pivotX="24" android:pivotY="24">
+  <group android:scaleX="0.62" android:scaleY="0.62" android:pivotX="24" android:pivotY="24">
     <path android:pathData="M9.5,10.5 L24,26.5 M38.5,10.5 L24,26.5 M24,26.5 L24,39"
       android:strokeColor="#FFFFFF" android:strokeWidth="3.4"
       android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
@@ -121,11 +122,29 @@ cat > "$SRC/java/res/drawable/emacs_foreground.xml" <<'ICON'
   </group>
 </vector>
 ICON
-# The launcher icon is the round brand disc; the adaptive icon of
-# Android 8+ masks its own shapes, and the legacy png shows the same
-# disc on the surfaces that draw it raw (and on the Android 12+
-# system splash).  The same SVG renders the splash logo of the
-# payload, so the brand carries one circle everywhere.
+# The launcher icon is the brand stage with the bare mark on it, the
+# same mark the splash screen draws: the adaptive foreground carries
+# the whole Y with its horn circles in white, scaled to the safe zone
+# of the adaptive canvas (the outer radius of the mark is 22.9 units
+# of the 48 viewport; at 0.62 it stays inside the 66dp circle every
+# launcher guarantees, so no mask cuts a horn), and the background is
+# the full-bleed brand lilac -- no gradient disc, no white ring, no
+# borrowed brand shape (the owner's request of 2026-12-29: the disc
+# clipped the mark and read as a foreign logo; white on the brand
+# stage is acceptable, bright purple on transparency is the
+# alternative).  The legacy png renders the same stage through
+# branding/logo-stage.svg for the surfaces that draw it raw (and for
+# the Android 12+ system splash).  The splash logo of the payload
+# stays the bare lilac mark on transparency (logo-lilac.svg): the
+# dashboard buffer is white, and the owner named that look the
+# standard.
+cat > "$SRC/java/res/drawable/emacs_background.xml" <<'BACK'
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="108dp" android:height="108dp"
+  android:viewportWidth="108" android:viewportHeight="108">
+  <path android:pathData="M0,0h108v108h-108z" android:fillColor="#FF3D3D6B"/>
+</vector>
+BACK
 # The devShell carries librsvg (flake.nix); a host whose shell does
 # not falls back to the nix-shell road, which needs NIX_PATH.
 if command -v rsvg-convert >/dev/null 2>&1; then
