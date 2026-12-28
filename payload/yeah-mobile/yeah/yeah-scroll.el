@@ -51,6 +51,7 @@ port draws thin lines displaced from their text (the walk of
     pixel-scroll-precision-scroll-up
     pixel-scroll-precision-scroll-down
     mwheel-scroll
+    touch-screen-scroll
     scroll-up-command
     scroll-down-command
     scroll-up
@@ -58,8 +59,9 @@ port draws thin lines displaced from their text (the walk of
     scroll-other-window
     scroll-other-window-down)
   "The commands the hints treat as scrolling.
-Every other command dismisses the hints: the person who moves
-through the buffer by the keyboard or a tap sees no arrows.")
+The finger on the phone drives `touch-screen-scroll', the wheel
+drives `mwheel-scroll'.  Every other command dismisses the hints:
+the person who moves through the buffer by a tap sees no arrows.")
 
 (defvar yeah-scroll-hints--parent nil
   "The frame the hints ride on, or nil.")
