@@ -29,14 +29,17 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'button)
 (require 'easymenu)
 (require 'face-remap)
 (require 'yeah-faces)
 (require 'subr-x)
 
 (declare-function yeah-journal-cancel-command "yeah-journal" ())
+(declare-function yeah-journal-open-composer-command "yeah-journal" ())
 (declare-function yeah-journal-buffer "yeah-journal" (journal))
 (declare-function yeah-journal-view "yeah-journal" (journal))
+(declare-function yeah-compose--owner-buffer "yeah-compose" ())
 (declare-function yeah-product-project-root "yeah-product" ())
 (declare-function yeah-control-active-turn "yeah-control" (control))
 (declare-function yeah-turn-done "yeah-turn" (turn))
@@ -111,6 +114,12 @@ answers nothing and adds nothing."
 (defun yeah-mobile--journal-buffer ()
   "Return a live Yeah journal buffer, the selected one first."
   (or (and (derived-mode-p 'yeah-journal-mode) (current-buffer))
+      ;; A composer owns the journal it was opened for.  Looking through
+      ;; `window-list' first would hand an unrelated journal to a composer
+      ;; when several sessions are visible.
+      (and (derived-mode-p 'yeah-compose-mode)
+           (fboundp 'yeah-compose--owner-buffer)
+           (yeah-compose--owner-buffer))
       ;; The displayed window comes before the buffer list: a prompt
       ;; belongs to the session the person reads on the screen, and a
       ;; journal opened in the background must not steal the ask (the
@@ -145,16 +154,22 @@ keyboard question about a session they cannot see."
       (yeah-attached))))
 
 (defun yeah-mobile-input-command ()
-  "Toggle the composer of the current session.
-The input follows the session: from a foreign buffer the agent
-comes back first, and the toggle lands on its composer."
+  "Open or focus the composer of the displayed journal.
+The composer belongs to the journal on the screen: it is never a
+global toggle that can hide another session's composer."
   (interactive)
-  (if (derived-mode-p 'yeah-journal-mode)
-      (yeah-journal-toggle-composer-command)
-    (if-let* ((buffer (yeah-mobile--journal-buffer)))
+  (cond
+   ((derived-mode-p 'yeah-compose-mode)
+    (when-let* ((window (get-buffer-window (current-buffer))))
+      (select-window window)))
+   ((derived-mode-p 'yeah-journal-mode)
+    (yeah-journal-open-composer-command))
+   ((if-let* ((buffer (yeah-mobile--journal-buffer)))
         (with-current-buffer buffer
-          (yeah-journal-toggle-composer-command))
-      (yeah-mobile-agent-command))))
+          (yeah-journal-open-composer-command)
+          t)))
+   (t
+    (yeah-mobile-agent-command))))
 
 (defun yeah-mobile-context-menu (menu menu-prefix)
   "Append the Yeah section to the touch context MENU.
@@ -251,13 +266,79 @@ and nothing on the screen named it.")
                  yeah-touch--errors))))
 
 (defun yeah-mobile-send-command ()
-  "Send the draft, or open the composer when somewhere else.
-The tool bar button does what C-c C-c does inside the composer;
-from any other buffer it first brings the composer up."
+  "Send the composer draft from the composer buffer.
+Kept for callers of the old tool-bar verb; the phone's visible Send
+lives inside the composer field now."
   (interactive)
   (if (derived-mode-p 'yeah-compose-mode)
       (yeah-compose-send)
     (yeah-mobile-input-command)))
+
+(defun yeah-touch--drag-stayed-on-map (event map)
+  "Return non-nil when EVENT ended on a stage carrying MAP."
+  (let ((end (event-end event)))
+    (and (consp end)
+         (posn-point end)
+         (eq (get-char-property (posn-point end) 'keymap) map))))
+
+(defun yeah-touch--press-keymap (command)
+  "Return a buffer keymap that runs COMMAND on finger and stylus.
+The press is a no-op so the Android touch road can recognize a tap;
+the release answers the clean click, and a drag answers only when it
+stayed on the same stage.  Event-taking commands receive the drag
+event through `call-interactively'."
+  (let* ((map (make-sparse-keymap))
+         (drag (lambda (event)
+                 (interactive "e")
+                 (when (yeah-touch--drag-stayed-on-map event map)
+                   (call-interactively command)))))
+    (define-key map "\r" command)
+    (define-key map [down-mouse-1] #'ignore)
+    (define-key map [down-mouse-3] #'ignore)
+    (define-key map [mouse-1] command)
+    (define-key map [mouse-2] command)
+    (define-key map [mouse-3] command)
+    (define-key map [drag-mouse-1] drag)
+    (define-key map [drag-mouse-3] drag)
+    map))
+
+(defun yeah-touch--push-button-drag (event)
+  "Push a button when a stylus or finger drag stayed on it."
+  (interactive "e")
+  (let* ((start (event-start event))
+         (end (event-end event))
+         (from (and (consp start) (posn-point start)))
+         (to (and (consp end) (posn-point end)))
+         (button (and from (button-at from))))
+    (when (and button (eq button (and to (button-at to))))
+      (push-button event t))))
+
+(defvar yeah-touch--button-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map "\r" #'push-button)
+    (define-key map [follow-link] 'mouse-face)
+    (define-key map [down-mouse-1] #'ignore)
+    (define-key map [down-mouse-3] #'ignore)
+    (define-key map [mouse-1] #'push-button)
+    (define-key map [mouse-2] #'push-button)
+    (define-key map [mouse-3] #'push-button)
+    (define-key map [drag-mouse-1] #'yeah-touch--push-button-drag)
+    (define-key map [drag-mouse-3] #'yeah-touch--push-button-drag)
+    (define-key map [touchscreen-down] #'push-button)
+    map)
+  "The touch road of an `insert-button' on the phone.")
+
+(defun yeah-touch--insert-button (label &rest properties)
+  "Insert LABEL as a button that answers finger and stylus alike.
+PROPERTIES are passed to `insert-button'.  The overlay keeps its
+button action and receives the one phone keymap for body buttons,
+including the guarded drag that keeps a swipe from firing it."
+  (let ((start (point)))
+    (apply #'insert-button label properties)
+    (let ((button (button-at start)))
+      (when button
+        (overlay-put button 'keymap yeah-touch--button-map))
+      button)))
 
 (defun yeah-touch--choose-profile ()
   "The profile question of the phone: buttons instead of a keyboard.
@@ -283,7 +364,7 @@ inside a recursive edit, and the buttons leave it."
       (erase-buffer)
       (insert "Выберите профиль сессии:\n\n")
       (dolist (choice choices)
-        (insert-button
+        (yeah-touch--insert-button
          (concat "  " (car choice) "  ")
          'face '(:inherit yeah-touch-button :height 1.3)
          'action (lambda (_button)
@@ -394,8 +475,8 @@ The map is built at activation and after every theme change, not at
 require time: at require the payload may have just landed on the
 device, and a stale map drew a bar with no buttons at all."
   (let ((map (make-sparse-keymap))
-        (session-p (or (derived-mode-p 'yeah-journal-mode)
-                       (derived-mode-p 'yeah-compose-mode)))
+        (journal-p (derived-mode-p 'yeah-journal-mode))
+        (compose-p (derived-mode-p 'yeah-compose-mode))
         (live-p (yeah-touch--context-live-p)))
     ;; Icons are the Yeah Mobile PNG set shipped in the payload
     ;; (lib/yeah/icons) and in assets/etc/images/yeah: drawn for the
@@ -415,17 +496,18 @@ device, and a stale map drew a bar with no buttons at all."
     (yeah-touch--tool-bar-item map [sessions] "Сессии"
                               #'yeah-sidebar-toggle
                               (yeah-touch--icon "yeah-sessions"))
-    (when session-p
-      (yeah-touch--tool-bar-item map [input] "Ввод"
+    ;; The journal opens its composer with «Написать».  The composer
+    ;; itself has no Send in the tool bar: its Send is a visible button
+    ;; inside the input field, so the command cannot run in whatever
+    ;; window happened to be selected when the frame-level bar fired.
+    (when journal-p
+      (yeah-touch--tool-bar-item map [input] "Написать"
                                 #'yeah-mobile-input-command
-                                (yeah-touch--icon "yeah-compose"))
-      (yeah-touch--tool-bar-item map [send] "Отправить"
-                                #'yeah-mobile-send-command
-                                (yeah-touch--icon "yeah-send"))
-      (when live-p
-        (yeah-touch--tool-bar-item map [stop] "Стоп"
-                                  #'yeah-journal-cancel-command
-                                  (yeah-touch--icon "yeah-stop"))))
+                                (yeah-touch--icon "yeah-compose")))
+    (when (and (or journal-p compose-p) live-p)
+      (yeah-touch--tool-bar-item map [stop] "Стоп"
+                                #'yeah-journal-cancel-command
+                                (yeah-touch--icon "yeah-stop")))
     ;; Long-press is reserved for drag selection, so the context menu
     ;; gets its own button -- and the toolbar uses the same tappable
     ;; menu the strip uses, not the port's keyboard-facing context
@@ -515,7 +597,7 @@ The menu is recursive, like every other phone question."
           (insert (propertize (concat section "\n")
                               'face '(:weight bold) 'read-only t))
           (dolist (pair commands)
-            (insert-button
+            (yeah-touch--insert-button
              (concat "  " (car pair) "  ")
              'face 'yeah-touch-button
              'mouse-face 'highlight
@@ -589,7 +671,7 @@ the answer has arrived."
 (defvar yeah-touch--strip-items
   '(("Агент" . yeah-mobile-agent-command)
     ("Сессии" . yeah-sidebar-toggle)
-    ("Ввод" . yeah-mobile-input-command)
+    ("Написать" . yeah-mobile-input-command)
     ("Меню" . yeah-touch--journal-menu-open)
     ("Назад" . winner-undo)
     ("Сплэш" . yeah-splash-show))
@@ -660,22 +742,47 @@ clean bindings never saw (the walk of 2026-12-26)."
     (define-key map [header-line drag-mouse-3] drag)
     map))
 
+(defun yeah-touch--window-closable-p (&optional window)
+  "Return non-nil when WINDOW can be closed without leaving a sidebar alone.
+Only a real window deletion counts: `window-deletable-p' must answer
+`t', not `frame' or `tab', and at least one non-side window must
+remain on the frame.  A last window, or a main window whose only
+companion is a sidebar, is not closable."
+  (let* ((window (or window (selected-window)))
+         (frame (and (window-live-p window) (window-frame window)))
+         (remaining (and frame (delq window (window-list frame nil)))))
+    (and frame
+         (not (eq window (minibuffer-window frame)))
+         (eq (window-deletable-p window) t)
+         (cl-some (lambda (candidate)
+                    (not (window-parameter candidate 'window-side)))
+                  remaining))))
+
+(defun yeah-touch--close-window (window)
+  "Delete WINDOW when it is genuinely closable; return non-nil on success."
+  (when (and (window-live-p window)
+             (yeah-touch--window-closable-p window))
+    (delete-window window)
+    t))
+
+(defun yeah-touch--close-window-at-event (event)
+  "Delete the exact window whose header carried the close EVENT."
+  (interactive "e")
+  (yeah-touch--close-window (posn-window (event-start event))))
+
 (defun yeah-touch--close-screen ()
-  "Close the current screen the way the screen kind closes.
-A Yeah screen of the phone is an overlay over the agent screen: the
-composer hides, the journal returns to the launch board, the menu
-ends its edit, and every other screen buries itself -- the window
-history (winner-mode rides the touch layer) answers the road back."
+  "Close the current screen only when it is a real closable window.
+Navigation to the launch board is not a window close: the journal
+and splash carry no close button, the composer closes its side
+window, and a menu closes its recursive edit."
   (interactive)
   (cond
    ((derived-mode-p 'yeah-compose-mode)
     (yeah-compose-cancel))
-   ((derived-mode-p 'yeah-journal-mode)
-    (yeah-splash-show))
    (yeah-touch--menu-editing
     (exit-recursive-edit))
    (t
-    (quit-window nil (selected-window)))))
+    (yeah-touch--close-window (selected-window)))))
 
 (defun yeah-touch--button (label command &optional help)
   "Return LABEL as one tappable button running COMMAND.
@@ -847,21 +954,21 @@ the journal already owns the selection."
   "Return the journal strip for the current run.
 The session list already has its toolbar button, so the strip does
 not duplicate it.  Stop stays only while this journal's run is
-live; input and menu are the journal's own verbs."
+live; «Написать» and menu are the journal's own verbs."
   (let ((stop (when (yeah-touch--context-live-p)
                 '(("Стоп" . yeah-journal-cancel-command)))))
     (append
-     '(("Ввод" . yeah-mobile-input-command))
+     '(("Написать" . yeah-mobile-input-command))
      stop
      '(("Меню" . yeah-touch--journal-menu-open)))))
 
 (defun yeah-touch--header-strip ()
   "Return the strip of the current window: what THIS window needs.
-The agent window carries its own four buttons; a foreign window
-carries none -- the buttons of one window must not ride in every
-window (the walk of 2026-12-21).  Surfaces that build their own
-header -- the splash, the settings, the sidebar, the composer --
-override the default and are never seen here."
+The journal window carries «Написать», Меню and (while live) Стоп; a
+foreign window carries none.  The journal root carries no close X:
+it is the last window, not a closable overlay.  Surfaces that build
+their own header -- the splash, the settings, the sidebar, the
+composer -- override the default and are never seen here."
   ;; The strip runs inside redisplay: an error here is an error loop,
   ;; and the error bell of the walk of 2026-12-21 was exactly that
   ;; loop.  A broken strip renders as no strip, never as a hang.
@@ -875,8 +982,7 @@ override the default and are never seen here."
             (lambda (pair)
               (yeah-touch--header-button (car pair) (cdr pair)))
             (yeah-touch--agent-strip)
-            " ")
-           (yeah-touch--close-button #'yeah-splash-show nil 5))
+            " "))
         "")
     (error "")))
 
@@ -978,8 +1084,13 @@ The transient menu of the desktop needs a keyboard and a popup the
 port struggles with; the phone answers with buttons -- the same road
 as the profile question (the walk of 2026-12-21, v0.42)."
   (interactive)
-  (let* ((groups '(("Ход" . (("Спросить" . yeah-journal-ask-command)
-                             ("Ввод" . yeah-journal-toggle-composer-command)
+  (let* ((target (cond
+                  ((derived-mode-p 'yeah-journal-mode) (current-buffer))
+                  ((derived-mode-p 'yeah-compose-mode)
+                   (and (fboundp 'yeah-compose--owner-buffer)
+                        (yeah-compose--owner-buffer)))))
+         (groups '(("Ход" . (("Спросить" . yeah-journal-ask-command)
+                             ("Написать" . yeah-journal-open-composer-command)
                              ("Правка" . yeah-journal-steer-command)
                              ("Стоп" . yeah-journal-cancel-command)))
                    ("Просмотр" . (("Дальше" . yeah-journal-goto-next)
@@ -1004,7 +1115,7 @@ as the profile question (the walk of 2026-12-21, v0.42)."
           (insert (propertize (concat title "\n")
                               'face '(:weight bold) 'read-only t))
           (dolist (pair commands)
-            (insert-button
+            (yeah-touch--insert-button
              (concat "  " (car pair) "  ")
              'face '(:height 1.2 :box (:line-width 1 :color "#3D3D6B"))
              'mouse-face 'highlight
@@ -1033,7 +1144,11 @@ as the profile question (the walk of 2026-12-21, v0.42)."
       (ignore-errors (kill-buffer buffer))
       (set-window-configuration config))
     (when answer
-      (call-interactively answer))))
+      ;; The menu can be opened from the composer; its journal verbs
+      ;; still belong to the journal that owns that composer.
+      (if (and target (buffer-live-p target))
+          (with-current-buffer target (call-interactively answer))
+        (call-interactively answer)))))
 
 (defvar yeah-touch--active nil
   "Non-nil once the touch layer has been activated this session.")
@@ -1187,7 +1302,7 @@ nothing on the screen named it."
      (lambda ()
        (with-eval-after-load 'yeah-journal
          (define-key yeah-journal-mode-map (kbd "C-c C-c")
-                     #'yeah-mobile-send-command))))))
+                     #'yeah-mobile-input-command))))))
 
 (defun yeah-touch--style-tool-bar-after-theme (&optional _theme)
   "Re-assert the brand stage of the tool bar after a theme loads.

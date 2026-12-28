@@ -1,15 +1,11 @@
-;;; check-header-press.el --- the press of the phone feeds the touch road -*- lexical-binding: t; -*-
+;;; check-header-press.el --- the phone's pressed things feed the touch road -*- lexical-binding: t; -*-
 ;;
 ;; The verifier of the claim `the-header-press-answers-the-touch-road':
-;; every header button and the composer's Send bind the press to a
-;; command the touch road counts -- one without the
-;; `ignored-mouse-command' property, exactly the predicate
-;; touch-screen.el applies at the touch begin (the walk of
-;; 2026-12-27: with the press unbound every stylus tap that slid
-;; became a scroll, and Send answered the pen only when a tap landed
-;; still) -- the press itself runs nothing, the guarded drag and the
-;; clean clicks keep their road, and the dead keymap of the composer's
-;; Send is gone: one road of a pressed thing, not a second behaviour.
+;; header buttons, the in-buffer composer Send and the body-button
+;; helper all expose the press the Android touch road counts.  The
+;; press itself runs nothing; clean clicks and a guarded drag keep
+;; their road.  The old composer header keymap is gone: Send lives
+;; inside the field.
 ;;
 ;; Exit codes: 0 -- the road holds; 1 -- it broke.
 
@@ -30,32 +26,45 @@
          (not (and (symbolp binding)
                    (get binding 'ignored-mouse-command))))))
 
-(let ((ran nil)
-      (buttons (list (yeah-touch--header-button "Тест" (lambda ()
-                                             (interactive)
-                                             (setq ran t)))
-                     (yeah-compose--send-button))))
+(defun check-header-press--require-keys (label map keys)
+  "Note a failure unless MAP binds every KEY for LABEL."
+  (dolist (key keys)
+    (unless (check-header-press--road-counts map key)
+      (push (format "%s lost %S: %S" label key (lookup-key map key))
+            check-header-press--failures))))
+
+(let ((ran nil))
   (condition-case err
       (progn
-        (dolist (stage buttons)
-          (let ((map (get-text-property 0 'keymap stage)))
-            ;; the press is bound, the road counts it, and it runs nothing
-            (dolist (key '([header-line down-mouse-1]
-                           [header-line down-mouse-3]))
-              (unless (check-header-press--road-counts map key)
-                (push (format "the touch road does not count the press %S: %S"
-                              key (lookup-key map key))
-                      check-header-press--failures)))
-            (setq ran nil)
-            (funcall (lookup-key map [header-line down-mouse-1]))
-            (when ran
-              (push "the press ran the action" check-header-press--failures))
-            ;; the guarded drag and the clean clicks keep their road
-            (dolist (key '([header-line mouse-1] [header-line mouse-3]
-                           [header-line drag-mouse-1] [header-line drag-mouse-3]))
-              (unless (check-header-press--road-counts map key)
-                (push (format "the header road lost %S" key)
-                      check-header-press--failures)))))
+        ;; One road for a header-line button.
+        (let ((header (get-text-property
+                       0 'keymap
+                       (yeah-touch--header-button
+                        "Тест" (lambda () (interactive) (setq ran t))))))
+          (check-header-press--require-keys
+           "header button" header
+           '([header-line down-mouse-1] [header-line down-mouse-3]
+             [header-line mouse-1] [header-line mouse-3]
+             [header-line drag-mouse-1] [header-line drag-mouse-3]))
+          (funcall (lookup-key header [header-line down-mouse-1]))
+          (when ran
+            (push "the header press ran the action" check-header-press--failures)))
+        ;; The composer Send now lives inside the field: its keymap is
+        ;; the buffer stage, not a header-line stage.
+        (let ((in-field (get-text-property 0 'keymap
+                                           (yeah-compose--send-button))))
+          (check-header-press--require-keys
+           "in-field Send" in-field
+           '([down-mouse-1] [down-mouse-3]
+             [mouse-1] [mouse-3]
+             [drag-mouse-1] [drag-mouse-3] "\r")))
+        ;; Every insert-button surface uses the one body keymap.
+        (check-header-press--require-keys
+         "body-button helper" yeah-touch--button-map
+         '([down-mouse-1] [down-mouse-3]
+           [mouse-1] [mouse-2] [mouse-3]
+           [drag-mouse-1] [drag-mouse-3]
+           [touchscreen-down] "\r"))
         ;; the dead keymap of the composer is gone: one road of a press
         (when (boundp 'yeah-compose--send-keymap)
           (push "the composer carries a second keymap of the same press"

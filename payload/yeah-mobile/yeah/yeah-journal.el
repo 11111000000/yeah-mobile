@@ -1094,7 +1094,7 @@ composer shows in the narrow bottom window of the layout."
     (yeah-compose-open
      (lambda (text context)
        (yeah-journal-submit journal text context))
-     :ask nil id)))
+     :ask nil id (current-buffer))))
 
 (defun yeah-journal-steer-command ()
   "Compose steering for the current journal.
@@ -1107,13 +1107,19 @@ composer, and shows in the same bottom window of the layout."
     (yeah-compose-open
      (lambda (text context)
        (yeah-journal-submit-steering journal text context))
-     :steering nil id)))
+     :steering nil id (current-buffer))))
+
+(defun yeah-journal-open-composer-command ()
+  "Open or focus the composer of the current journal.
+The composer follows the journal on the screen; closing it is the
+job of the composer's own ✕, never of a global toggle."
+  (interactive)
+  (yeah-journal-ask-command))
 
 (defun yeah-journal-toggle-composer-command ()
-  "Toggle the composer window of the current journal.
-With a live bottom composer, hide it; with none, open the current
-session's composer, draft and all.  The command is the button of
-the phone: the input is one tap away and one tap gone."
+  "Legacy toggle of the current journal's composer.
+The phone's «Написать» opens or focuses the composer and its own
+✕ closes it; this command stays for keyboard callers."
   (interactive)
   (if (yeah-layout-hide-composer)
       nil
@@ -1380,7 +1386,7 @@ without a body, the command says so and copies nothing."
   "Transient menu for a Yeah journal."
   [["Session"]
    ("Ask" yeah-journal-ask-command :transient t)
-   ("Input" yeah-journal-toggle-composer-command :transient t)
+   ("Write" yeah-journal-open-composer-command :transient t)
    ("Steer" yeah-journal-steer-command :transient t)
    ("Cancel" yeah-journal-cancel-command :transient t)]
   [["View"]
@@ -1397,7 +1403,7 @@ without a body, the command says so and copies nothing."
 (defvar yeah-journal-mode-map
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "a") #'yeah-journal-ask-command)
-    (define-key map (kbd "i") #'yeah-journal-toggle-composer-command)
+    (define-key map (kbd "i") #'yeah-journal-open-composer-command)
     (define-key map (kbd "s") #'yeah-journal-steer-command)
     (define-key map (kbd "c") #'yeah-journal-cancel-command)
     (define-key map (kbd "d") #'yeah-journal-diff)
@@ -1419,7 +1425,7 @@ without a body, the command says so and copies nothing."
   "Menu for the Yeah journal."
   '("Yeah"
     ["Ask" yeah-journal-ask-command]
-    ["Toggle input" yeah-journal-toggle-composer-command]
+    ["Write" yeah-journal-open-composer-command]
     ["Steer" yeah-journal-steer-command]
     ["Cancel" yeah-journal-cancel-command]
     "-"

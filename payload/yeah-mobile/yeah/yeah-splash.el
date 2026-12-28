@@ -22,6 +22,7 @@
 (require 'cl-lib)
 (require 'yeah-update)
 (require 'yeah-settings)
+(require 'yeah-touch)
 
 (defvar yeah-splash--done nil)
 
@@ -73,14 +74,15 @@ like dead text, and the field refused a tap (the walk of
 PRIMARY-P selects the filled brand style; the default is the
 outlined one.  The mouse face mirrors the style so a press is
 visible."
-  (insert-button label
-                 'face (if primary-p
-                           yeah-splash--button-primary-face
-                         yeah-splash--button-face)
-                 'mouse-face (if primary-p
-                                 yeah-splash--button-pressed-face
-                               yeah-splash--button-hover-face)
-                 'action (lambda (_) (funcall action))))
+  (yeah-touch--insert-button
+   label
+   'face (if primary-p
+             yeah-splash--button-primary-face
+           yeah-splash--button-face)
+   'mouse-face (if primary-p
+                   yeah-splash--button-pressed-face
+                 yeah-splash--button-hover-face)
+   'action (lambda (_) (funcall action))))
 
 (defun yeah-splash--button-row (label1 action1 label2 action2)
   "Insert two touch buttons side by side: LABEL1/ACTION1, LABEL2/ACTION2.
@@ -259,9 +261,10 @@ rewrites its block, but the key line lives only in the old file."
      #'yeah-splash--key-form-save
      t)
     (insert "\n\n")
-    (insert-button "  Файл настроек…  "
-		   'face yeah-splash--button-face
-		   'action (lambda (_) (yeah-splash--settings)))
+    (yeah-touch--insert-button
+     "  Файл настроек…  "
+     'face yeah-splash--button-face
+     'action (lambda (_) (yeah-splash--settings)))
     (setq buffer-read-only nil)))
 
 (defun yeah-splash--key-form-save ()
@@ -516,6 +519,19 @@ the echo area said «провайдер записан» (the walk of 2026-12-27
       (yeah-splash-show))
     (kill-buffer wizard)))
 
+(defun yeah-splash--wizard-header ()
+  "Return the wizard header with a close road only when one exists."
+  (let ((closeable (and (buffer-live-p yeah-splash--wizard-origin)
+                        (not (eq yeah-splash--wizard-origin (current-buffer))))))
+    (concat
+     (when closeable
+       (concat (yeah-touch--header-button
+                "← Назад" #'yeah-splash--wizard-return)
+               " "))
+     (yeah-touch--header-strip)
+     (when closeable
+       (yeah-touch--close-button #'yeah-splash--wizard-return nil 5)))))
+
 (defun yeah-splash--wizard-open ()
   "Open the wizard: the choice of the API dialect first."
   (interactive)
@@ -524,13 +540,7 @@ the echo area said «провайдер записан» (the walk of 2026-12-27
   ;; The road home in the header line: the preset picker had no way
   ;; back to the dashboard but the tool bar (the walk of 2026-12-21,
   ;; v0.41).
-  (setq-local header-line-format
-              (concat (yeah-touch--header-button
-                       "← Главная" #'yeah-splash-show)
-                      " "
-                      (yeah-touch--header-strip)
-                      (yeah-touch--close-button
-                       #'yeah-splash-show nil 5)))
+  (setq-local header-line-format (yeah-splash--wizard-header))
   (let ((inhibit-read-only t))
     (erase-buffer)
     (setq-local text-conversion-style t)
@@ -589,11 +599,7 @@ fence answers as (BEGIN . END)."
     ;; back button at the bottom sat below the fold, and a person who
     ;; came by accident had no visible way out (the walk of
     ;; 2026-12-21, v0.41).
-    (setq-local header-line-format
-                (concat (yeah-touch--header-button
-                         "← Главная" #'yeah-splash-show)
-                        " "
-                        (yeah-touch--header-strip)))
+    (setq-local header-line-format (yeah-splash--wizard-header))
     (let ((inhibit-read-only t))
       (erase-buffer)
       (setq-local text-conversion-style t)
@@ -779,10 +785,9 @@ ERROR-TEXT, when non-nil, rides under the version line: the reason
 the agent setup failed, on the screen the person returns to."
   (interactive)
   (switch-to-buffer (get-buffer-create "*splash*"))
-  ;; The dashboard closes to the agent: even the launch board answers
-  ;; the touch contract -- every window carries its own close.
-  (setq-local header-line-format
-              (yeah-touch--close-button #'yeah-mobile-agent-command nil 5))
+  ;; The dashboard is the launch board and the root of the phone:
+  ;; there is no window behind it to close, so it carries no ✕.
+  (setq-local header-line-format nil)
   (let ((inhibit-read-only t)
         (key (yeah-splash--key-present-p)))
     (erase-buffer)
@@ -833,7 +838,7 @@ the agent setup failed, on the screen the person returns to."
     (insert "\n\n")
     (yeah-splash--button-row
      "  Тема  " #'yeah-mobile--theme-toggle
-     "  Обновить  " #'yeah-update-run)
+     "  Обновить агент  " #'yeah-update-run)
     (insert "\n\n")
     (yeah-splash--button-row
      "  Диагностика  " #'yeah-splash--doctor

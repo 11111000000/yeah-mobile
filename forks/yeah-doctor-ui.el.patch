@@ -1,6 +1,14 @@
 --- lib/yeah-doctor-ui.el
 +++ payload/yeah-mobile/yeah/yeah-doctor-ui.el
-@@ -192,26 +192,68 @@
+@@ -20,6 +20,7 @@
+ (require 'yeah-result)
+ (require 'yeah-service)
+ (require 'yeah-service-ui)
++(require 'yeah-touch)
+ 
+ (defgroup yeah-doctor-ui nil
+   "The Yeah diagnostic interface."
+@@ -192,26 +193,68 @@
                 (plist-get report :detail)
                 (and (not (eq (plist-get report :status) :ok))
                      "Choose a writable data directory"))))
@@ -84,7 +92,7 @@
        (add "Debrief"
             :ok
             "M-x yeah-debrief reports recent errors and stalls as one copyable report")
-@@ -239,8 +281,11 @@
+@@ -239,8 +282,11 @@
               (label (yeah-doctor-ui--status-label status))
               (action (plist-get check :action)))
          (concat
@@ -98,3 +106,68 @@
           (format "  %s\n" (plist-get check :detail))
           (when action
             (format "  Next: %s\n" action))
+@@ -258,16 +304,61 @@
+   (visual-line-mode 1)
+   (yeah-faces-adopt))
+ 
++(defvar yeah-doctor-ui--origin nil
++  "The buffer the doctor report was opened over.")
++
++(defun yeah-doctor-ui--render-buffer (buffer)
++  "Render the current doctor report into BUFFER."
++  (let ((position (with-current-buffer buffer (point))))
++    (with-current-buffer buffer
++      (let ((inhibit-read-only t))
++        (erase-buffer)
++        (insert (yeah-doctor-ui--render (yeah-doctor-ui--report)))
++        (goto-char (min position (point-max)))))))
++
++(defun yeah-doctor-ui-refresh ()
++  "Recompute the diagnostic report in the current doctor buffer."
++  (interactive)
++  (unless (derived-mode-p 'yeah-doctor-ui-mode)
++    (user-error "Not in the Yeah Doctor buffer"))
++  (yeah-doctor-ui--render-buffer (current-buffer))
++  (message "Диагностика обновлена"))
++
++(defun yeah-doctor-ui-close ()
++  "Return from the doctor report to the screen that opened it."
++  (interactive)
++  (let ((origin yeah-doctor-ui--origin)
++        (self (current-buffer)))
++    (if (and (buffer-live-p origin)
++             (not (eq origin self)))
++        (progn
++          (yeah-layout-show origin t)
++          (kill-buffer self))
++      (message "Диагностика открыта без предыдущего экрана"))))
++
+ ;;;###autoload
+ (defun yeah-doctor-ui-open ()
+   "Open Yeah's local diagnostic report."
+-  (let* ((checks (yeah-doctor-ui--report))
+-         (buffer (get-buffer-create "*Yeah Doctor*")))
++  (let* ((buffer (get-buffer-create "*Yeah Doctor*"))
++         (origin (unless (equal (buffer-name (current-buffer)) "*Yeah Doctor*")
++                   (current-buffer))))
++    (when origin
++      (setq yeah-doctor-ui--origin origin))
+     (with-current-buffer buffer
+       (yeah-doctor-ui-mode)
+       (let ((inhibit-read-only t))
+         (erase-buffer)
+-        (insert (yeah-doctor-ui--render checks)))
++        (insert (yeah-doctor-ui--render (yeah-doctor-ui--report))))
++      (let ((closeable (and (buffer-live-p yeah-doctor-ui--origin)
++                            (not (eq yeah-doctor-ui--origin buffer)))))
++        (setq-local header-line-format
++                    (concat
++                     (propertize "Диагностика" 'face 'mode-line-emphasis)
++                     (yeah-touch--header-button "Обновить"
++                                                #'yeah-doctor-ui-refresh)
++                     (when closeable
++                       (yeah-touch--close-button
++                        #'yeah-doctor-ui-close nil 5)))))
+       (goto-char (point-min)))
+     ;; the report is read whole: it takes the main window instead of
+     ;; sharing it with scratch -- on a 24-row terminal the bottom

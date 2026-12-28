@@ -616,9 +616,13 @@ input, and the input is what opens."
             (yeah-product-render existing)
             (yeah-sidebar-note-current (plist-get open-session :project)
                                        (plist-get open-session :id))
+            ;; Show the journal first, then let an explicit compose take
+            ;; the selection last.  Doing it in the other order left the
+            ;; composer visible but the journal selected, so the next
+            ;; toolbar Send ran in the wrong buffer and hid the field.
+            (yeah-layout-show existing t)
             (when (yeah-product--compose-on-open-p open-session compose)
               (yeah-journal-ask-command)))
-          (yeah-layout-show existing t)
           existing)
       (let* ((nudges (or nudges yeah-turn-default-max-nudges))
              (session-root (yeah-product-session-root root))

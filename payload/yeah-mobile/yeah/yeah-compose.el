@@ -14,8 +14,8 @@
 ;; A composer that belongs to a session keeps its buffer while its draft
 ;; is unsent: opening the composer of the same session again shows the
 ;; draft, and the geometry is decided by `yeah-layout', which shows it
-;; in the narrow bottom window of the frame.  The header carries a Send
-;; button beside the C-c C-c key, because a phone has no keyboard.
+;; in the narrow bottom window of the frame.  The field itself carries
+;; a Send button beside the C-c C-c key, because a phone has no keyboard.
 
 ;;; Code:
 
@@ -27,6 +27,7 @@
 (require 'yeah-faces)
 (require 'yeah-layout)
 (require 'yeah-mode-line)
+(require 'yeah-touch)
 
 (declare-function yeah-touch--close-label "yeah-touch" ())
 
@@ -70,6 +71,18 @@
 (defvar-local yeah-compose--frame-overlay nil
   "The display-only frame around the prompt of this composer.")
 
+(defvar-local yeah-compose--owner nil
+  "The journal buffer this composer sends into.")
+
+(defvar-local yeah-compose--placeholder-overlay nil
+  "The display-only hint shown while the prompt is empty.")
+
+(defvar-local yeah-compose--syncing nil
+  "Non-nil while the composer rearranges its own control footer.")
+
+(defconst yeah-compose--placeholder "Введите сообщение для модели…"
+  "The hint shown in the empty composer field.")
+
 (defun yeah-compose--ensure-frame ()
   "Draw the display-only frame around the prompt of this composer.
 The frame is an overlay, not text: what the person copies keeps its
@@ -83,6 +96,74 @@ called again (wave i104)."
                         nil 'front-advance 'rear-advance))
     (overlay-put yeah-compose--frame-overlay 'face 'yeah-faces-frame)))
 
+(defun yeah-compose--sync-frame ()
+  "Keep the field frame around the whole composer buffer."
+  (when (and (derived-mode-p 'yeah-compose-mode)
+             yeah-compose--frame-overlay
+             (overlay-buffer yeah-compose--frame-overlay))
+    (move-overlay yeah-compose--frame-overlay (point-min) (point-max))))
+
+(defun yeah-compose--owner-buffer ()
+  "Return the live journal buffer this composer belongs to, or nil."
+  (and (buffer-live-p yeah-compose--owner)
+       yeah-compose--owner))
+
+(defun yeah-compose--footer-start ()
+  "Return the start of the read-only Send footer, or nil."
+  (text-property-any (point-min) (point-max) 'yeah-compose-control t))
+
+(defun yeah-compose--prompt-text ()
+  "Return the prompt text, excluding the read-only field footer."
+  (let ((end (or (yeah-compose--footer-start) (point-max))))
+    (buffer-substring-no-properties (point-min) end)))
+
+(defun yeah-compose--sync-placeholder ()
+  "Show the input hint only while the prompt is completely empty."
+  (when (derived-mode-p 'yeah-compose-mode)
+    (let ((empty (string-empty-p (yeah-compose--prompt-text))))
+      (cond
+       (empty
+        (unless (and yeah-compose--placeholder-overlay
+                     (overlay-buffer yeah-compose--placeholder-overlay))
+          (setq yeah-compose--placeholder-overlay
+                (make-overlay (point-min) (point-min) nil 'front-advance nil))
+          (overlay-put yeah-compose--placeholder-overlay 'before-string
+                       (propertize yeah-compose--placeholder
+                                   'face 'yeah-faces-metadata))))
+       (yeah-compose--placeholder-overlay
+        (delete-overlay yeah-compose--placeholder-overlay)
+        (setq yeah-compose--placeholder-overlay nil))))))
+
+(defun yeah-compose--after-change (&rest _)
+  "Keep the field frame and hint in step with the prompt."
+  (unless yeah-compose--syncing
+    (yeah-compose--sync-frame)
+    (yeah-compose--sync-placeholder)))
+
+(defun yeah-compose--keep-point ()
+  "Keep point in the editable prompt, never inside the Send footer."
+  (when (derived-mode-p 'yeah-compose-mode)
+    (when-let* ((end (yeah-compose--footer-start)))
+      (when (> (point) end)
+        (goto-char end)))))
+
+(defun yeah-compose--replace-prompt (text)
+  "Replace the editable prompt with TEXT, preserving the footer."
+  (let ((inhibit-read-only t)
+        (inhibit-modification-hooks t)
+        (footer (yeah-compose--footer-start)))
+    (if footer
+        (delete-region (point-min) footer)
+      (erase-buffer))
+    (goto-char (point-min))
+    (when text
+      (insert text))
+    (unless (yeah-compose--footer-start)
+      (yeah-compose--install-controls))
+    (goto-char (or (yeah-compose--footer-start) (point-max)))
+    (yeah-compose--sync-frame)
+    (yeah-compose--sync-placeholder)))
+
 (defvar-local yeah-compose--sent nil
   "Non-nil after this composer has sent its prompt.")
 
@@ -94,13 +175,31 @@ called again (wave i104)."
       stem)))
 
 (defun yeah-compose--send-button ()
-  "Return the Send button of the composer's header line.
-The button does what C-c C-c does, and says so in plain words: the
-label is the verb the person wants -- Отправить -- right-aligned at
-the edge of the input window, because a phone has no keyboard to
-press the key with."
-  (yeah-touch--button "Отправить" #'yeah-compose-send
-                      "Отправить промпт (C-c C-c)"))
+  "Return the read-only Send button that sits inside the field."
+  (yeah-faces-pressable "Отправить" #'yeah-compose-send
+                        'yeah-touch-button
+                        'yeah-compose-control t))
+
+(defun yeah-compose--install-controls ()
+  "Put the read-only Send footer at the end of the field."
+  (when (derived-mode-p 'yeah-compose-mode)
+    (let ((yeah-compose--syncing t)
+          (inhibit-read-only t)
+          (inhibit-modification-hooks t)
+          (position (point)))
+      (when-let* ((start (yeah-compose--footer-start)))
+        (delete-region start (point-max)))
+      (goto-char (point-max))
+      (let ((start (point)))
+        (insert "\n" (yeah-compose--send-button))
+        (add-text-properties start (point-max)
+                             '(read-only t
+                               rear-nonsticky t
+                               yeah-compose-control t)))
+      (let ((end (or (yeah-compose--footer-start) (point-max))))
+        (goto-char (min position end))))
+    (yeah-compose--sync-frame)
+    (yeah-compose--sync-placeholder)))
 
 (defun yeah-compose--header ()
   "Return the header line for the current composer."
@@ -111,13 +210,9 @@ press the key with."
      (propertize (format "Yeah %s" kind) 'face 'mode-line-emphasis)
      (when file
        (concat "  " (yeah-compose--pill 'file "file" file)))
-     (when buffer
+      (when buffer
        (concat "  " (yeah-compose--pill 'buffer "buffer" buffer)))
-     (yeah-touch--right-align-space 18)
-     (yeah-compose--send-button)
-     " "
-     (yeah-touch--button (yeah-touch--close-label)
-                         #'yeah-compose-cancel "Отменить ввод"))))
+     (yeah-touch--close-button #'yeah-compose-cancel nil 5))))
 
 (defun yeah-compose--pill (kind label value)
   "Return one context pill: the semantic KIND, its LABEL and the VALUE.
@@ -228,9 +323,8 @@ only what follows it and the mention keeps its marker."
     (when (> (length items) 0)
       (let ((next (min (1- (length items)) (1+ index))))
         (setq yeah-compose--history-index next)
-        (erase-buffer)
-        (insert (or (yeah-compose--history-nth next) ""))
-        (yeah-compose--ensure-frame)))))
+        (yeah-compose--replace-prompt
+         (or (yeah-compose--history-nth next) ""))))))
 
 (defun yeah-compose-history-next ()
   "Insert the next prompt from history."
@@ -242,17 +336,16 @@ only what follows it and the mention keeps its marker."
     (when (> (length items) 0)
       (let ((next (min (length items) (1+ index))))
         (setq yeah-compose--history-index next)
-        (erase-buffer)
-        (insert (if (< next (length items))
-                     (or (yeah-compose--history-nth next) "")
-                   ""))
-        (yeah-compose--ensure-frame)))))
+        (yeah-compose--replace-prompt
+         (if (< next (length items))
+             (or (yeah-compose--history-nth next) "")
+           ""))))))
  
 (defun yeah-compose-prompt ()
   "Return the current prompt text."
   (unless (derived-mode-p 'yeah-compose-mode)
     (user-error "Not in a Yeah composer"))
-  (buffer-string))
+  (yeah-compose--prompt-text))
 
 (defun yeah-compose-context ()
   "Return the current explicit prompt context."
@@ -320,6 +413,8 @@ took the prompt."
   (setq-local comment-end nil)
   (yeah-compose--ensure-frame)
   (visual-line-mode 1)
+  (add-hook 'after-change-functions #'yeah-compose--after-change nil t)
+  (add-hook 'post-command-hook #'yeah-compose--keep-point nil t)
   (add-hook 'completion-at-point-functions
             #'yeah-compose--completion-at-point nil t)
   (set (make-local-variable 'buffer-read-only) nil)
@@ -330,14 +425,15 @@ took the prompt."
   (yeah-faces-adopt))
 
 ;;;###autoload
-(defun yeah-compose-open (target &optional kind initial session)
+(defun yeah-compose-open (target &optional kind initial session owner)
   "Open a composer that sends its prompt to TARGET.
 TARGET is called with TEXT and the explicit context plist.  KIND is
 `:ask' or `:steering'.  INITIAL is optional initial text.  SESSION,
 when non-nil, names the composer of one session: an unsent draft of
 that session stays -- the words the person typed are not clobbered,
 and INITIAL is ignored -- while a composer that already sent is
-replaced.  The composer shows in the bottom window of the layout."
+replaced.  OWNER, when non-nil, is the journal buffer this composer
+belongs to.  The composer shows in the bottom window of the layout."
   (unless (functionp target)
     (signal 'user-error (list "yeah-compose-open: TARGET must be a function")))
   (setq kind (or kind :ask))
@@ -354,7 +450,11 @@ replaced.  The composer shows in the bottom window of the layout."
                    (with-current-buffer existing
                      ;; The draft keeps its words and its context pills;
                      ;; only the target follows the journal that asked.
-                     (setq yeah-compose--target target)
+                     (setq yeah-compose--target target
+                           yeah-compose--owner
+                           (and (buffer-live-p owner) owner))
+                     (unless (yeah-compose--footer-start)
+                       (yeah-compose--install-controls))
                      (yeah-compose--refresh-header)
                      existing))
                   ((buffer-live-p existing)
@@ -365,10 +465,12 @@ replaced.  The composer shows in the bottom window of the layout."
       (with-current-buffer buffer
         (yeah-compose-mode)
         (setq yeah-compose--target target
+              yeah-compose--owner (and (buffer-live-p owner) owner)
               yeah-compose--kind kind
               yeah-compose--context nil
               yeah-compose--sent nil)
         (when initial (insert initial))
+        (yeah-compose--install-controls)
         (yeah-compose--refresh-header)))
     (yeah-layout-show-composer buffer t)
     buffer))

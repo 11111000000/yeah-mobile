@@ -183,7 +183,7 @@ Return non-nil when the tap happened."
                                      (buffer-local-value 'header-line-format wizard))))
       (yeah-check--note-equal "the picker header road"
                               (and keymap (lookup-key keymap [header-line mouse-1]))
-                              #'yeah-splash-show))))
+                              #'yeah-splash--wizard-return))))
 
 ;; P3: tap the first provider -- the form: «Сохранить», «Назад», road.
 (yeah-check--tap (get-buffer "*Yeah мастер*") "")
@@ -261,7 +261,7 @@ Return non-nil when the tap happened."
         (yeah-check--note-equal "the wizard header road"
                                 (and keymap
                                      (lookup-key keymap [header-line mouse-1]))
-                                #'yeah-splash-show))))
+                                #'yeah-splash--wizard-return))))
   (yeah-splash-show)
   (yeah-check--tap (get-buffer "*splash*") "Открыть агента")
   (let ((composer (yeah-layout-composer-window)))
@@ -290,8 +290,7 @@ Return non-nil when the tap happened."
       (yeah-check--note-true "the resumed open left no composer window" (window-live-p composer))
       (when (window-live-p composer)
         (with-current-buffer (window-buffer composer)
-          (erase-buffer)
-          (insert "проверка пути отправки")
+          (yeah-compose--replace-prompt "проверка пути отправки")
           (yeah-compose-send)))
       (sit-for 1.5)
       ;; the kernel may nudge a stray first answer and re-ask, so the
@@ -308,8 +307,9 @@ Return non-nil when the tap happened."
     (yeah-check--note-unique settings)
     (yeah-check--note-touchable settings)
     (yeah-check--note-true "the settings screen has no header road home" (buffer-local-value 'header-line-format settings))
-    (let ((keymap (get-text-property 0 'keymap
-                                     (buffer-local-value 'header-line-format settings))))
+    (let* ((header (buffer-local-value 'header-line-format settings))
+           (keymap (and (stringp header)
+                        (get-text-property (1- (length header)) 'keymap header))))
       (yeah-check--note-true "the settings header road is not a command" (and keymap (commandp (lookup-key keymap [header-line mouse-1])))))
     (yeah-splash-show)
     (yeah-check--note-true "the settings road home landed nowhere" (get-buffer "*splash*"))))
@@ -371,11 +371,13 @@ Return non-nil when the tap happened."
     (dolist (pair commands)
       (yeah-check--note-true (commandp (cdr pair))
                              (format "the strip %S: not a command" (car pair))))
-    (dolist (label '("Ввод" "Меню"))
+    (dolist (label '("Написать" "Меню"))
       (yeah-check--note-true (cl-find-if
                               (lambda (pair) (string= (car pair) label))
                               commands)
                              (format "the idle strip has no %S" label)))
+    (yeah-check--note-nil "the journal strip carried a fake close"
+                          (string-match-p "[×✕]" strip))
     (dolist (label '("Сессии" "Стоп"))
       (yeah-check--note-nil (format "the idle strip carried %S" label)
                             (cl-find-if
@@ -430,9 +432,11 @@ Return non-nil when the tap happened."
                  (with-temp-buffer
                    (setq major-mode 'yeah-journal-mode)
                    (yeah-touch--build-tool-bar-map)))))
-  (dolist (key '([home] [agent] [sessions] [input] [send] [menu]))
+  (dolist (key '([home] [agent] [sessions] [input] [menu]))
     (yeah-check--note-true (lookup-key journal key)
                            (format "the idle journal toolbar lost %S" key)))
+  (yeah-check--note-nil "the idle journal toolbar carried Send"
+                        (lookup-key journal [send]))
   (yeah-check--note-nil "the idle journal toolbar carried Stop"
                         (lookup-key journal [stop])))
 (let ((live (cl-letf (((symbol-function 'yeah-touch--context-live-p)
@@ -442,6 +446,15 @@ Return non-nil when the tap happened."
                 (yeah-touch--build-tool-bar-map)))))
   (yeah-check--note-true "the live journal toolbar has no Stop"
                          (lookup-key live [stop])))
+(let ((composer (with-temp-buffer
+                  (setq major-mode 'yeah-compose-mode)
+                  (yeah-touch--build-tool-bar-map))))
+  (dolist (key '([input] [send]))
+    (yeah-check--note-nil (format "the composer toolbar carried %S" key)
+                          (lookup-key composer key)))
+  (dolist (key '([home] [agent] [sessions] [menu]))
+    (yeah-check--note-true (lookup-key composer key)
+                           (format "the composer toolbar lost %S" key))))
 (with-temp-buffer
   (setq major-mode 'yeah-journal-mode)
   (setq-local yeah-product--control
@@ -540,8 +553,8 @@ Return non-nil when the tap happened."
                (yeah-touch--build-tool-bar-map)))))
   (let ((items 0))
     (map-keymap (lambda (_key _binding) (setq items (1+ items))) map)
-    (yeah-check--note-equal "the live journal toolbar lost a button" items 7)
-    (dolist (key '([home] [agent] [sessions] [input] [send] [stop] [menu]))
+    (yeah-check--note-equal "the live journal toolbar lost a button" items 6)
+    (dolist (key '([home] [agent] [sessions] [input] [stop] [menu]))
       (yeah-check--note-true (lookup-key map key)
                              (format "the tool bar lost %S" key)))))
 (let ((before (frame-parameter (selected-frame) 'tool-bar-position)))
@@ -554,12 +567,12 @@ Return non-nil when the tap happened."
 ;; a real image object.  The v0.50 phone showed an empty tool bar while
 ;; the check above stayed green: the payload PNGs resolved to a bare
 ;; `(:type png :file ...)' plist, which `imagep' rejects in the display
-;; engine, so all seven items were skipped.  Stage the icons where the
+;; engine, so all items were skipped.  Stage the icons where the
 ;; phone keeps them and inspect the map the display engine receives.
 (let* ((home (file-name-as-directory (make-temp-file "yeah-toolbar-" t)))
        (icons (expand-file-name "yeah-mobile/lib/yeah/icons/" home))
        (user-emacs-directory home)
-               (names '("yeah-agent" "yeah-sessions" "yeah-compose" "yeah-send"
+       (names '("yeah-agent" "yeah-sessions" "yeah-compose"
                 "yeah-stop" "yeah-menu" "yeah-splash")))
   (make-directory icons t)
   (dolist (name names)

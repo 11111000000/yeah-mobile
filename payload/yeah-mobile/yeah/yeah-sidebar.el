@@ -48,13 +48,10 @@
 Interactive use leaves it nil and opens through `yeah-product'.")
 
 (defvar yeah-sidebar--line-keymap
-  (let ((map (make-sparse-keymap)))
-    (define-key map [mouse-1] #'yeah-sidebar-open-at-event)
-    ;; The stylus of the walk of 2026-12-21 arrived as mouse-3 on the
-    ;; port, and a line bound to mouse-1 alone answered only a finger.
-    (define-key map [mouse-3] #'yeah-sidebar-open-at-event)
-    map)
-  "Keymap of a session line: a tap -- finger or stylus -- opens it.")
+  (yeah-touch--press-keymap #'yeah-sidebar-open-at-event)
+  "Keymap of a session line: a tap -- finger or stylus -- opens it.
+The press is a no-op and a sliding tap answers only when it stayed
+on the line.")
 
 (defun yeah-sidebar-open-at-event (event)
   "Open the session line under the mouse EVENT.
@@ -167,7 +164,7 @@ Return the number of sessions listed."
                      session (equal (plist-get session :id) current)))))
         (when (null sessions)
           (insert "\n")
-          (insert-button
+          (yeah-touch--insert-button
            "  Новая сессия  "
            'face '(:inherit yeah-touch-button :height 1.2)
            'mouse-face 'highlight
@@ -256,7 +253,8 @@ and on `g' -- never on a timer."
   (interactive)
   (let ((window (yeah-sidebar--window)))
     (if (window-live-p window)
-        (delete-window window)
+        (when (yeah-touch--window-closable-p window)
+          (delete-window window))
       (yeah-sidebar-show root))))
 
 (defun yeah-sidebar-note-current (root id)
