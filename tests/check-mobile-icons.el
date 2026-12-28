@@ -128,17 +128,23 @@ getter the registry does not own."
       (let* ((entry (nth 1 (yeah-session-list--entry
                             (list :id "s1" :title "Test" :status status
                                   :mtime nil))))
-             (cell (aref entry 2)))
+             (cell (aref entry 2))
+             ;; The session list prints the short label of its own
+             ;; map (the complaint of 2026-12-28: a fourteen-column
+             ;; column truncated `awaiting-approval'); the icon law
+             ;; speaks of the word the column actually prints, and
+             ;; `check-session-list-labels' holds the help-echo side.
+             (label (yeah-session-list--status-label status)))
         (yeah-check-icons--assert
          (and glyph
-              (string-search (concat glyph " " word)
+              (string-search (concat glyph " " label)
                              (substring-no-properties cell)))
          (format "the session-list cell does not ride the icon beside %s"
                  status))
         (yeah-check-icons--assert
          (and glyph
               (equal (substring-no-properties cell)
-                     (concat glyph " " word)))
+                     (concat glyph " " label)))
          (format "the session-list cell dressed the word away for %s"
                  status)))))
   ;; A state the project's tables do not name stays quiet even where
