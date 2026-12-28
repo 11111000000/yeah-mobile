@@ -866,7 +866,8 @@ line -- the touch road to a button the keyboard never reaches."
 (defun yeah-touch--close-button (&optional command label columns)
   "Return the right-aligned close segment of a window's header line.
 LABEL defaults to the build's close label (`yeah-touch--close-label':
-U+00D7 on Android, ✕ elsewhere); COMMAND defaults to closing the
+the registry's `close' glyph where the font is ready, then U+00D7 on
+Android and ✕ elsewhere); COMMAND defaults to closing the
 screen the way `yeah-touch--close-screen' closes it; COLUMNS defaults
 to 5 -- the room the padded button keeps from the right border.  The
 touch interface closes each screen from itself, not from a keyboard."
@@ -876,6 +877,19 @@ touch interface closes each screen from itself, not from a keyboard."
                        (or command #'yeah-touch--close-screen)
                        "Закрыть экран")))
 
+(defun yeah-touch--verb-icon (kind)
+  "Return the decoration glyph the registry offers for the verb KIND.
+The header verbs — the refresh of the session surfaces, the close of
+every touch screen — ask the central registry of `yeah-faces' and
+paint its answer in the face of a pressed thing, so the glyph of a
+verb adjusts in one place and no surface names it.  The whole policy
+of decoration stays with the kernel: `yeah-icons', the display, the
+fonts and the Android readiness all have to agree, and nil means the
+word stands alone.  The word never rides alone *because* of the icon:
+the icon decorates the label beside it (the law of wave i274).  No
+`nf-' literal appears here — the call reads a kind, not a glyph."
+  (yeah-faces-icon kind 'yeah-faces-press))
+
 (defun yeah-touch--close-label ()
   "Return the label of a close button for this build.
 The Android system font carries no glyph for U+2715, and the port
@@ -884,8 +898,21 @@ read the wrapped digits «27/15» as truncated text.  U+00D7 is
 Latin-1: every font the build ships covers it.  The build comes
 from `yeah-faces--android-build-p' -- a function, not an inline
 `featurep', so a check can stub it the way the icons policy lets a
-check stub it."
-  (if (yeah-faces--android-build-p) "×" "✕"))
+check stub it.
+
+The registry of the kernel has the last word: when
+`yeah-faces-icon' answers for the `close' kind -- the codicon mark
+the decoration font carries, gated by `yeah-icons', the display and
+the font-readiness of `auto' -- that glyph dresses the label, riding
+before the build's mark, never in place of it (the law of wave
+i274: an icon decorates, the text stands).  The glyph comes through
+the registry alone: this file names no `nf-' literal, so the icon
+of the verb adjusts in one place.  A fontless build -- the batch,
+or a phone that never received the family -- answers nil and the
+plain mark of the day before stays."
+  (let ((glyph (yeah-faces-icon 'close 'yeah-faces-press)))
+    (concat (or (and glyph (concat glyph " ")) "")
+            (if (yeah-faces--android-build-p) "×" "✕"))))
 
 (defcustom yeah-touch-composer-always t
   "When non-nil, the input of an active session is never a hunt.

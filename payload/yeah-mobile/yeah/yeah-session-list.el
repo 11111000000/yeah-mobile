@@ -233,11 +233,15 @@ searched when the project holds no sessions yet."
       (setq header-line-format
             (append base
                     (list "  "
-                          (yeah-touch--header-button "Обновить"
-                                                     #'yeah-session-list-refresh)
+                          (yeah-touch--header-button
+                           (concat (or (yeah-touch--verb-icon 'refresh) "")
+                                   "Обновить")
+                           #'yeah-session-list-refresh)
                           " "
-                          (yeah-touch--header-button "Закрыть"
-                                                     #'yeah-session-list-close))
+                          (yeah-touch--header-button
+                           (concat (or (yeah-touch--verb-icon 'close) "")
+                                   "Закрыть")
+                           #'yeah-session-list-close))
                     (when (and (buffer-live-p yeah-session-list--origin)
                                (not (eq yeah-session-list--origin
                                         (current-buffer))))
