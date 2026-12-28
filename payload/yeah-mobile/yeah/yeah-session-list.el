@@ -18,6 +18,7 @@
 (require 'yeah-layout)
 (require 'yeah-mode-line)
 (require 'yeah-sessions)
+(require 'yeah-touch)
 
 (defgroup yeah-session-list nil
   "Browsing Yeah sessions."
@@ -28,6 +29,9 @@
 
 (defvar-local yeah-session-list--open nil
   "Function called with a selected session id.")
+
+(defvar yeah-session-list--origin nil
+  "The buffer the session list was opened over.")
 
 (defun yeah-session-list--time (mtime)
   "Return a readable representation of MTIME.
@@ -101,9 +105,12 @@ road of RET -- one implementation of the open, two roads in."
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "RET") #'yeah-session-list-open-session)
     (define-key map (kbd "g") #'yeah-session-list-refresh)
-    (define-key map [mouse-1] #'yeah-session-list--tap)
-    (define-key map [down-mouse-1] #'yeah-session-list--tap)
-    (define-key map [mouse-3] #'yeah-session-list--tap)
+    ;; The tap road is shared with the sidebar and the composer: the
+    ;; press is a no-op the touch road counts, the clean click answers
+    ;; on release, and a drag that left the row runs nothing.
+    (set-keymap-parent map
+                       (yeah-touch--press-keymap
+                        #'yeah-session-list--tap))
     map)
   "Keymap for `yeah-session-list-mode'.")
 
@@ -158,6 +165,18 @@ kept."
     (user-error "Not in a Yeah session list"))
   (yeah-session-list--populate (yeah-sessions-index yeah-session-list--root)))
 
+(defun yeah-session-list-close ()
+  "Return from the session list to the screen that opened it."
+  (interactive)
+  (let ((origin yeah-session-list--origin)
+        (self (current-buffer)))
+    (if (and (buffer-live-p origin)
+             (not (eq origin self)))
+        (progn
+          (yeah-layout-show origin t)
+          (kill-buffer self))
+      (message "Список сессий открыт без предыдущего экрана"))))
+
 ;;;###autoload
 (defun yeah-session-list-open (root &optional on-open)
   "Open the session list for ROOT.
@@ -166,7 +185,12 @@ ON-OPEN is called with the id of a selected session."
   (unless (stringp root)
     (signal 'user-error (list "yeah-session-list-open: ROOT must be a string")))
   (let* ((buffer (get-buffer-create "*Yeah Sessions*"))
+         (origin (unless (equal (buffer-name (current-buffer))
+                                "*Yeah Sessions*")
+                   (current-buffer)))
          (sessions (yeah-sessions-index root)))
+    (when origin
+      (setq yeah-session-list--origin origin))
     (with-current-buffer buffer
       (yeah-session-list-mode)
       (setq yeah-session-list--root (file-truename (directory-file-name root))
@@ -174,9 +198,15 @@ ON-OPEN is called with the id of a selected session."
       (yeah-session-list--populate sessions)
       ;; The tabulated header carries the columns; the ✕ rides beside
       ;; them at the right border, because the phone has no `q'.
-      (setq header-line-format
-            (concat header-line-format
-                    (yeah-touch--close-button #'quit-window nil 5))))
+      (let ((base (if (listp header-line-format)
+                      header-line-format
+                    (list header-line-format))))
+        (setq header-line-format
+              (append base
+                      (when (and (buffer-live-p yeah-session-list--origin)
+                                 (not (eq yeah-session-list--origin buffer)))
+                        (list (yeah-touch--close-button
+                               #'yeah-session-list-close nil 5)))))))
     (yeah-layout-show buffer t)
     buffer))
 

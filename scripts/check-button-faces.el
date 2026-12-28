@@ -39,17 +39,20 @@
  (eq (face-attribute 'yeah-touch-button :box) 'unspecified)
  "the pill face carries a box: the port draws it displaced")
 
-;; The button answers on the release, never on the press: a press
-;; fires before the port can see a drag, and a swipe that began on
-;; the button must not run the button (the walk of 2026-12-23).
+;; The button answers on the release, never on the press: the press
+;; is a no-op the touch road can count (an unbound press makes a
+;; sliding tap a scroll), and a swipe that began on the button must
+;; not run the button (the walk of 2026-12-23).
 (let* ((button (yeah-touch--header-button "Тест" #'ignore))
        (map (get-text-property 0 'keymap button)))
   (yeah-pill-check--note
    (and (keymapp map)
         (lookup-key map [header-line mouse-1])
         (lookup-key map [header-line mouse-3])
-        (not (lookup-key map [header-line down-mouse-1])))
-   "a touch button fires on the press or misses a pointer"))
+        (let ((press (lookup-key map [header-line down-mouse-1])))
+          (and (commandp press)
+               (not (get press 'ignored-mouse-command)))))
+   "a touch button misses a pointer or has no counted no-op press"))
 
 (dolist (failure yeah-pill-check--failures)
   (message "button-faces: %s" failure))

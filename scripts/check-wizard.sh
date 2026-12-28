@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The wizard flow check: form writable, key lands in the fence, the
 # candidate loads, settings.el carries key + cookie + backend, the
-# settings screen opens and the tool bar map holds seven buttons.
+# settings screen opens and the foreign-screen tool bar map holds its
+# four global buttons.
 # Run: ./scripts/check-wizard.sh   (needs emacs 30+ on PATH; the
 # plist-get/(require ...) semantics follow the payload's emacs 31)
 set -euo pipefail
@@ -34,5 +35,5 @@ exec emacs -Q --batch -L "$HERE/payload/yeah-mobile/yeah" -L "$HERE/payload/yeah
   (unless (get-buffer "*Yeah настройки*") (error "E6: no settings buffer"))
   (let ((map (yeah-touch--build-tool-bar-map)) (n 0))
     (map-keymap (lambda (_e _b) (setq n (1+ n))) map)
-    (unless (= n 7) (error "E7: toolbar %d" n)))
-  (message "WIZARD FLOW OK: 7/7"))'
+    (unless (= n 4) (error "E7: toolbar %d" n)))
+  (message "WIZARD FLOW OK: 4/4"))'

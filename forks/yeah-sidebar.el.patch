@@ -11,18 +11,15 @@
  
  (defgroup yeah-sidebar nil
    "The session sidebar of Yeah."
-@@ -45,16 +47,40 @@
+@@ -45,16 +47,37 @@
    "Function called with a session id when RET opens a session.
  Interactive use leaves it nil and opens through `yeah-product'.")
  
 +(defvar yeah-sidebar--line-keymap
-+  (let ((map (make-sparse-keymap)))
-+    (define-key map [mouse-1] #'yeah-sidebar-open-at-event)
-+    ;; The stylus of the walk of 2026-12-21 arrived as mouse-3 on the
-+    ;; port, and a line bound to mouse-1 alone answered only a finger.
-+    (define-key map [mouse-3] #'yeah-sidebar-open-at-event)
-+    map)
-+  "Keymap of a session line: a tap -- finger or stylus -- opens it.")
++  (yeah-touch--press-keymap #'yeah-sidebar-open-at-event)
++  "Keymap of a session line: a tap -- finger or stylus -- opens it.
++The press is a no-op and a sliding tap answers only when it stayed
++on the line.")
 +
 +(defun yeah-sidebar-open-at-event (event)
 +  "Open the session line under the mouse EVENT.
@@ -55,7 +52,7 @@
        (user-error "No session opener is available"))))
  
  (defun yeah-sidebar--short-title (title)
-@@ -114,6 +140,8 @@
+@@ -114,6 +137,8 @@
             (propertize when 'face 'yeah-faces-dimmed))))
      (propertize (concat text "\n")
                  'yeah-sidebar--id id
@@ -64,13 +61,13 @@
                  'rear-nonsticky t)))
  
  (defun yeah-sidebar--render (buffer)
-@@ -137,9 +165,31 @@
+@@ -137,9 +162,31 @@
            (dolist (session sessions)
              (insert (yeah-sidebar--line
                       session (equal (plist-get session :id) current)))))
 +        (when (null sessions)
 +          (insert "\n")
-+          (insert-button
++          (yeah-touch--insert-button
 +           "  Новая сессия  "
 +           'face '(:inherit yeah-touch-button :height 1.2)
 +           'mouse-face 'highlight
@@ -96,7 +93,17 @@
  (defun yeah-sidebar--buffer (&optional root)
    "Return the sidebar buffer for ROOT, creating it if needed."
    (or (get-buffer "*Yeah Sidebar*")
-@@ -232,6 +282,22 @@
+@@ -206,7 +253,8 @@
+   (interactive)
+   (let ((window (yeah-sidebar--window)))
+     (if (window-live-p window)
+-        (delete-window window)
++        (when (yeah-touch--window-closable-p window)
++          (delete-window window))
+       (yeah-sidebar-show root))))
+ 
+ (defun yeah-sidebar-note-current (root id)
+@@ -232,6 +280,22 @@
        (user-error "No session is under point"))
      (yeah-sidebar--open-session-1 id)))
  
@@ -119,7 +126,7 @@
  (defvar-keymap yeah-sidebar-mode-map
    :doc "Keymap of the Yeah sidebar."
    "RET" #'yeah-sidebar-open-session
-@@ -244,6 +310,10 @@
+@@ -244,6 +308,10 @@
    (setq header-line-format
          (list (propertize "Yeah sessions" 'face 'mode-line-emphasis)
                "  "

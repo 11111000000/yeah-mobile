@@ -19,6 +19,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'yeah-touch)
 
 (declare-function yeah-mobile--settings-replace-line "yeah-splash" (pattern new-line))
 (declare-function yeah-splash--wizard-open "yeah-splash" ())
@@ -32,6 +33,9 @@
     ("Long-press (с)" yeah-settings--delay-value yeah-settings--delay-cycle)
     ("Уведомления о ходе" yeah-settings--notify-value yeah-settings--notify-cycle))
   "The rows of the settings screen: label, value reader, cycler.")
+
+(defvar yeah-settings--origin nil
+  "The buffer the settings screen was opened over.")
 
 (defun yeah-settings--theme-value ()
   "Return the label of the active theme."
@@ -88,28 +92,45 @@
   "Insert one settings row: LABEL, a VALUE button running ACTION."
   (insert (propertize label 'read-only t))
   (insert "  ")
-  (insert-button (format "  %s  " value)
-                 'face '(:inherit yeah-touch-button :height 1.2)
-                 'action (lambda (_)
-                           (funcall action)
-                           (yeah-settings-open)))
+  (yeah-touch--insert-button
+   (format "  %s  " value)
+   'face '(:inherit yeah-touch-button :height 1.2)
+   'action (lambda (_)
+             (funcall action)
+             (yeah-settings-open)))
   (insert "\n\n"))
+
+(defun yeah-settings-close ()
+  "Return from settings to the buffer that opened it."
+  (interactive)
+  (let ((origin yeah-settings--origin)
+        (self (current-buffer)))
+    (if (and (buffer-live-p origin)
+             (not (eq origin self)))
+        (progn
+          (switch-to-buffer origin)
+          (kill-buffer self))
+      (message "Настройки открыты без предыдущего экрана"))))
 
 (defun yeah-settings-open ()
   "Open the visual settings screen of Yeah Mobile."
   (interactive)
   (let ((buffer (get-buffer-create "*Yeah настройки*")))
+    (unless (equal (buffer-name (current-buffer)) "*Yeah настройки*")
+      (setq yeah-settings--origin (current-buffer)))
     (with-current-buffer buffer
-      ;; The road home in the header line: the screen had no visible
-      ;; way out but the tool bar, and the person who taps looks at
-      ;; the buffer, not the bar (the walk of 2026-12-21, v0.41).
-      (setq-local header-line-format
-                  (concat (yeah-touch--header-button
-                           "← Главная" #'yeah-splash-show)
-                          " "
-                          (yeah-touch--header-strip)
-                          (yeah-touch--close-button
-                           #'yeah-splash-show nil 5)))
+      ;; Close means return to the screen that opened settings.  The
+      ;; button is shown only when that screen still exists; the last
+      ;; window never carries a fake close.
+      (let ((closeable (and (buffer-live-p yeah-settings--origin)
+                            (not (eq yeah-settings--origin buffer)))))
+        (setq-local header-line-format
+                    (concat
+                     (propertize "Настройки" 'face 'mode-line-emphasis)
+                     (yeah-touch--header-strip)
+                     (when closeable
+                       (yeah-touch--close-button
+                        #'yeah-settings-close nil 5)))))
       (let ((inhibit-read-only t))
         (erase-buffer)
         (setq-local text-conversion-style t)
@@ -123,21 +144,25 @@
            (condition-case nil (funcall value) (error "?"))
            action))
         (insert "Ещё:\n\n")
-        (insert-button "  Мастер (ключ, хост, модели)  "
-                       'face '(:inherit yeah-touch-button :height 1.2)
-                       'action (lambda (_) (yeah-splash--wizard-open)))
+        (yeah-touch--insert-button
+         "  Мастер (ключ, хост, модели)  "
+         'face '(:inherit yeah-touch-button :height 1.2)
+         'action (lambda (_) (yeah-splash--wizard-open)))
         (insert "\n\n")
-        (insert-button "  Файл настроек (elisp)  "
-                       'face '(:inherit yeah-touch-button :height 1.2)
-                       'action (lambda (_) (yeah-splash--settings)))
+        (yeah-touch--insert-button
+         "  Файл настроек (elisp)  "
+         'face '(:inherit yeah-touch-button :height 1.2)
+         'action (lambda (_) (yeah-splash--settings)))
         (insert "  ")
-        (insert-button "  Новые настройки  "
-                       'face '(:inherit yeah-touch-button :height 1.2)
-                       'action (lambda (_) (yeah-splash--settings-reset)))
+        (yeah-touch--insert-button
+         "  Новые настройки  "
+         'face '(:inherit yeah-touch-button :height 1.2)
+         'action (lambda (_) (yeah-splash--settings-reset)))
         (insert "\n\n")
-        (insert-button "  Проект  "
-                       'face '(:inherit yeah-touch-button :height 1.2)
-                       'action (lambda (_) (yeah-splash--open-project)))
+        (yeah-touch--insert-button
+         "  Проект  "
+         'face '(:inherit yeah-touch-button :height 1.2)
+         'action (lambda (_) (yeah-splash--open-project)))
         (insert "\n\n")
         (insert (propertize "Каждый выбор сразу применяется и пишется\nв settings.el.\n"
                             'face '(:height 0.9) 'read-only t)))
