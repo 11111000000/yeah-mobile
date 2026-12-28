@@ -111,14 +111,27 @@ on the line.")
 (defun yeah-sidebar-open-at-event (event)
   "Open the session line under the mouse EVENT.
 The command of a tap: the point of a mouse-3 click does not move
-first, so the position rides in the event."
-  (interactive "e")
-  (when-let* ((position (posn-point (event-end event)))
-              (buffer (window-buffer (posn-window (event-end event)))))
-    (with-current-buffer buffer
-      (save-excursion
-        (goto-char position)
-        (yeah-sidebar-open-session)))))
+first, so the position rides in the event.  Without an event --
+`M-x', or the phone road of 2026-12-28 that reached this command
+with no event parameters at all (`must be bound to an event' while
+the person had pressed a line) -- the open falls back to the line
+at point, so the session the person aimed at still opens."
+  (interactive
+   (list (let ((input (if (boundp (quote last-nonmenu-event))
+                          last-nonmenu-event
+                        nil)))
+           (and (eventp input) input))))
+  (let* ((end (and (eventp event) (event-end event)))
+         (position (and (consp end) (posn-point end)))
+         (window (and position (posn-window end)))
+         (buffer (and (window-live-p window)
+                      (window-buffer window))))
+    (if (and position buffer)
+        (with-current-buffer buffer
+          (save-excursion
+            (goto-char position)
+            (yeah-sidebar-open-session)))
+      (yeah-sidebar-open-session))))
 
 (defun yeah-sidebar--line-bounds (position)
   "Return the bounds of the session line at POSITION, or nil.

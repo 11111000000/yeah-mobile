@@ -100,12 +100,34 @@
           (unless (and (string-match-p "Закрыть" header)
                        (string-match-p "Обновить" header))
             (error "the sidebar header misses its buttons: %S" header))))
-      ;; The pointer road of the sidebar: one overlay under the
-      ;; pointer, never a `mouse-face` on every line (the
-      ;; complaint of 2026-12-28).
-      (let ((buffer (get-buffer-create "*Yeah Sidebar hover*")))
+      ;; The tap without an event: the phone log of 2026-12-28 saw
+      ;; `must be bound to an event' where a person had pressed a
+      ;; line -- an opened tap that opens nothing is the complaint of
+      ;; the sessions themselves.  The command falls back to point.
+      (let ((buffer (get-buffer-create "*Yeah Sidebar tap*")))
         (with-current-buffer buffer
           (yeah-sidebar-mode)
+          (let ((inhibit-read-only t))
+            (erase-buffer)
+            (insert (yeah-sidebar--line
+                     (list :id "other" :title "Other"
+                           :status 'completed :mtime nil) nil))
+            (insert (yeah-sidebar--line
+                     (list :id "tap-me" :title "Tap"
+                           :status 'completed :mtime nil) nil))
+            (goto-char (point-min))
+            (forward-line 1))
+          (let ((opened nil))
+            ;; The sidebar's own opener hook: the documented road for
+            ;; a caller that stands in for the product (the same one
+            ;; check-user-paths takes), so this check loads no gptel.
+            (setq-local yeah-sidebar--open
+                        (lambda (id) (setq opened id)))
+            (yeah-sidebar-open-at-event nil)
+            (unless (equal opened "tap-me")
+              (error "the eventless tap did not open the line at point: %S"
+                     opened)))
+          ;; The pointer road: one overlay, never a property per line.
           (let ((inhibit-read-only t))
             (erase-buffer)
             (insert (yeah-sidebar--line
