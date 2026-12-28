@@ -18,7 +18,69 @@
  (defun yeah-session-list--time (mtime)
    "Return a readable representation of MTIME.
  MTIME is the modification time of a journal as `file-attributes'
-@@ -101,9 +105,12 @@
+@@ -55,23 +59,52 @@
+    ((memq state '(error unfinished cancelled)) 'yeah-faces-warning)
+    (t 'yeah-faces-metadata)))
+ 
++(defun yeah-session-list--status-icon (state face)
++  "Return the decoration icon of a session list STATE in FACE, or nil.
++The one road of the sidebar, the same two tables the project already
++owns: the pulse map of `yeah-mode-line--state-icons' names the run
++states this list prints -- `awaiting-approval' among them -- and the
++registry map of `yeah-faces--status-kinds' names the rest.  The list
++copies no table and hard-codes no glyph (the request of 2026-12-28:
++an icon where the project offers one, beside the word, never
++instead of it); a state neither table names -- `unknown' among them
++-- reads as text alone, and `yeah-faces-icon' answers nil until the
++policy, the fonts and the display all agree."
++  (when-let* ((kind (or (cdr (assq state yeah-mode-line--state-icons))
++                        (cdr (assq state yeah-faces--status-kinds)))))
++    (yeah-faces-icon kind face)))
++
+ (defun yeah-session-list--entry (session)
+   "Return the tabulated-list entry for SESSION."
+-  (let ((state (or (plist-get session :status) 'unknown)))
++  (let* ((state (or (plist-get session :status) 'unknown))
++         (state-face (yeah-session-list--status-face state))
++         (state-icon (yeah-session-list--status-icon state state-face))
++         (state-text (format "%s" state)))
+     (list (plist-get session :id)
+           (vector (propertize
+                    (yeah-session-list--short-title
+                     (or (plist-get session :title)
+                         (plist-get session :id)))
+                    'help-echo (format "%s" (or (plist-get session :title)
+-                                                (plist-get session :id))))
+-                  (yeah-session-list--time (plist-get session :mtime))
+-                  (propertize
+-                   (format "%s" state)
+-                   'face (yeah-session-list--status-face state)
+-                   'help-echo
+-                   (when (memq state '(running awaiting-approval))
+-                     "the journal ends mid-run; the run may be dead - open the session to see"))
++                                               (plist-get session :id))))
++                   (yeah-session-list--time (plist-get session :mtime))
++                   ;; The icon rides ahead of the word inside the
++                   ;; cell, the way it rides the sidebar line, and
++                   ;; keeps the face its provider gave it: a blanket
++                   ;; propertize of the cell would take the
++                   ;; decoration family off the glyph.  The word
++                   ;; keeps its semantic face and its help-echo
++                   ;; whole, so a truncated column still answers
++                   ;; what the state means (the request of
++                   ;; 2026-12-28).
++                   (concat
++                    (when state-icon (concat state-icon " "))
++                    (propertize
++                     state-text
++                     'face state-face
++                     'help-echo
++                     (when (memq state '(running awaiting-approval))
++                       "the journal ends mid-run; the run may be dead - open the session to see")))
+                   (format "%s" (or (plist-get session :model) "-"))
+                   (format "%s" (or (plist-get session :placement) "-"))))))
+ 
+@@ -101,9 +134,12 @@
    (let ((map (make-sparse-keymap)))
      (define-key map (kbd "RET") #'yeah-session-list-open-session)
      (define-key map (kbd "g") #'yeah-session-list-refresh)
@@ -34,10 +96,50 @@
      map)
    "Keymap for `yeah-session-list-mode'.")
  
-@@ -158,6 +165,18 @@
-     (user-error "Not in a Yeah session list"))
-   (yeah-session-list--populate (yeah-sessions-index yeah-session-list--root)))
- 
+@@ -142,6 +178,28 @@
+           tabulated-list-entries (mapcar #'yeah-session-list--entry sessions))
+     (tabulated-list-init-header)
+     (tabulated-list-print t)
++    ;; The tabulated header carries the columns; the verbs ride beside
++    ;; them because the phone has no `g' and no `q' (the complaint of
++    ;; 2026-12-28 asked *Yeah Sessions* for the same Обновить and
++    ;; Закрыть the sidebar header already answers).  They re-attach
++    ;; here -- `init-header' overwrote the line -- so a refresh does
++    ;; not lose the buttons it just served.
++    (let ((base (if (listp header-line-format)
++                    header-line-format
++                  (list header-line-format))))
++      (setq header-line-format
++            (append base
++                    (list "  "
++                          (yeah-touch--header-button "Обновить"
++                                                     #'yeah-session-list-refresh)
++                          " "
++                          (yeah-touch--header-button "Закрыть"
++                                                     #'yeah-session-list-close))
++                    (when (and (buffer-live-p yeah-session-list--origin)
++                               (not (eq yeah-session-list--origin
++                                        (current-buffer))))
++                      (list (yeah-touch--close-button
++                             #'yeah-session-list-close nil 5))))))
+     (when (null sessions)
+       (goto-char (point-max))
+       (insert (propertize
+@@ -154,9 +212,28 @@
+ The empty state promises `g refreshes'; this command is the promise
+ kept."
+   (interactive)
+-  (unless (derived-mode-p 'yeah-session-list-mode)
+-    (user-error "Not in a Yeah session list"))
+-  (yeah-session-list--populate (yeah-sessions-index yeah-session-list--root)))
++  ;; The tap on the header button reaches this command with the list
++  ;; buffer current; a keyboard caller may stand in another buffer,
++  ;; and the verb of the list refreshes the list, not the room.
++  (when-let* ((buffer (get-buffer "*Yeah Sessions*")))
++    (with-current-buffer buffer
++      (yeah-session-list--populate
++       (yeah-sessions-index yeah-session-list--root)))))
++
 +(defun yeah-session-list-close ()
 +  "Return from the session list to the screen that opened it."
 +  (interactive)
@@ -48,12 +150,14 @@
 +        (progn
 +          (yeah-layout-show origin t)
 +          (kill-buffer self))
-+      (message "Список сессий открыт без предыдущего экрана"))))
-+
++      ;; No origin to return to: the list was the screen, so it steps
++      ;; aside -- `bury' shows the buffer the window held before, and
++      ;; the Закрыть button always answers something on the phone.
++      (bury-buffer))))
+ 
  ;;;###autoload
  (defun yeah-session-list-open (root &optional on-open)
-   "Open the session list for ROOT.
-@@ -166,12 +185,28 @@
+@@ -166,7 +243,12 @@
    (unless (stringp root)
      (signal 'user-error (list "yeah-session-list-open: ROOT must be a string")))
    (let* ((buffer (get-buffer-create "*Yeah Sessions*"))
@@ -66,20 +170,3 @@
      (with-current-buffer buffer
        (yeah-session-list-mode)
        (setq yeah-session-list--root (file-truename (directory-file-name root))
-             yeah-session-list--open on-open)
--      (yeah-session-list--populate sessions))
-+      (yeah-session-list--populate sessions)
-+      ;; The tabulated header carries the columns; the ✕ rides beside
-+      ;; them at the right border, because the phone has no `q'.
-+      (let ((base (if (listp header-line-format)
-+                      header-line-format
-+                    (list header-line-format))))
-+        (setq header-line-format
-+              (append base
-+                      (when (and (buffer-live-p yeah-session-list--origin)
-+                                 (not (eq yeah-session-list--origin buffer)))
-+                        (list (yeah-touch--close-button
-+                               #'yeah-session-list-close nil 5)))))))
-     (yeah-layout-show buffer t)
-     buffer))
- 
