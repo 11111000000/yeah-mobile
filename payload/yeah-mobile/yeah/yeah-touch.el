@@ -33,6 +33,14 @@
 (require 'easymenu)
 (require 'face-remap)
 (require 'yeah-faces)
+;; The scroll hints (the request of 2026-12-26): the edge arrows
+;; ride on top of the buffer while the finger scrolls.  The wiring
+;; lives here because the hints are input chrome -- they listen to
+;; the commands of scrolling and leave the buffer alone otherwise.
+;; Required up front: `yeah-touch-activate' turns the mode on, and
+;; a library loaded after the activation would leave the mode a
+;; free function to the byte compiler.
+(require 'yeah-scroll)
 (require 'subr-x)
 
 (declare-function yeah-journal-cancel-command "yeah-journal" ())
@@ -1302,7 +1310,20 @@ nothing on the screen named it."
      (lambda ()
        (with-eval-after-load 'yeah-journal
          (define-key yeah-journal-mode-map (kbd "C-c C-c")
-                     #'yeah-mobile-input-command))))))
+                     #'yeah-mobile-input-command))))
+    (yeah-touch--safe
+     "scroll-hints"
+     (lambda ()
+       ;; The hints ride the activation: the mode is global and a
+       ;; positive arg re-asserts it idempotently, so the enablement
+       ;; restarts with the layer and with the first frame instead
+       ;; of being switched on once at require time.  What kept the
+       ;; arrows off on the v0.69 phone was not the old require-time
+       ;; guard -- the journal showed it passing -- but a void
+       ;; `set-frame-buffer' inside `yeah-scroll' that read itself
+       ;; as a refusal of the port.
+       (when (and (featurep 'android) (display-graphic-p))
+         (yeah-scroll-hints-mode 1))))))
 
 (defun yeah-touch--style-tool-bar-after-theme (&optional _theme)
   "Re-assert the brand stage of the tool bar after a theme loads.
@@ -1321,13 +1342,6 @@ the one thing between the icons and the plain squares of the
 (add-hook 'after-make-frame-functions
           (lambda (_frame) (yeah-touch-activate)))
 
-;; The scroll hints (the request of 2026-12-26): the edge arrows
-;; ride on top of the buffer while the finger scrolls.  The wiring
-;; lives here because the hints are input chrome -- they listen to
-;; the commands of scrolling and leave the buffer alone otherwise.
-(require 'yeah-scroll)
-(when (and (featurep 'android) (display-graphic-p))
-  (yeah-scroll-hints-mode 1))
 
 (provide 'yeah-touch)
 ;;; yeah-touch.el ends here

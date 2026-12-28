@@ -23,7 +23,11 @@
 ;; parent frame and the stacking order), so the arrows are frames,
 ;; not buffer text: nothing in the buffer changes under the
 ;; finger.  A port that refuses a child frame turns the mode off
-;; with a message instead of pretending the hints are there.
+;; with a message instead of pretending the hints are there -- and
+;; only `make-frame' earns that message: the journal of the v0.69
+;; phone showed a setup error of this very file riding the refusal
+;; and switching the mode off (a call to a function `set-frame-buffer',
+;; which no Emacs ever defined).
 
 ;;; Code:
 
@@ -51,6 +55,7 @@ port draws thin lines displaced from their text (the walk of
     pixel-scroll-precision-scroll-up
     pixel-scroll-precision-scroll-down
     mwheel-scroll
+    touch-screen-scroll
     scroll-up-command
     scroll-down-command
     scroll-up
@@ -58,8 +63,9 @@ port draws thin lines displaced from their text (the walk of
     scroll-other-window
     scroll-other-window-down)
   "The commands the hints treat as scrolling.
-Every other command dismisses the hints: the person who moves
-through the buffer by the keyboard or a tap sees no arrows.")
+The finger on the phone drives `touch-screen-scroll', the wheel
+drives `mwheel-scroll'.  Every other command dismisses the hints:
+the person who moves through the buffer by a tap sees no arrows.")
 
 (defvar yeah-scroll-hints--parent nil
   "The frame the hints ride on, or nil.")
@@ -163,6 +169,15 @@ through the buffer by the keyboard or a tap sees no arrows.")
                               yeah-scroll-hints--down-map)))))
     buffer))
 
+(defun yeah-scroll-hints--set-buffer (frame which)
+  "Show the arrow buffer of WHICH (`up' or `down') in FRAME.
+The buffer rides the frame's root window through
+`set-window-buffer': there is no `set-frame-buffer' in any Emacs,
+and the v0.69 phone read its void-function error as a refusal of
+the port and took the hints off on a name."
+  (set-window-buffer (frame-root-window frame)
+                     (yeah-scroll-hints--buffer which)))
+
 (defun yeah-scroll-hints--frame-parameters ()
   "The frame alist of a hint: a bare child of the parent frame."
   `((parent-frame . ,yeah-scroll-hints--parent)
@@ -202,13 +217,17 @@ through the buffer by the keyboard or a tap sees no arrows.")
                        yeah-scroll-hints--up
                      yeah-scroll-hints--down))
          frame)
+    ;; The refusal of the port belongs to `make-frame' alone.  A
+    ;; setup error after the frame exists is a bug of this file and
+    ;; must be named as one: the old call to `set-frame-buffer' was
+    ;; a void function no Emacs ever defined, its error rode the
+    ;; child-frame message, and the mode took itself off on a name,
+    ;; not on a refusal (the phone's journal of v0.69).
     (if (frame-live-p existing)
         (setq frame existing)
       (condition-case err
-          (progn
-            (setq frame (make-frame
-                         (yeah-scroll-hints--frame-parameters)))
-            (set-frame-buffer frame (yeah-scroll-hints--buffer which)))
+          (setq frame (make-frame
+                       (yeah-scroll-hints--frame-parameters)))
         (error
          (message "yeah-scroll: child frames are not available: %S -- the hints stay off"
                   (error-message-string err))
@@ -218,9 +237,16 @@ through the buffer by the keyboard or a tap sees no arrows.")
         (setq yeah-scroll-hints--up frame)
       (setq yeah-scroll-hints--down frame))
     (when (frame-live-p frame)
-      (set-frame-buffer frame (yeah-scroll-hints--buffer which))
-      (yeah-scroll-hints--place frame (eq slot 'down))
-      (make-frame-visible frame))
+      (condition-case err
+          (yeah-scroll-hints--set-buffer frame which)
+        (error
+         (message "yeah-scroll: the hint frame refused its buffer: %S -- the hints stay off"
+                  (error-message-string err))
+         (yeah-scroll-hints-mode -1)
+         (setq frame nil)))
+      (when (frame-live-p frame)
+        (yeah-scroll-hints--place frame (eq slot 'down))
+        (make-frame-visible frame)))
     frame))
 
 ;;; Show, hide, destroy
