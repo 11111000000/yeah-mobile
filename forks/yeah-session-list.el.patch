@@ -18,10 +18,39 @@
  (defun yeah-session-list--time (mtime)
    "Return a readable representation of MTIME.
  MTIME is the modification time of a journal as `file-attributes'
-@@ -55,23 +59,52 @@
+@@ -55,25 +59,97 @@
     ((memq state '(error unfinished cancelled)) 'yeah-faces-warning)
     (t 'yeah-faces-metadata)))
  
++(defconst yeah-session-list--short-status
++  '((running . "running")
++    (awaiting-approval . "awaiting")
++    (completed . "done")
++    (cancelled . "stopped")
++    (canceled . "stopped")
++    (error . "error")
++    (unfinished . "unfinished")
++    (idle . "idle")
++    (unknown . "unknown"))
++  "The printed label of every session state the list knows by name.
++The Status column is fourteen columns wide and the decoration icon
++rides two of them, so a label longer than twelve columns is a label
++the phone truncates (the complaint of 2026-12-28: `awaiting-approval'
++read as `awaitin…').  A label is a shortening, never a loss: the
++whole word of the state rides the `help-echo' of the cell, and a
++state this map does not name prints its whole symbol.  `done' and
++`stopped' are not ciphers: `yeah-faces--status-kinds' already reads
++`done' as a success state beside `completed', and `stopped' names
++the cancelled state in the plain word a phone reader expects; the
++hyphenated `awaiting-approval' keeps its readable stem.")
++
++(defun yeah-session-list--status-label (state)
++  "Return the label the Status column prints for a session list STATE.
++The map `yeah-session-list--short-status' is its one source; a state
++the map does not name prints its whole symbol."
++  (or (cdr (assq state yeah-session-list--short-status))
++      (format "%s" state)))
++
 +(defun yeah-session-list--status-icon (state face)
 +  "Return the decoration icon of a session list STATE in FACE, or nil.
 +The one road of the sidebar, the same two tables the project already
@@ -43,7 +72,12 @@
 +  (let* ((state (or (plist-get session :status) 'unknown))
 +         (state-face (yeah-session-list--status-face state))
 +         (state-icon (yeah-session-list--status-icon state state-face))
-+         (state-text (format "%s" state)))
++         (state-text (yeah-session-list--status-label state))
++         (state-echo
++          (concat
++           (format "state: %s" state)
++           (when (memq state '(running awaiting-approval))
++             " -- the journal ends mid-run; the run may be dead - open the session to see"))))
      (list (plist-get session :id)
            (vector (propertize
                     (yeah-session-list--short-title
@@ -58,29 +92,42 @@
 -                   'help-echo
 -                   (when (memq state '(running awaiting-approval))
 -                     "the journal ends mid-run; the run may be dead - open the session to see"))
+-                  (format "%s" (or (plist-get session :model) "-"))
+-                  (format "%s" (or (plist-get session :placement) "-"))))))
 +                                               (plist-get session :id))))
 +                   (yeah-session-list--time (plist-get session :mtime))
 +                   ;; The icon rides ahead of the word inside the
 +                   ;; cell, the way it rides the sidebar line, and
 +                   ;; keeps the face its provider gave it: a blanket
 +                   ;; propertize of the cell would take the
-+                   ;; decoration family off the glyph.  The word
-+                   ;; keeps its semantic face and its help-echo
-+                   ;; whole, so a truncated column still answers
-+                   ;; what the state means (the request of
-+                   ;; 2026-12-28).
++                   ;; decoration family off the glyph.  The column
++                   ;; prints the short label of
++                   ;; `yeah-session-list--short-status' and the whole
++                   ;; word of the state rides the cell's help-echo,
++                   ;; so a fourteen-column cell still answers what it
++                   ;; means (the complaint of 2026-12-28:
++                   ;; `awaitin…' stood for `awaiting-approval').
 +                   (concat
 +                    (when state-icon (concat state-icon " "))
 +                    (propertize
 +                     state-text
 +                     'face state-face
-+                     'help-echo
-+                     (when (memq state '(running awaiting-approval))
-+                       "the journal ends mid-run; the run may be dead - open the session to see")))
-                   (format "%s" (or (plist-get session :model) "-"))
-                   (format "%s" (or (plist-get session :placement) "-"))))))
++                     'help-echo state-echo))
++                  ;; The Model and Placement columns are narrower than
++                  ;; the identifiers they can hold, so both carry the
++                  ;; whole value in their help-echo: a clipped column
++                  ;; answers what it says when asked (the same law the
++                  ;; Session column follows for its title).
++                  (propertize (format "%s" (or (plist-get session :model) "-"))
++                              'help-echo (format "%s"
++                                                 (or (plist-get session :model) "-")))
++                  (propertize (format "%s" (or (plist-get session :placement) "-"))
++                              'help-echo (format "%s"
++                                                 (or (plist-get session :placement) "-")))))))
  
-@@ -101,9 +134,12 @@
+ (defun yeah-session-list-open-session ()
+   "Open the selected session through the list's callback."
+@@ -101,9 +177,12 @@
    (let ((map (make-sparse-keymap)))
      (define-key map (kbd "RET") #'yeah-session-list-open-session)
      (define-key map (kbd "g") #'yeah-session-list-refresh)
@@ -96,7 +143,7 @@
      map)
    "Keymap for `yeah-session-list-mode'.")
  
-@@ -142,6 +178,28 @@
+@@ -142,6 +221,28 @@
            tabulated-list-entries (mapcar #'yeah-session-list--entry sessions))
      (tabulated-list-init-header)
      (tabulated-list-print t)
@@ -125,7 +172,7 @@
      (when (null sessions)
        (goto-char (point-max))
        (insert (propertize
-@@ -154,9 +212,28 @@
+@@ -154,9 +255,28 @@
  The empty state promises `g refreshes'; this command is the promise
  kept."
    (interactive)
@@ -157,7 +204,7 @@
  
  ;;;###autoload
  (defun yeah-session-list-open (root &optional on-open)
-@@ -166,7 +243,12 @@
+@@ -166,7 +286,12 @@
    (unless (stringp root)
      (signal 'user-error (list "yeah-session-list-open: ROOT must be a string")))
    (let* ((buffer (get-buffer-create "*Yeah Sessions*"))
