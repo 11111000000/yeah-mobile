@@ -8,7 +8,7 @@
     pkgs = import nixpkgs { inherit system; config.allowUnfree = true; };
     android = pkgs.androidenv.composeAndroidPackages {
       cmdLineToolsVersion = "11";
-      platformVersions = [ "34" ];
+      platformVersions = [ "36" ];
       buildToolsVersions = [ "34.0.0" ];
       includeNDK = true;
       ndkVersion = "27.2.12479018";
@@ -36,7 +36,7 @@
         pkgs.gnutar
         pkgs.gzip
       ];
-      ANDROID_JAR = (builtins.head android.platforms) + "/android-34/android.jar";
+      ANDROID_JAR = (builtins.head android.platforms) + "/android-36/android.jar";
       ANDROID_CC = "${android.ndk-bundle}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android22-clang";
       SDK_BUILD_TOOLS = (builtins.head android.build-tools) + "/34.0.0";
       ANDROID_NDK = android.ndk-bundle;
