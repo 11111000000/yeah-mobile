@@ -555,9 +555,13 @@ profile question through the placement and opens the composer."
   (setq header-line-format
         (list (propertize "Yeah sessions" 'face 'mode-line-emphasis)
               "  "
-              (yeah-sidebar--header-button "Обновить" #'yeah-sidebar-refresh)
+              (yeah-sidebar--header-button
+               (concat (or (yeah-touch--verb-icon 'refresh) "") "Обновить")
+               #'yeah-sidebar-refresh)
               " "
-              (yeah-sidebar--header-button "Закрыть" #'yeah-sidebar-toggle)
+              (yeah-sidebar--header-button
+               (concat (or (yeah-touch--verb-icon 'close) "") "Закрыть")
+               #'yeah-sidebar-toggle)
               "  "
               (propertize "RET open · g · q"
                           'face 'shadow
