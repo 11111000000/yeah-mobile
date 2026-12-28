@@ -22,6 +22,15 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     patch = os.path.join(
         here, '..', 'patches', 'EmacsApplication-bootstrap.patch')
+    if '--in-place' in sys.argv[1:]:
+        text = open(patch, encoding='utf-8').read()
+        if LINE not in text:
+            sys.exit('break-generated-init-control: the add-to-list line '
+                     'the control expects is not in the patch')
+        open(patch, 'w', encoding='utf-8').write(
+            text.replace(LINE, BROKEN, 1))
+        print('break-generated-init-control: broke the patch in place')
+        return
     with tempfile.TemporaryDirectory() as tmp:
         broken = os.path.join(tmp, 'EmacsApplication-bootstrap.patch')
         text = open(patch, encoding='utf-8').read()
