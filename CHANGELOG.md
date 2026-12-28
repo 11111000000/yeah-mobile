@@ -9,6 +9,13 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.69 — 2026-12-28
+
+- The composer's Send is a real button inside the input field: the empty field says «Введите сообщение для модели…», the read-only footer stays out of the prompt, and a reopened session keeps its composer attached to the journal on the screen.
+- The journal tool bar says «Написать» and never Send; the composer's tool bar carries neither Send nor Input, because the button lives in the field. The Splash and the journal root carry no fake close; a close button appears only where a window can close, and settings, doctor, session list and sidebar return to the screen that opened them.
+- Doctor carries an explicit refresh button, the OTA button is named «Обновить агент», and body buttons, menu rows, session lines and sidebar rows answer finger and stylus through the same guarded touch road.
+- Installs as a regular update over v0.68 — the key and the sessions stay.
+
 ## v0.68 — 2026-12-27
 
 - The mode line of the journal dresses again and names its refusal: the dress takes the kernel's whole pulse — the eight arguments of the BELOW wave — and an error inside the pulse stands as words, never as an empty line.
