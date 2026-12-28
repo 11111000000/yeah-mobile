@@ -149,6 +149,28 @@ searched when the project holds no sessions yet."
           tabulated-list-entries (mapcar #'yeah-session-list--entry sessions))
     (tabulated-list-init-header)
     (tabulated-list-print t)
+    ;; The tabulated header carries the columns; the verbs ride beside
+    ;; them because the phone has no `g' and no `q' (the complaint of
+    ;; 2026-12-28 asked *Yeah Sessions* for the same Обновить and
+    ;; Закрыть the sidebar header already answers).  They re-attach
+    ;; here -- `init-header' overwrote the line -- so a refresh does
+    ;; not lose the buttons it just served.
+    (let ((base (if (listp header-line-format)
+                    header-line-format
+                  (list header-line-format))))
+      (setq header-line-format
+            (append base
+                    (list "  "
+                          (yeah-touch--header-button "Обновить"
+                                                     #'yeah-session-list-refresh)
+                          " "
+                          (yeah-touch--header-button "Закрыть"
+                                                     #'yeah-session-list-close))
+                    (when (and (buffer-live-p yeah-session-list--origin)
+                               (not (eq yeah-session-list--origin
+                                        (current-buffer))))
+                      (list (yeah-touch--close-button
+                             #'yeah-session-list-close nil 5))))))
     (when (null sessions)
       (goto-char (point-max))
       (insert (propertize
@@ -161,9 +183,13 @@ searched when the project holds no sessions yet."
 The empty state promises `g refreshes'; this command is the promise
 kept."
   (interactive)
-  (unless (derived-mode-p 'yeah-session-list-mode)
-    (user-error "Not in a Yeah session list"))
-  (yeah-session-list--populate (yeah-sessions-index yeah-session-list--root)))
+  ;; The tap on the header button reaches this command with the list
+  ;; buffer current; a keyboard caller may stand in another buffer,
+  ;; and the verb of the list refreshes the list, not the room.
+  (when-let* ((buffer (get-buffer "*Yeah Sessions*")))
+    (with-current-buffer buffer
+      (yeah-session-list--populate
+       (yeah-sessions-index yeah-session-list--root)))))
 
 (defun yeah-session-list-close ()
   "Return from the session list to the screen that opened it."
@@ -175,7 +201,10 @@ kept."
         (progn
           (yeah-layout-show origin t)
           (kill-buffer self))
-      (message "Список сессий открыт без предыдущего экрана"))))
+      ;; No origin to return to: the list was the screen, so it steps
+      ;; aside -- `bury' shows the buffer the window held before, and
+      ;; the Закрыть button always answers something on the phone.
+      (bury-buffer))))
 
 ;;;###autoload
 (defun yeah-session-list-open (root &optional on-open)
@@ -195,18 +224,7 @@ ON-OPEN is called with the id of a selected session."
       (yeah-session-list-mode)
       (setq yeah-session-list--root (file-truename (directory-file-name root))
             yeah-session-list--open on-open)
-      (yeah-session-list--populate sessions)
-      ;; The tabulated header carries the columns; the ✕ rides beside
-      ;; them at the right border, because the phone has no `q'.
-      (let ((base (if (listp header-line-format)
-                      header-line-format
-                    (list header-line-format))))
-        (setq header-line-format
-              (append base
-                      (when (and (buffer-live-p yeah-session-list--origin)
-                                 (not (eq yeah-session-list--origin buffer)))
-                        (list (yeah-touch--close-button
-                               #'yeah-session-list-close nil 5)))))))
+      (yeah-session-list--populate sessions))
     (yeah-layout-show buffer t)
     buffer))
 

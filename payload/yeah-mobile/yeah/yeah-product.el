@@ -696,6 +696,14 @@ input, and the input is what opens."
         (yeah-layout-show (yeah-journal-buffer journal) t)
         (when yeah-product-sidebar-on-open
           (yeah-sidebar-show root))
+        ;; The marker of the new session must follow its own open:
+        ;; the live branch notes the sidebar above, and the road of
+        ;; the view notes it only when the journal already carries a
+        ;; session id -- a brand-new one does not, and the complaint
+        ;; of 2026-12-28 read the stuck » on the old session after a
+        ;; tap on Новая сессия.  The note comes after the show so a
+        ;; sidebar opened here adopts the mark on its first render.
+        (yeah-sidebar-note-current root (plist-get session :id))
         (when (yeah-product--compose-on-open-p session compose)
           (with-current-buffer (yeah-journal-buffer journal)
             (yeah-journal-ask-command)))
