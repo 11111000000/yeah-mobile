@@ -1044,10 +1044,10 @@ index d0d6ac4..a044863 100644
 +	overlay = new FrameLayout (this);
 +	overlay.setBackgroundColor (0xFF3D3D6B);
 +	image = new android.widget.ImageView (this);
-+	if (logo != null)
-+	  image.setImageBitmap (logo);
-+	else
-+	  image.setImageResource (R.mipmap.emacs_icon);
++	/* The asset is the bare lilac mark of the white dashboard:
++	   on this lilac stage it would vanish, so the preloader
++	   draws the launcher tile -- the white mark on the brand. */
++	image.setImageResource (R.mipmap.emacs_icon);
 +	image.setScaleType (android.widget.ImageView.ScaleType.FIT_CENTER);
 +	imageParams = new FrameLayout.LayoutParams (size, size,
 +						    android.view.Gravity.CENTER);
