@@ -16,6 +16,15 @@
 ;; open journal leaves -- and never by a poll: no timer is started
 ;; here and no journal is watched.  The list itself is the full-scan
 ;; index of `yeah-sessions', paid once per refresh, not per second.
+;;
+;; The pointer gets one overlay, not one property per line: the
+;; complaint of 2026-12-28 read the per-line `mouse-face' as the
+;; whole list lit at once under the stylus, and the same complaint
+;; asked the current session to carry its ground, not a glyph alone.
+;; One idle follower serves both marks -- the pointer's overlay and
+;; the marker of the journal in focus.  It watches the pointer and
+;; the window selection, never a journal: the no-poll promise of
+;; this file is about the sessions, not about the mouse.
 
 ;;; Code:
 
@@ -27,6 +36,9 @@
 
 (declare-function yeah-product-open "yeah-product")
 (declare-function yeah-product--choose-profile "yeah-product" ())
+(declare-function yeah-control-session "yeah-control" (control))
+(defvar yeah-product--control)
+(defvar yeah-product--root)
 
 (defgroup yeah-sidebar nil
   "The session sidebar of Yeah."
@@ -37,11 +49,54 @@
   :type 'natnum
   :group 'yeah-sidebar)
 
+(defcustom yeah-sidebar-hover-interval 0.15
+  "Seconds of idle before the hover overlay follows the pointer.
+The pointer road of the sidebar is an idle peek at the last motion
+the port recorded, not a motion event: the display ignores mouse
+motion outside a `track-mouse' form, while `mouse-pixel-position'
+answers the coordinates of every move (the walk of 2026-12-28).
+The tick runs only between input events, and a mouseless or batch
+display never arms it and creates nothing."
+  :type 'number
+  :group 'yeah-sidebar)
+
+(defface yeah-sidebar-current
+  '((t :extend t :inherit secondary-selection))
+  "Face of the sidebar line of the session the journal is reading.
+The complaint of 2026-12-28: the current session was marked by the
+» glyph alone, and on the phone one glyph in a column of glyphs is
+noise -- the line the person stands on must carry its own ground.
+`:extend t' lets the face behind the line paint the whole width of
+the side window; `secondary-selection' is the theme's second
+highlight, readable on a dark and a light frame alike, and it keeps
+the hover highlight a shade apart."
+  :group 'yeah-sidebar)
+
+(defface yeah-sidebar-hover
+  '((t :extend t :inherit highlight))
+  "Face of the sidebar line the pointer rests on.
+One overlay wears it, never a `mouse-face' property per line: the
+port lit the whole column under a moving stylus (the complaint of
+2026-12-28).  `yeah-sidebar--hover-set' moves this single face."
+  :group 'yeah-sidebar)
+
 (defvar-local yeah-sidebar--root nil
   "The project root whose sessions this sidebar lists.")
 
 (defvar-local yeah-sidebar--current nil
   "The session id the journal of this sidebar is reading.")
+
+(defvar-local yeah-sidebar--hover nil
+  "The single hover overlay of this sidebar, or nil.
+`yeah-sidebar--hover-set' follows the pointer with it: there is
+never more than one, a re-set moves it, and the tick deletes it
+when the pointer leaves the sidebar's window.")
+
+(defvar yeah-sidebar--hover-timer nil
+  "The idle timer that follows the pointer, or nil.
+Armed by `yeah-sidebar-show' on a graphical display, cancelled when
+the sidebar goes away -- one timer for the one sidebar buffer, and
+never a watch of a journal.")
 
 (defvar-local yeah-sidebar--open nil
   "Function called with a session id when RET opens a session.
@@ -64,6 +119,140 @@ first, so the position rides in the event."
       (save-excursion
         (goto-char position)
         (yeah-sidebar-open-session)))))
+
+(defun yeah-sidebar--line-bounds (position)
+  "Return the bounds of the session line at POSITION, or nil.
+A session line is a whole clickable stage: the faces of the sidebar
+wear it from its first column to its last, never the glyph alone."
+  (save-excursion
+    (goto-char position)
+    (let ((begin (line-beginning-position))
+          (end (line-end-position)))
+      (when (get-text-property begin 'yeah-sidebar--id)
+        (cons begin end)))))
+
+(defun yeah-sidebar--hover-set (bounds)
+  "Move the single hover overlay to BOUNDS, a (BEGIN . END) pair.
+One overlay for the whole list is the answer to the complaint of
+2026-12-28: a `mouse-face' on every line lit the entire column at
+once under the pointer, and a property cannot be limited to one --
+an overlay can."
+  (unless (and yeah-sidebar--hover (overlay-buffer yeah-sidebar--hover))
+    (setq yeah-sidebar--hover
+          (make-overlay (car bounds) (cdr bounds)))
+    (overlay-put yeah-sidebar--hover 'face 'yeah-sidebar-hover)
+    ;; Above the ground of the current line: the pointer names what
+    ;; the finger is about to pick, even when it rests on the marker.
+    (overlay-put yeah-sidebar--hover 'priority 60))
+  (move-overlay yeah-sidebar--hover (car bounds) (cdr bounds)))
+
+(defun yeah-sidebar--hover-clear ()
+  "Delete the hover overlay, if this buffer carries one."
+  (when (and yeah-sidebar--hover (overlay-buffer yeah-sidebar--hover))
+    (delete-overlay yeah-sidebar--hover))
+  (setq yeah-sidebar--hover nil))
+
+(defun yeah-sidebar--hover-follow ()
+  "Follow the pointer with the one overlay, or clear it.
+The road that replaces `mouse-face': the display ignores mouse
+motion outside a `track-mouse' form and the port consumes it for
+its own highlight, while `mouse-pixel-position' answers where the
+last motion landed (androidterm.c keeps the coordinates of every
+move for exactly this read) -- so the sidebar reads the pointer
+where it stands instead of waiting for an event that never comes.
+A mouseless display, a batch run and a pointer outside a session
+line answer nothing, and the overlay goes away: in batch the peek
+creates nothing at all."
+  (let* ((where (mouse-pixel-position))
+         (frame (car-safe where))
+         (x (car-safe (cdr-safe where)))
+         (y (cdr-safe (cdr-safe where))))
+    (if (not (and frame (integerp x) (integerp y)))
+        (yeah-sidebar--hover-clear)
+      ;; The window under the pixel, the text area only: a pointer
+      ;; on the header line wears no row and claims no line.
+      (let ((window (cl-loop
+                      for candidate in (window-list frame 'no-minibuf frame)
+                      when (eq (window-buffer candidate) (current-buffer))
+                      when (let ((edges (window-absolute-pixel-edges candidate)))
+                             (and (>= x (nth 0 edges)) (< x (nth 2 edges))
+                                  (>= y (nth 1 edges)) (< y (nth 3 edges))))
+                        return candidate)))
+        ;; A pointer on the header line answers no point, and claims
+        ;; no line: the overlay goes away there.
+        (if-let* ((position (when window
+                              (let ((edges (window-absolute-pixel-edges window)))
+                                (posn-point (posn-at-x-y (- x (nth 0 edges))
+                                                          (- y (nth 1 edges))
+                                                          window)))))
+                  (bounds (yeah-sidebar--line-bounds position)))
+            (yeah-sidebar--hover-set bounds)
+          (yeah-sidebar--hover-clear))))))
+
+(defun yeah-sidebar--hover-arm ()
+  "Arm the pointer follower of the sidebar, once per show.
+The idle timer runs only between input events and only while the
+pointer rests; the same call re-arms it on a fresh show, so one
+sidebar buffer carries one follower.  A batch or mouseless display
+never arms it and creates nothing."
+  (when (and (display-graphic-p) (not noninteractive))
+    (when yeah-sidebar--hover-timer
+      (cancel-timer yeah-sidebar--hover-timer))
+    (setq yeah-sidebar--hover-timer
+          (run-with-idle-timer
+           yeah-sidebar-hover-interval t
+           (lambda ()
+             ;; One tick, two roads: the focus road moves the marker
+             ;; of the current session with the window the person
+             ;; selected (the complaint of 2026-12-28 kept the »
+             ;; behind), and the pointer road follows the stylus with
+             ;; the single hover overlay.  The follower watches the
+             ;; pointer and the selection, never a journal -- the
+             ;; no-poll promise of this file stands.
+             (if-let* ((buffer (get-buffer "*Yeah Sidebar*"))
+                       (window (get-buffer-window buffer)))
+                 (with-current-buffer buffer
+                   (yeah-sidebar--note-journal-current)
+                   (yeah-sidebar--hover-follow))
+               (when yeah-sidebar--hover-timer
+                 (cancel-timer yeah-sidebar--hover-timer)
+                 (setq yeah-sidebar--hover-timer nil))))))))
+
+(defun yeah-sidebar--note-journal-current ()
+  "Move the marker to the journal the person last selected.
+The complaint of 2026-12-28 had a second half: after the person
+switched to another journal on the screen, the sidebar still wore
+the mark of the session the first tap had opened.  The note of an
+open fixes the tap; this fixes the focus.  It reads the session of
+the selected window when that window shows a Yeah journal, and does
+nothing otherwise -- the navigation follows the person, never the
+other way."
+  (when-let* ((window (frame-selected-window))
+              (buffer (and (window-live-p window)
+                           (window-buffer window))))
+    (when (and (buffer-live-p buffer)
+               (not (eq buffer (current-buffer))))
+      (with-current-buffer buffer
+        (when (derived-mode-p 'yeah-journal-mode)
+          (let ((session (when (and (boundp 'yeah-product--control)
+                                    yeah-product--control)
+                           (yeah-control-session yeah-product--control))))
+            (when session
+              ;; The guard lives here, not in the note: the focus
+              ;; follower asks on every beat, and a sidebar that
+              ;; already wears this id must not be rebuilt under the
+              ;; pointer.
+              (unless (equal (format "%s" (plist-get session :id))
+                             (format "%s"
+                                     (buffer-local-value
+                                      'yeah-sidebar--current
+                                      (get-buffer "*Yeah Sidebar*"))))
+                (yeah-sidebar-note-current
+                 (or (when (boundp 'yeah-product--root)
+                       yeah-product--root)
+                     (plist-get session :project-root)
+                     (plist-get session :project))
+                 (plist-get session :id))))))))))
 
 (defun yeah-sidebar--open-session-1 (id)
   "Open session ID through this sidebar's opener or the product."
@@ -138,7 +327,6 @@ CURRENT-P marks the session the journal is reading."
     (propertize (concat text "\n")
                 'yeah-sidebar--id id
                 'keymap yeah-sidebar--line-keymap
-                'mouse-face 'highlight
                 'rear-nonsticky t)))
 
 (defun yeah-sidebar--render (buffer)
@@ -154,6 +342,8 @@ Return the number of sessions listed."
     (with-current-buffer buffer
       (let ((inhibit-read-only t))
         (erase-buffer)
+        ;; The erase took the hover overlay with it; forget the corpse.
+        (setq yeah-sidebar--hover nil)
         (if (null sessions)
             (insert (propertize
                      (format "No Yeah sessions under %s/sessions\n"
@@ -170,6 +360,25 @@ Return the number of sessions listed."
            'mouse-face 'highlight
            'action (lambda (_button) (yeah-sidebar-new-session)))
           (insert "\n"))
+        ;; The line the journal is reading carries its own ground:
+        ;; the » glyph alone was noise in a column of glyphs (the
+        ;; complaint of 2026-12-28).  An overlay, not a face property
+        ;; -- the segments of the line wear their semantic faces, and
+        ;; a face under a text property never paints over them.
+        (when current
+          (let ((wanted (format "%s" current)))
+            (save-excursion
+              (goto-char (point-min))
+              (while (not (eobp))
+                (when (equal (get-text-property (point) 'yeah-sidebar--id)
+                             wanted)
+                  (let ((ground (make-overlay (line-beginning-position)
+                                              (line-end-position))))
+                    (overlay-put ground 'face 'yeah-sidebar-current)
+                    ;; Below the pointer's face: the hover answers
+                    ;; what the finger is about to pick.
+                    (overlay-put ground 'priority 40)))
+                (forward-line 1)))))
         (goto-char (point-min))))
     (length sessions)))
 
@@ -241,6 +450,7 @@ never on a timer.  Return the sidebar buffer."
          `(display-buffer-in-side-window
            (side . left) (slot . 0)
            (window-width . ,yeah-sidebar-window-width))))
+      (yeah-sidebar--hover-arm)
       (current-buffer))))
 
 ;;;###autoload
