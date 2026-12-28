@@ -296,6 +296,24 @@ other way."
    ((memq state '(error unfinished cancelled)) 'yeah-faces-warning)
    (t 'yeah-faces-metadata)))
 
+(defun yeah-sidebar--state-icon (state face)
+  "Return the decoration icon of a sidebar STATE in FACE, or nil.
+The kind of a state comes from the tables the project already owns:
+the pulse map of `yeah-mode-line--state-icons' names the run states
+this list prints -- `awaiting-approval' among them -- and the
+registry map of `yeah-faces--status-kinds' names the rest.  The
+sidebar copies no table and hard-codes no glyph: `yeah-faces-icon'
+is the one road, and the registry is the one point of adjustment
+(the request of 2026-12-28 -- an icon where the project offers one,
+beside the word, never instead of it).  A state neither table names
+-- `unknown' among them -- reads as text alone.  The icon answers
+nil unless the policy, the fonts and the build all agree, so the
+batch session and the port without the Symbols font keep the plain
+word."
+  (when-let* ((kind (or (cdr (assq state yeah-mode-line--state-icons))
+                        (cdr (assq state yeah-faces--status-kinds)))))
+    (yeah-faces-icon kind face)))
+
 (defun yeah-sidebar--session-root (root)
   "Return the durable session directory of ROOT.
 The journals of a project live in the `sessions/' directory of the
@@ -326,10 +344,16 @@ CURRENT-P marks the session the journal is reading."
                  "---"))
          (prefix (if current-p "» " "  "))
          (title-face (if current-p 'bold 'yeah-faces-metadata))
+         (state-face (yeah-sidebar--state-face status))
+         (icon (yeah-sidebar--state-icon status state-face))
          (text
           (concat
            (propertize prefix 'face 'yeah-faces-dimmed)
-           (propertize state 'face (yeah-sidebar--state-face status)
+           ;; The icon rides the line before the word it decorates:
+           ;; the word is the fact, the glyph is the glance (the
+           ;; request of 2026-12-28).
+           (when icon (concat icon " "))
+           (propertize state 'face state-face
                  'help-echo
                  (when (memq status '(running awaiting-approval))
                    "the journal ends mid-run; the run may be dead - open the session to see"))

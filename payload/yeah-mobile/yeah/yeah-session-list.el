@@ -59,23 +59,52 @@ A session's name is a line, not a whole prompt."
    ((memq state '(error unfinished cancelled)) 'yeah-faces-warning)
    (t 'yeah-faces-metadata)))
 
+(defun yeah-session-list--status-icon (state face)
+  "Return the decoration icon of a session list STATE in FACE, or nil.
+The one road of the sidebar, the same two tables the project already
+owns: the pulse map of `yeah-mode-line--state-icons' names the run
+states this list prints -- `awaiting-approval' among them -- and the
+registry map of `yeah-faces--status-kinds' names the rest.  The list
+copies no table and hard-codes no glyph (the request of 2026-12-28:
+an icon where the project offers one, beside the word, never
+instead of it); a state neither table names -- `unknown' among them
+-- reads as text alone, and `yeah-faces-icon' answers nil until the
+policy, the fonts and the display all agree."
+  (when-let* ((kind (or (cdr (assq state yeah-mode-line--state-icons))
+                        (cdr (assq state yeah-faces--status-kinds)))))
+    (yeah-faces-icon kind face)))
+
 (defun yeah-session-list--entry (session)
   "Return the tabulated-list entry for SESSION."
-  (let ((state (or (plist-get session :status) 'unknown)))
+  (let* ((state (or (plist-get session :status) 'unknown))
+         (state-face (yeah-session-list--status-face state))
+         (state-icon (yeah-session-list--status-icon state state-face))
+         (state-text (format "%s" state)))
     (list (plist-get session :id)
           (vector (propertize
                    (yeah-session-list--short-title
                     (or (plist-get session :title)
                         (plist-get session :id)))
                    'help-echo (format "%s" (or (plist-get session :title)
-                                                (plist-get session :id))))
-                  (yeah-session-list--time (plist-get session :mtime))
-                  (propertize
-                   (format "%s" state)
-                   'face (yeah-session-list--status-face state)
-                   'help-echo
-                   (when (memq state '(running awaiting-approval))
-                     "the journal ends mid-run; the run may be dead - open the session to see"))
+                                               (plist-get session :id))))
+                   (yeah-session-list--time (plist-get session :mtime))
+                   ;; The icon rides ahead of the word inside the
+                   ;; cell, the way it rides the sidebar line, and
+                   ;; keeps the face its provider gave it: a blanket
+                   ;; propertize of the cell would take the
+                   ;; decoration family off the glyph.  The word
+                   ;; keeps its semantic face and its help-echo
+                   ;; whole, so a truncated column still answers
+                   ;; what the state means (the request of
+                   ;; 2026-12-28).
+                   (concat
+                    (when state-icon (concat state-icon " "))
+                    (propertize
+                     state-text
+                     'face state-face
+                     'help-echo
+                     (when (memq state '(running awaiting-approval))
+                       "the journal ends mid-run; the run may be dead - open the session to see")))
                   (format "%s" (or (plist-get session :model) "-"))
                   (format "%s" (or (plist-get session :placement) "-"))))))
 
