@@ -111,6 +111,40 @@ the old advice, so an activation that runs again after a new frame
 answers nothing and adds nothing."
   (advice-add 'text-scale-set :after #'yeah-touch--clamp-text-scale))
 
+(defun yeah-touch--clamp-page-delta (delta height)
+  "Return the page-scroll DELTA no larger than the window HEIGHT.
+The port of 2026-12-28 (the v0.69 phone log): a fling longer than
+the window hands `pixel-scroll-precision-scroll-up-page' a DELTA
+above the window height, its `posn-at-x-y' gets a negative y, and
+the scroll answers `Wrong type argument: wholenump' twice per
+fling -- the docstring of the function says in so many words that
+it does not work when DELTA is larger than the height.  The clamp
+keeps the sign, keeps DELTA above zero, and changes nothing when
+the height is not measurable: an honest page of the window is
+better than a broken page of the finger."
+  (cond
+   ((not (integerp delta)) delta)
+   ((not (and (integerp height) (> height 0))) delta)
+   ((zerop delta) delta)
+   ((< delta 0) (- (min (- delta) height)))
+   (t (max 1 (min delta height)))))
+
+(defun yeah-touch--guard-page-scroll (fn delta)
+  "Run the page scroll FN with DELTA clamped to this window's height."
+  (funcall fn (yeah-touch--clamp-page-delta
+               delta
+               (and (window-live-p (selected-window))
+                    (window-text-height nil t)))))
+
+(defun yeah-touch--install-page-scroll-guard ()
+  "Put the page-delta clamp on the two page scrolls of the port, once.
+The same idempotence as `yeah-touch--install-zoom-clamp': an
+activation that runs again replaces the advice with itself."
+  (advice-add 'pixel-scroll-precision-scroll-up-page
+              :around #'yeah-touch--guard-page-scroll)
+  (advice-add 'pixel-scroll-precision-scroll-down-page
+              :around #'yeah-touch--guard-page-scroll))
+
 (defun yeah-mobile--journal-buffer ()
   "Return a live Yeah journal buffer, the selected one first."
   (or (and (derived-mode-p 'yeah-journal-mode) (current-buffer))
@@ -274,12 +308,30 @@ lives inside the composer field now."
       (yeah-compose-send)
     (yeah-mobile-input-command)))
 
+(defun yeah-touch--posn-point-here (posn)
+  "Return POSN's point when it names a place in the buffer being read.
+The mirror of `yeah-faces--posn-point-here' in the kernel (wave
+i275): the journal re-renders between press and release, and a
+stale release point makes `get-char-property' signal
+args-out-of-range inside the guarded drag -- the phone log of
+v0.69 names that error nine times, each one killing the press of
+the button the guard was supposed to keep alive.  A stale position
+is the drag walking away from the stage, and it reads as gone,
+never as a signal."
+  (let ((point (and (consp posn) (posn-point posn))))
+    (and (integerp point)
+         (>= point (point-min))
+         (<= point (point-max))
+         point)))
+
 (defun yeah-touch--drag-stayed-on-map (event map)
-  "Return non-nil when EVENT ended on a stage carrying MAP."
-  (let ((end (event-end event)))
-    (and (consp end)
-         (posn-point end)
-         (eq (get-char-property (posn-point end) 'keymap) map))))
+  "Return non-nil when EVENT ended on a stage carrying MAP.
+A release whose position the journal has left behind reads as gone,
+not as a signal (the phone log of 2026-12-28, the kernel wave i275
+of the same defect)."
+  (let ((point (yeah-touch--posn-point-here (event-end event))))
+    (and point
+         (eq (get-char-property point 'keymap) map))))
 
 (defun yeah-touch--press-keymap (command)
   "Return a buffer keymap that runs COMMAND on finger and stylus.
@@ -1241,7 +1293,11 @@ nothing on the screen named it."
      "pixel-scroll"
      (lambda ()
        (pixel-scroll-precision-mode 1)
-       (setq touch-screen-precision-scroll t)))
+       (setq touch-screen-precision-scroll t)
+       ;; the page-scroll guard belongs to the road that enables
+       ;; precision scrolling: the v0.69 log names the type error of
+       ;; a fling longer than the window (the kernel wave i275)
+       (yeah-touch--install-page-scroll-guard)))
     (yeah-touch--safe
      "zoom-clamp"
      (lambda ()
