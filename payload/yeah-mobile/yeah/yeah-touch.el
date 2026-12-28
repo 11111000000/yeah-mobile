@@ -1314,15 +1314,14 @@ nothing on the screen named it."
     (yeah-touch--safe
      "scroll-hints"
      (lambda ()
-       ;; The hints ride the activation, not the require time: the
-       ;; enablement used to sit at the end of this file, and on a
-       ;; cold start no frame exists yet, so the guard was silently
-       ;; false and the hints stayed off -- the no-tool-bar class
-       ;; of v0.32.  The mode is global and a positive arg
-       ;; re-asserts it idempotently, so a later restart of the
-       ;; activation turns them on with the first frame; a port
-       ;; that refuses child frames turns the hints off with a
-       ;; message inside `yeah-scroll', not with an error here.
+       ;; The hints ride the activation: the mode is global and a
+       ;; positive arg re-asserts it idempotently, so the enablement
+       ;; restarts with the layer and with the first frame instead
+       ;; of being switched on once at require time.  What kept the
+       ;; arrows off on the v0.69 phone was not the old require-time
+       ;; guard -- the journal showed it passing -- but a void
+       ;; `set-frame-buffer' inside `yeah-scroll' that read itself
+       ;; as a refusal of the port.
        (when (and (featurep 'android) (display-graphic-p))
          (yeah-scroll-hints-mode 1))))))
 
