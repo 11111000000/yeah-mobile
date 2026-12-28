@@ -423,13 +423,17 @@
  (defvar-keymap yeah-sidebar-mode-map
    :doc "Keymap of the Yeah sidebar."
    "RET" #'yeah-sidebar-open-session
-@@ -244,6 +555,10 @@
+@@ -244,6 +555,14 @@
    (setq header-line-format
          (list (propertize "Yeah sessions" 'face 'mode-line-emphasis)
                "  "
-+              (yeah-sidebar--header-button "Обновить" #'yeah-sidebar-refresh)
++              (yeah-sidebar--header-button
++               (concat (or (yeah-touch--verb-icon 'refresh) "") "Обновить")
++               #'yeah-sidebar-refresh)
 +              " "
-+              (yeah-sidebar--header-button "Закрыть" #'yeah-sidebar-toggle)
++              (yeah-sidebar--header-button
++               (concat (or (yeah-touch--verb-icon 'close) "") "Закрыть")
++               #'yeah-sidebar-toggle)
 +              "  "
                (propertize "RET open · g · q"
                            'face 'shadow

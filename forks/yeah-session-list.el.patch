@@ -143,7 +143,7 @@
      map)
    "Keymap for `yeah-session-list-mode'.")
  
-@@ -142,6 +221,28 @@
+@@ -142,6 +221,32 @@
            tabulated-list-entries (mapcar #'yeah-session-list--entry sessions))
      (tabulated-list-init-header)
      (tabulated-list-print t)
@@ -159,11 +159,15 @@
 +      (setq header-line-format
 +            (append base
 +                    (list "  "
-+                          (yeah-touch--header-button "Обновить"
-+                                                     #'yeah-session-list-refresh)
++                          (yeah-touch--header-button
++                           (concat (or (yeah-touch--verb-icon 'refresh) "")
++                                   "Обновить")
++                           #'yeah-session-list-refresh)
 +                          " "
-+                          (yeah-touch--header-button "Закрыть"
-+                                                     #'yeah-session-list-close))
++                          (yeah-touch--header-button
++                           (concat (or (yeah-touch--verb-icon 'close) "")
++                                   "Закрыть")
++                           #'yeah-session-list-close))
 +                    (when (and (buffer-live-p yeah-session-list--origin)
 +                               (not (eq yeah-session-list--origin
 +                                        (current-buffer))))
@@ -172,7 +176,7 @@
      (when (null sessions)
        (goto-char (point-max))
        (insert (propertize
-@@ -154,9 +255,28 @@
+@@ -154,9 +259,28 @@
  The empty state promises `g refreshes'; this command is the promise
  kept."
    (interactive)
@@ -204,7 +208,7 @@
  
  ;;;###autoload
  (defun yeah-session-list-open (root &optional on-open)
-@@ -166,7 +286,12 @@
+@@ -166,7 +290,12 @@
    (unless (stringp root)
      (signal 'user-error (list "yeah-session-list-open: ROOT must be a string")))
    (let* ((buffer (get-buffer-create "*Yeah Sessions*"))
