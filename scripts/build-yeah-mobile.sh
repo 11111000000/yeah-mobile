@@ -7,10 +7,15 @@ BUILD="${YEAH_MOBILE_BUILD:-$HERE/build}"
 SRC="$BUILD/emacs"
 OUT="$HERE/artifacts"
 PAYLOAD="$HERE/payload/yeah-mobile"
-BT="${YEAH_MOBILE_BUILD_TOOLS:-$HOME/android-toolchain/android-14}"
-NDK="${YEAH_MOBILE_NDK:-$HOME/android-toolchain/android-ndk-r27c}"
-JAR="${YEAH_MOBILE_JAR:-$HOME/android-toolchain/android-36/android.jar}"
-CC="${YEAH_MOBILE_CC:-$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android22-clang}"
+# The flake devShell pins the toolchain (SDK_BUILD_TOOLS, ANDROID_NDK,
+# ANDROID_JAR, ANDROID_CC); the YEAH_MOBILE_* env overrides it; the
+# $HOME paths are the last resort of a bare shell.  Before this order
+# `nix develop -c' pinned nothing: the build used whatever sat in
+# $HOME/android-toolchain regardless of the flake.
+BT="${YEAH_MOBILE_BUILD_TOOLS:-${SDK_BUILD_TOOLS:-$HOME/android-toolchain/android-14}}"
+NDK="${YEAH_MOBILE_NDK:-${ANDROID_NDK:-$HOME/android-toolchain/android-ndk-r27c}}"
+JAR="${YEAH_MOBILE_JAR:-${ANDROID_JAR:-$HOME/android-toolchain/android-36/android.jar}}"
+CC="${YEAH_MOBILE_CC:-${ANDROID_CC:-$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android22-clang}}"
 LOGO="${YEAH_LOGO:-$HERE/branding/logo-stage.svg}"
 VER="${YEAH_MOBILE_VERSION:-v0.9}"
 STAGE="${YEAH_MOBILE_STAGE:-$BUILD/stage-$VER}"
@@ -61,6 +66,29 @@ if ! grep -q yeah-mobile-agent-presets "$SRC/java/org/gnu/emacs/EmacsApplication
 fi
 
 sed -i 's/package="org.gnu.emacs"/package="org.yeah.mobile"/; s/android:label="Emacs"/android:label="Yeah Mobile"/' \
+  "$SRC/java/AndroidManifest.xml.in"
+
+# The exec helpers (libloader.so, libexec1.so) link with an empty
+# LDFLAGS in exec/Makefile: the 16 KB flag reaches the ndk-build
+# modules through ndk_BUILD_SO_LDFLAGS but not this subdirectory, so
+# loader and exec1 ship with 4 KB segments and die on 16 KB devices
+# (Android 15+; the v0.69 audit).  The flag appended here rides
+# configure's @LDFLAGS@ whatever it carries.
+grep -q 'max-page-size' "$SRC/exec/Makefile.in" || \
+  sed -i 's|^LDFLAGS = @LDFLAGS@|LDFLAGS = @LDFLAGS@ -Wl,-z,max-page-size=16384|' \
+    "$SRC/exec/Makefile.in"
+
+# The versionCode is Emacs's (30), hard-coded in the manifest template:
+# every Yeah release rode the same code, so the phone could not tell
+# v0.9 from v0.69.  The release version maps onto a monotonic code
+# (major * 1000 + minor, so v0.70 is 70) that clears Emacs's 30 and
+# grows with every release.
+VER_CODE="$(printf '%s' "$VER" | sed 's/^v//' | awk -F. '{print $1 * 1000 + $2}')"
+if ! [ "$VER_CODE" -gt 30 ] 2>/dev/null; then
+  echo "ERROR: versionCode $VER_CODE from $VER does not clear Emacs's 30" >&2
+  exit 1
+fi
+sed -i "s|android:versionCode=\"[0-9]*\"|android:versionCode=\"$VER_CODE\"|" \
   "$SRC/java/AndroidManifest.xml.in"
 
 # Android backup: only the person's settings ride in the cloud backup
@@ -266,7 +294,11 @@ printf ';;; version.el --- the build and the agent stamps -*- lexical-binding: t
   find . -type f ! -name MANIFEST.sha256 -print0 | sort -z \
     | xargs -0 sha256sum > MANIFEST.sha256 )
 zip -qr "$OUT/yeah-mobile-$VER-arm64.apk" . -x resources.arsc -x assets/directory-tree && zip -q0 "$OUT/yeah-mobile-$VER-arm64.apk" resources.arsc assets/directory-tree >/dev/null
-"$BT/zipalign" -f 4 "$OUT/yeah-mobile-$VER-arm64.apk" "$OUT/aligned.apk"
+# -P 16: uncompressed .so pages align to 16 KB, the requirement of
+# 16 KB-page devices (Android 15+); the 4 keeps resources.arsc at its
+# stock alignment.  The libs ride compressed today (extractNativeLibs
+# = true), so -P guards the road to extractNativeLibs=false.
+"$BT/zipalign" -f -P 16 4 "$OUT/yeah-mobile-$VER-arm64.apk" "$OUT/aligned.apk"
 "$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass "pass:$KEYPASS" --out "$OUT/yeah-mobile-$VER-arm64.apk" "$OUT/aligned.apk" >/dev/null
 "$BT/apksigner" verify "$OUT/yeah-mobile-$VER-arm64.apk" >/dev/null
 # The intermediate of the sign step does not answer any claim: leaving
@@ -297,5 +329,8 @@ python3 "$HERE/scripts/check-boot-preloader.py" "$OUT/yeah-mobile-$VER-arm64.apk
 
 echo "== 5.6 generated init: bootstrap пишет читаемый init.el =="
 python3 "$HERE/scripts/check-generated-init.py" --apk "$OUT/yeah-mobile-$VER-arm64.apk"
+
+echo "== 5.7 install readiness: подпись, 16 KB, exported, versionCode =="
+python3 "$HERE/scripts/check-install-readiness.py" "$OUT/yeah-mobile-$VER-arm64.apk"
 
 echo "OK: $OUT/yeah-mobile-$VER-arm64.apk"
