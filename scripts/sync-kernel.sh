@@ -48,7 +48,8 @@ yeah-settings.el
 yeah-scroll.el
 yeah-splash.el
 yeah-touch.el
-yeah-update.el'
+yeah-update.el
+yeah-i18n-ru-mobile.el'
 
 list_has() {
   printf '%s\n' "$1" | grep -Fxq -- "$2"
