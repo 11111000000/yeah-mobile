@@ -9,6 +9,30 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.75 — 2026-12-29
+
+- The agent opens again: the service placement starts its child through
+  the launcher the port ships (kernel wave i307 — no more
+  `/proc/self/exe`), and the clean child now loads its model init — the
+  payload's `gptel` load-path, `gptel`, `gptel-openai` and `yeah-gptel`,
+  then `settings.el` — so it binds its socket instead of dying on
+  `(require 'gptel-openai)` and leaving the phone with «no service on
+  …sock». If the service still cannot start, the Agent falls back to the
+  attached placement instead of returning to the splash with the error.
+- Header buttons answer the finger and the stylus: the button keymap
+  binds the raw `touchscreen-begin`/`touchscreen-end` events directly
+  (the press records, the release runs the command only for the same
+  touch on the same button within the click fuzz), so the doctor's
+  Refresh/Tests/Font, Back and the cross respond again; the mouse road
+  stays for a mouse.
+- One button is one highlight: every header button carries its own
+  `mouse-face` specification, so a stylus hover lights the one button
+  under the nib instead of the whole concatenated strip.
+- The kernel rides the main through wave i307 (the service child
+  program, the extension contract v1, Emacs 31.1 with xwidgets).
+- Installs as a regular update over v0.70+ — the key and the sessions
+  stay.
+
 ## v0.74 — 2026-12-29
 
 - The agent runs in a separate process by default: the app opens the
