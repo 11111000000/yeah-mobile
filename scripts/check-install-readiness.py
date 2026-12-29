@@ -14,10 +14,20 @@ Checks (each printed as PASS or FAIL):
   manifest-sdk      minSdkVersion and targetSdkVersion are declared
   version-code      versionCode is a positive integer (with
                     --previous-apk: strictly greater than the previous)
+  cert              the v2 signer certificate reads out as a SHA-256
+                    fingerprint (with --previous-apk: unchanged, unless
+                    --allow-cert-rotation names a deliberate rotation)
+  abi               lib/arm64-v8a entries exist
+  arsc              resources.arsc is stored (uncompressed) and its
+                    data is 4-byte aligned (Android 11+ install rule)
+  zip64             no zip64 extra fields / EOCD64 (installer refuses)
+  native-libs       extractNativeLibs=false demands stored, 16 KB
+                    zip-aligned libs; true extracts at install
 
 Exit 0 only when every check passes; the build refuses otherwise.
 """
 import argparse
+import hashlib
 import struct
 import sys
 import zipfile
@@ -154,10 +164,58 @@ def read_vc(path):
         return manifest.get("versionCode")
 
 
+def _seq(buf, pos):
+    """One length-prefixed block of the v2 signing scheme."""
+    (ln,) = struct.unpack_from("<I", buf, pos)
+    return buf[pos + 4:pos + 4 + ln], pos + 4 + ln
+
+
+def cert_fingerprint(data):
+    """SHA-256 of the first signer certificate in the v2 block.
+
+    The v2 block value is a length-prefixed sequence of signers; each
+    signer starts with its signed-data, which starts with the digests
+    sequence and then the certificates sequence.  The fingerprint is
+    the one apksigner --print-certs names, read here without java.
+    """
+    eocd = data.rfind(b"PK\x05\x06")
+    cd_off = struct.unpack_from("<I", data, eocd + 16)[0]
+    if data[cd_off - 16:cd_off] != b"APK Sig Block 42":
+        return None
+    size = struct.unpack_from("<Q", data, cd_off - 24)[0]
+    pos, end = cd_off - size - 8 + 8, cd_off - 24
+    while pos < end:
+        (ln,) = struct.unpack_from("<Q", data, pos)
+        pos += 8
+        (bid,) = struct.unpack_from("<I", data, pos)
+        val = data[pos + 4:pos + ln]
+        pos += ln
+        if bid != 0x7109871A:  # v2 only; v3 repeats the same cert
+            continue
+        signers, _ = _seq(val, 0)
+        signer, _ = _seq(signers, 0)
+        signed_data, _ = _seq(signer, 0)
+        _digests, p = _seq(signed_data, 0)
+        certs, _ = _seq(signed_data, p)
+        cert, _ = _seq(certs, 0)
+        return hashlib.sha256(cert).hexdigest()
+    return None
+
+
+def previous_cert(path):
+    with open(path, "rb") as f:
+        return cert_fingerprint(f.read())
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("apk")
-    ap.add_argument("--previous-apk", help="older APK; versionCode must grow")
+    ap.add_argument("--previous-apk",
+                    help="older APK; versionCode must grow and the "
+                         "signing certificate must stay the same")
+    ap.add_argument("--allow-cert-rotation", action="store_true",
+                    help="accept a different signing certificate than "
+                         "--previous-apk (a deliberate rotation only)")
     args = ap.parse_args()
 
     data = open(args.apk, "rb").read()
@@ -172,6 +230,47 @@ def main():
                 rc |= ok(f"signing {scheme} present ({sig[scheme]} bytes)")
             else:
                 rc |= fail(f"signing {scheme} missing from the APK Signing Block")
+
+        # --- the certificate the phones already trust
+        fp = cert_fingerprint(data)
+        if fp:
+            rc |= ok(f"signing cert sha256={fp}")
+        else:
+            rc |= fail("no signer certificate found in the v2 signing block")
+
+        # --- zip layout the Android installer reads
+        names = z.namelist()
+        if any(n.startswith("lib/arm64-v8a/") for n in names):
+            rc |= ok("lib/arm64-v8a present (the ABI this distribution ships)")
+        else:
+            rc |= fail("no lib/arm64-v8a entries — the APK answers no arm64 phone")
+        arsc = z.getinfo("resources.arsc") if "resources.arsc" in names else None
+        if arsc is None:
+            rc |= fail("resources.arsc missing from the APK")
+        elif arsc.compress_type != zipfile.ZIP_STORED:
+            rc |= fail("resources.arsc is compressed — Android 11+ refuses "
+                       "a compressed resources.arsc at install")
+        else:
+            # the local header precedes the name+extra fields
+            (nlen, xlen) = struct.unpack_from("<HH", data, arsc.header_offset + 26)
+            doff = arsc.header_offset + 30 + nlen + xlen
+            if doff % 4 == 0:
+                rc |= ok("resources.arsc stored and 4-byte aligned")
+            else:
+                rc |= fail(f"resources.arsc data at offset {doff} is not 4-byte aligned")
+        def zip64_extra(extra):
+            p = 0
+            while p + 4 <= len(extra):
+                hid, hsz = struct.unpack_from("<HH", extra, p)
+                if hid == 0x0001:
+                    return True
+                p += 4 + hsz
+            return False
+        if any(zip64_extra(i.extra) for i in z.infolist()) \
+           or b"PK\x06\x06" in data[-1024:]:
+            rc |= fail("zip64 entries — the Android installer reads no zip64")
+        else:
+            rc |= ok("no zip64 entries")
 
         # --- ELF alignment of every 64-bit native library
         bad = []
@@ -202,6 +301,34 @@ def main():
             rc |= fail("android:exported missing on " + ", ".join(no_export))
         else:
             rc |= ok(f"all {len(comps)} components carry android:exported")
+        # --- extractNativeLibs agrees with how the libs ride.  false
+        # means the loader maps the libs straight from the APK: every
+        # lib must then be stored and 16 KB-aligned inside the zip.
+        mdata = z.read("AndroidManifest.xml")
+        app = next((a for n, a in manifest_elements(mdata, string_pool(mdata))
+                    if n == "application"), {})
+        enl = app.get("extractNativeLibs", True)
+        libs = [i for i in z.infolist()
+                if i.filename.startswith("lib/") and i.filename.endswith(".so")]
+        if enl is False:
+            problems = []
+            for i in libs:
+                if i.compress_type != zipfile.ZIP_STORED:
+                    problems.append(f"{i.filename} compressed")
+                    continue
+                (nlen, xlen) = struct.unpack_from("<HH", data, i.header_offset + 26)
+                doff = i.header_offset + 30 + nlen + xlen
+                if doff % 16384 != 0:
+                    problems.append(f"{i.filename}@{doff}")
+            if problems:
+                rc |= fail("extractNativeLibs=false requires stored, 16 KB-aligned "
+                           "libs: " + ", ".join(problems[:4]))
+            else:
+                rc |= ok(f"extractNativeLibs=false, {len(libs)} libs stored and "
+                         "page-aligned in the zip")
+        else:
+            rc |= ok("extractNativeLibs=true (libs extracted at install)")
+
         if "minSdkVersion" in uses_sdk and "targetSdkVersion" in uses_sdk:
             rc |= ok(f"minSdk={uses_sdk['minSdkVersion']} "
                      f"targetSdk={uses_sdk['targetSdkVersion']}")
@@ -221,6 +348,17 @@ def main():
             rc |= ok(f"versionCode {vc} > previous {prev}")
         else:
             rc |= fail(f"versionCode {vc!r} must exceed previous {prev!r}")
+        prev_fp = previous_cert(args.previous_apk)
+        if fp and prev_fp and fp == prev_fp:
+            rc |= ok("signing certificate unchanged — installed phones can update")
+        elif args.allow_cert_rotation:
+            rc |= ok(f"certificate rotation accepted explicitly "
+                     f"({prev_fp} -> {fp})")
+        else:
+            rc |= fail(f"signing certificate changed ({prev_fp} -> {fp}): "
+                       "every installed phone would refuse the update "
+                       "(signature mismatch).  A deliberate rotation needs "
+                       "--allow-cert-rotation and an uninstall-first notice.")
 
     sys.exit(rc)
 

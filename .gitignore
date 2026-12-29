@@ -4,3 +4,5 @@ artifacts/
 keystore/
 /current.apk
 scripts/current.apk
+__pycache__/
+*~
