@@ -654,6 +654,18 @@ The tree is a map, not a task: read the files it names.
 (require 'gptel-openai)
 (require 'yeah-gptel)
 (load (expand-file-name \"yeah-mobile/settings.el\" user-emacs-directory) nil t)
+(require 'yeah-accounts)
+(let ((provider
+       (and (boundp 'yeah-mobile-provider-id)
+            (cond ((symbolp yeah-mobile-provider-id)
+                   (symbol-name yeah-mobile-provider-id))
+                  ((stringp yeah-mobile-provider-id)
+                   yeah-mobile-provider-id)))))
+  (when (and provider
+             (boundp 'gptel-api-key)
+             (stringp gptel-api-key)
+             (not (string-empty-p gptel-api-key)))
+    (setenv (yeah-accounts-key-env-name provider) gptel-api-key)))
 "
   "The init file the clean service Emacs loads.
 The service child is started with -Q --batch and reads only this
@@ -674,8 +686,10 @@ The file is `service-init.el' beside settings.el: it puts the
 payload's yeah/gptel/compat/transient/nerd-icons on the load-path,
 requires gptel, requires yeah-gptel (so the ACP server's default
 transport exists), and then loads settings.el for the backend and
-the key.  The UI process owns the file's content; the child reads
-it at every start."
+the key.  The selected provider and the key are then carried one way
+into the matching `YEAH_ACP_ACCOUNT_<ID>_KEY` environment variable;
+the value is never printed.  The UI process owns the file's content;
+the child reads it at every start."
   (let ((file (expand-file-name "service-init.el"
                                 (yeah-product--service-home))))
     (with-temp-file file

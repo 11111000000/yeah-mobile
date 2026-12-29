@@ -151,7 +151,7 @@
  
  (defun yeah-product-refresh ()
    "Refresh the current Yeah session buffer."
-@@ -565,6 +636,78 @@
+@@ -565,6 +636,92 @@
  " tree)
                ""))))
  
@@ -173,6 +173,18 @@
 +(require 'gptel-openai)
 +(require 'yeah-gptel)
 +(load (expand-file-name \"yeah-mobile/settings.el\" user-emacs-directory) nil t)
++(require 'yeah-accounts)
++(let ((provider
++       (and (boundp 'yeah-mobile-provider-id)
++            (cond ((symbolp yeah-mobile-provider-id)
++                   (symbol-name yeah-mobile-provider-id))
++                  ((stringp yeah-mobile-provider-id)
++                   yeah-mobile-provider-id)))))
++  (when (and provider
++             (boundp 'gptel-api-key)
++             (stringp gptel-api-key)
++             (not (string-empty-p gptel-api-key)))
++    (setenv (yeah-accounts-key-env-name provider) gptel-api-key)))
 +"
 +  "The init file the clean service Emacs loads.
 +The service child is started with -Q --batch and reads only this
@@ -193,8 +205,10 @@
 +payload's yeah/gptel/compat/transient/nerd-icons on the load-path,
 +requires gptel, requires yeah-gptel (so the ACP server's default
 +transport exists), and then loads settings.el for the backend and
-+the key.  The UI process owns the file's content; the child reads
-+it at every start."
++the key.  The selected provider and the key are then carried one way
++into the matching `YEAH_ACP_ACCOUNT_<ID>_KEY` environment variable;
++the value is never printed.  The UI process owns the file's content;
++the child reads it at every start."
 +  (let ((file (expand-file-name "service-init.el"
 +                                (yeah-product--service-home))))
 +    (with-temp-file file
@@ -230,7 +244,7 @@
  (defun yeah-product-open (&optional project-root transport answerer budget nudges frozen profile session-id compose)
    "Open or create an interactive Yeah session for PROJECT-ROOT with BUDGET.
  TRANSPORT and ANSWERER are optional kernel inputs used by tests and callers;
-@@ -577,7 +720,23 @@
+@@ -577,7 +734,23 @@
  COMPOSE, when non-nil, opens the composer of the session whatever its age:
  the gesture that picked the session -- the pick in the sidebar -- asked for
  input, and the input is what opens."
@@ -255,7 +269,7 @@
           (existing (yeah-product--live-session-buffer session-id)))
      (if (buffer-live-p existing)
          ;; The session is already open: its journal is the session's
-@@ -590,9 +749,11 @@
+@@ -590,9 +763,11 @@
              (yeah-product-render existing)
              (yeah-sidebar-note-current (plist-get open-session :project)
                                         (plist-get open-session :id))
@@ -268,7 +282,7 @@
            existing)
        (let* ((nudges (or nudges yeah-turn-default-max-nudges))
               (session-root (yeah-product-session-root root))
-@@ -644,22 +805,34 @@
+@@ -644,22 +819,34 @@
                               (when (buffer-live-p (yeah-journal-buffer journal))
                                 (with-current-buffer
                                     (yeah-journal-buffer journal)
@@ -309,7 +323,7 @@
  
  (defun yeah-product--fresh-session-p (session)
    "Return non-nil when SESSION has no person message yet."
-@@ -765,5 +938,10 @@
+@@ -765,5 +952,10 @@
    (interactive)
    (yeah-doctor-ui-open))
  
