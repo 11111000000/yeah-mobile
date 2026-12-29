@@ -9,6 +9,29 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.76 — 2026-12-29
+
+- The agent in a separate process reaches its turn from the phone
+  (wave F, stages 2–3): the service placement is the Android default,
+  the child starts through the port's launcher (kernel wave i307) and
+  loads its model init, and its sockets now live under the app's files
+  directory (`HOME/.local/share/yeah/run`, kernel wave i309) instead of
+  the cache Android may clear. The composer sends `session/prompt`,
+  steering sends `session/steer`, Stop sends `session/cancel`; the
+  child's permission question opens the UI's approval view and the
+  person's answer returns; a running service turn shows Stop in the
+  toolbar and the header strip, and the composer opens for a service-ui
+  journal.
+- The kernel rides v0.22.0 (waves i305–i309): xwidgets in the default
+  Emacs, the public extension contract v1, the service child program,
+  keyless local accounts with structured provider failure classes, and
+  the Android sockets under `files/`.
+- The forward button follows a back step: the toolbar buttons and the
+  edge swipe bind `last-command` around winner, so forward answers
+  after back instead of «Previous command was not a winner-undo».
+- Installs as a regular update over v0.70+ — the key and the sessions
+  stay.
+
 ## v0.75 — 2026-12-29
 
 - The agent opens again: the service placement starts its child through
