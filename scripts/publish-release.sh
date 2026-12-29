@@ -46,12 +46,31 @@ SHORT=$(git rev-parse --short "$COMMIT")
 # The certificate fingerprint lets a person tell «the key changed»
 # from «the download broke»: the v0.69 Android 17 refusal looked
 # identical for both, and only this line answers which one it was.
-BT="${YEAH_MOBILE_BUILD_TOOLS:-${SDK_BUILD_TOOLS:-$HOME/android-toolchain/android-14}}"
+# The tool bar of the release is the same one the build rode: the
+# 16 KB zipalign and the apksigner live in android-15, and the
+# android-14 fallback carries neither the flag nor a java on PATH.
+BT="${YEAH_MOBILE_BUILD_TOOLS:-${SDK_BUILD_TOOLS:-$HOME/android-toolchain/android-15}}"
 CERT_FP=$("$BT/apksigner" verify --print-certs "$APK" 2>/dev/null \
-          | grep -m1 "SHA-256 digest" | sed 's/.*: //' || echo "unavailable")
+          | grep -m1 "SHA-256 digest" | sed 's/.*: //')
+# apksigner needs a java; outside `nix develop` there is none, and
+# the notes then read «unavailable» while the key is in the APK.
+# The v1 signature of a minSdk-22 build carries the certificate as
+# a PKCS#7 blob: openssl reads the same fingerprint with no java.
+if [ -z "$CERT_FP" ]; then
+  CERT_FP=$(python3 -c "
+import zipfile,sys,glob
+z=zipfile.ZipFile('$APK')
+n=[x for x in z.namelist() if x.startswith('META-INF/') and x.endswith('.RSA')]
+sys.stdout.buffer.write(z.read(n[0]) if n else b'')
+" 2>/dev/null \
+            | openssl pkcs7 -inform DER -print_certs 2>/dev/null \
+            | openssl x509 -noout -fingerprint -sha256 2>/dev/null \
+            | sed 's/.*Fingerprint=//; s/://g' | tr 'A-F' 'a-f')
+fi
+[ -n "$CERT_FP" ] || CERT_FP="unavailable"
 SDK_INFO=$("$BT/aapt" dump badging "$APK" 2>/dev/null \
            | grep -E "^sdkVersion|^targetSdkVersion" \
-           | sed "s/^sdkVersion:'\([0-9]*\)'/minSdk: \1/; s/^targetSdkVersion:'\([0-9]*\)'/targetSdk: \1" \
+           | sed "s/^sdkVersion:'\([0-9]*\)'/minSdk: \1/; s/^targetSdkVersion:'\([0-9]*\)'/targetSdk: \1/" \
            | tr '\n' ' ' || echo "")
 
 NOTES=$(cat <<NOTE
