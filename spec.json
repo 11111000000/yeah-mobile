@@ -1216,7 +1216,7 @@
     },
     {
       "id": "the-service-child-loads-the-model-init",
-      "text": "yeah-product--service-init-file writes service-init.el that puts the payload's yeah/gptel/compat/transient/nerd-icons on the clean service child's load-path, requires gptel, gptel-openai and yeah-gptel, and then loads settings.el; a clean Emacs started with -Q --batch on that init alone ends with a live gptel-backend, the model from settings.el and yeah-gptel-request fbound, so the child no longer dies on settings.el (the other half of the phone's no service on socket of 2026-12-30), and yeah-product-open falls back to the attached placement when the service cannot start",
+      "text": "yeah-product--service-init-file writes service-init.el that puts the payload's yeah/gptel/compat/transient/nerd-icons on the clean service child's load-path, requires gptel, gptel-openai and yeah-gptel, loads settings.el, and carries the selected provider's key one way into YEAH_ACP_ACCOUNT_<ID>_KEY; a clean Emacs started with -Q --batch on that init alone ends with a live gptel-backend, the model from settings.el, yeah-gptel-request fbound and the mapped key environment, so the child no longer dies on settings.el, and yeah-product-open falls back to the attached placement when the service cannot start",
       "scope": [ "payload/yeah-mobile/yeah/", "tests/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
@@ -1334,6 +1334,35 @@
       "falsifier": "a service-ui run has no Stop in the toolbar or the strip, ask / steer / cancel do not reach the child's session methods, or the child's permission question never reaches the UI prompter or its answer never returns",
       "register": "fact",
       "control": "sed -i \"s/(and (derived-mode-p 'yeah-service-ui-mode)/(and nil (derived-mode-p 'yeah-service-ui-mode)/\" payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-phone-reads-the-free-ai-method-snapshot",
+      "text": "The phone bundles the generated yeah-free-ai method snapshot and the existing splash/settings wizard shows the free, trial and local methods first, saves a local or anonymous method without a key, writes a keyed method's key only into settings.el, and keeps the static paid presets available; the clean service child then maps the selected key one way into YEAH_ACP_ACCOUNT_<ID>_KEY.",
+      "scope": [
+        "payload/yeah-mobile/yeah/",
+        "scripts/check-free-ai-methods.sh",
+        "scripts/check-free-ai-methods.el",
+        "scripts/sync-free-ai-methods.sh",
+        "tests/check-service-init-carries-gptel.el"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "./scripts/check-free-ai-methods.sh"
+        }
+      ],
+      "falsifier": "The existing wizard hides the bundled methods behind the static presets, asks a local or anonymous method for a key, writes a local key line, or fails to carry a keyed method's key into settings.el and the service child's accounts environment.",
+      "register": "fact",
+      "control": "sed -i 's/(presets (yeah-splash--wizard-all-presets))/(presets yeah-splash--wizard-presets)/' payload/yeah-mobile/yeah/yeah-splash.el",
       "catches": null,
       "control_twin": null,
       "waiver": null

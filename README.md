@@ -14,6 +14,13 @@
   шагом идёт splash-гейт `scripts/check-splash.py`: логотип, описание и
   версия обязаны быть в APK, иначе сборка падает. Требование зафиксировано
   утверждением `splash-gate-bites` в `spec.json` (math-coding, `mathc run`).
+- **Мастер методов:** телефон читает сгенерированный снимок
+  `payload/yeah-mobile/yeah/free-ai-methods.json`: бесплатные, пробные и
+  локальные методы идут первыми, статические платные пресеты — после
+  них.  Ключ остаётся в `settings.el`, а чистый сервисный Emacs получает
+  его односторонним преобразованием в `YEAH_ACP_ACCOUNT_<ID>_KEY`.
+  Снимок сверяется с `yeah-free-ai` командой
+  `YEAH_FREE_AI_ROOT=../yeah-free-ai ./scripts/sync-free-ai-methods.sh --check`.
 - **Релизы:** каждый билд выходит как GitHub Release — сырые ссылки
   `raw/main/artifacts` GitHub не считает, а у релизного ассета живёт
   `download_count`. Поток: собрать → закоммитить артефакт и запушить →

@@ -43,6 +43,7 @@ f89373c3a0cb07d292c06de2302e67d480435a9716deb710eac7e550cb0cbc73  ./nerd-icons/d
 6265f0a1a46cbaaf0b08d9075115d2d25c2142a42edbbc78185809bf43d34f14  ./nerd-icons/nerd-icons.el
 979203122e866eb56c61c550f99784f52b8e35c5fba0b9790af8a0909798daf8  ./settings-template.el
 e138f3d45f6638b7090db93b95d97dc36bd3ea6a4f7316c877c25397bd66760c  ./transient/transient.el
+6efab793df9f8f779234f592a71b42ca841cdbfeb0fb879fae4f9aa2c9af91ed  ./yeah/free-ai-methods.json
 747d1ac155552ea67b0b676f751c71057854a46b7681954e84df1a452effdb37  ./yeah/icons/yeah-agent.png
 6b8cdc393d6c01fb29e23f69a65fbfe70c9d1c23b67a44180c53ad1331564899  ./yeah/icons/yeah-ask.png
 9000e8aff8794bd482d67d9874d24ff4aaf4abad6d85b80dbbfe9734dfb34285  ./yeah/icons/yeah-back.png
@@ -103,7 +104,7 @@ f61b8bc1902f60dbad25037d10d59c46f66e8ebfce61d45240ad59ee043cac97  ./yeah/yeah-gi
 8f29799137671c0b6acc9691b0ba16e0e0ff979c46961be02fc2f4ce03859b2c  ./yeah/yeah-gptel-providers.el
 49cf8b87d4df57b07a90fc2b67f750d2135794f73b2bda04321df515a1cc0344  ./yeah/yeah-gptel.el
 5662b8119c4f3f6c5548c82e62ad05b4b4e180eed33f42a92b50f9d5d8ecf7a2  ./yeah/yeah-grants-ui.el
-3b3b6c77d41f76055713865cb239de1513654709a46011f033ebfd34be58f38a  ./yeah/yeah-i18n-ru-mobile.el
+259dcc531a3f17224df0bc9669ec1c7e8afe9f8f2011c05142c598cb570ae7b1  ./yeah/yeah-i18n-ru-mobile.el
 383e35fec864bda468da5613fc5eb5d27b1b67e4e138ea6a634ae6fed6021fc2  ./yeah/yeah-i18n-ru.el
 0bfb4d507b0793f67a92704001aec61d1ac261493531b4fb7dd0e7c23f2c2b06  ./yeah/yeah-i18n.el
 a030494bf34a90509b0f9b4438e82b5d0f39421b5b118c8fe957977d7a461d0c  ./yeah/yeah-input.el
@@ -130,7 +131,7 @@ c7e3b60cd8afe7dfefe49ac28314d0bd6adfd517a027cd121ddf1ebbea2e7e71  ./yeah/yeah-pr
 87991b2602061c7697a6d45aea8d65cc2f7a502d1175e4e8a0dbae8627984bc3  ./yeah/yeah-presentation.el
 6c10f7deb15a05db600ab9a76d081fa986a96051eee4e8469fffaabff8aa0b48  ./yeah/yeah-proc.el
 7b98adc2c15dd133ccd6f08e722fac2aae7c7c9b786779c3505a5d9fed93cd83  ./yeah/yeah-process.el
-5a5ae69860e43ab7bd770a5e0c5268317238df3ba5269cdb25350dda005f2869  ./yeah/yeah-product.el
+9ed38e582dd32cee83b485406b220a26cddea9aee6e390aef7bed8f252136a61  ./yeah/yeah-product.el
 15a4956083fe41ace1be5377e9990fd5603653c5dde4fb9f77eaf69d25350fb5  ./yeah/yeah-refactor.el
 6f324d7cb40160b85b762f6bd8aec5e5ebb6a9bcbbeee359c82a4fadffdf9d0e  ./yeah/yeah-result.el
 cca55cd9ef38c51a7a8ffa834df6cfe6dcfdbb21f80f12ee077da0c596d58349  ./yeah/yeah-risk.el
@@ -154,7 +155,7 @@ f5edd980e35219b155e8c894afffe785941ac86ee72a37c396f9f80b5c460cc0  ./yeah/yeah-se
 3ceb301a3d7ca2701961c8e3bdcde56b2c1ac94def2e02fbfcee6e966ed3a2dd  ./yeah/yeah-shell.el
 781c7401cc579e54529153b0c7b7d0aa2d86d303ea2479d3c485dae7263e9a16  ./yeah/yeah-sidebar.el
 b05fe55be9c560cb0ae9040777e9e5120bf5d814724168e851b8f8c1d1e75f60  ./yeah/yeah-skill.el
-20154517e1cb92cd74cda0a34b32105306a20ee876d7b75a5d7fe2c1233e9462  ./yeah/yeah-splash.el
+52f04aeca2b65f09a176fdbec93390111dc7628f688f9dc9152f0323ff51138e  ./yeah/yeah-splash.el
 3ca91ab65dc2e9103c4e54a45e05f68ee2c6739c3e98de1f21a92b365969e859  ./yeah/yeah-state-diagram.el
 0ecde0a651303cff1b3bd6c2298fcea4d05d6fd01faf8d0c784f3be3c70781b9  ./yeah/yeah-state.el
 ae180a81ce54d24ffa4798955ab1d7ab05357641ca781d39ec1ef8ab73e5ff1e  ./yeah/yeah-subagent.el

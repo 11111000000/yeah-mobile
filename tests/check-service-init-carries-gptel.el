@@ -51,8 +51,15 @@
         (dolist (pkg '("yeah" "gptel" "compat" "transient" "nerd-icons"))
           (make-symbolic-link (expand-file-name pkg payload)
                               (expand-file-name pkg lib) t))
-        (copy-file (expand-file-name "settings-template.el" payload)
-                   (expand-file-name "settings.el" mobile) t)
+        (let ((settings (expand-file-name "settings.el" mobile)))
+          (copy-file (expand-file-name "settings-template.el" payload)
+                     settings t)
+          (with-temp-buffer
+            (insert-file-contents settings)
+            (goto-char (point-max))
+            (insert "\n(setq gptel-api-key \"check-provider-key\")\n"
+                    "(setq yeah-mobile-provider-id 'groq)\n")
+            (write-region (point-min) (point-max) settings nil 'silent)))
         (let ((init (yeah-product--service-init-file)))
           (check-service-init--note
            (and (stringp init) (file-exists-p init))
@@ -67,7 +74,9 @@
                          "(princ (format \"%S\" (list"
                          " (and (boundp 'gptel-backend) (not (null gptel-backend)))"
                          " (fboundp 'yeah-gptel-request)"
-                         " (and (boundp 'gptel-model) gptel-model))))"))))
+                         " (and (boundp 'gptel-model) gptel-model)"
+                         " (equal (getenv \"YEAH_ACP_ACCOUNT_GROQ_KEY\") \"check-provider-key\")"
+                         "))))"))))
                   (with-current-buffer out
                     (princ (buffer-string))
                     (check-service-init--note
@@ -75,8 +84,8 @@
                      (format "the clean child exited %S: %s"
                              status (string-trim (buffer-string) "[ \t\n]+" "[ \t\n]+")))
                     (check-service-init--note
-                     (string-match-p "(t t glm-5.3-flash)" (buffer-string))
-                     (format "the clean child ended with %s, not (t t glm-5.3-flash)"
+                     (string-match-p "(t t glm-5.3-flash t)" (buffer-string))
+                     (format "the clean child ended with %s, not (t t glm-5.3-flash t)"
                              (string-trim (buffer-string) "[ \t\n]+" "[ \t\n]+")))))
               (kill-buffer out)))))
     (ignore-errors (delete-directory home t))))

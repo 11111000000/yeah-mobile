@@ -20,6 +20,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'json)
 (require 'yeah-i18n)
 (require 'yeah-update)
 (require 'yeah-settings)
@@ -517,16 +518,69 @@ the wizard replaces it whole.")
      :endpoint "/v1/chat/completions"
      :models "MiniMax-M2.5,MiniMax-M2")
     (ollama
-     :label (yeah-tr "Ollama (local)")
+     :label "Ollama (local)"
      :feature gptel-ollama
      :constructor gptel-make-ollama
      :host "localhost:11434"
      :endpoint "/api/chat"
      :models "llama3.2,qwen2.5"
+     :access "local"
+     :auth "none"
+     :tier "free"
      :key-required nil))
   "The dialects the wizard offers, with their defaults.
 The kinds are the ones the pinned gptel constructs; the defaults are
 the host, endpoint and models of the account the app ships for.")
+
+(defun yeah-splash--free-ai-methods ()
+  "Return the generated legal free-method presets for the wizard.
+The snapshot is supplied by yeah-free-ai; a phone without the snapshot
+falls back to the paid presets and the local Ollama preset above."
+  (let ((file (expand-file-name "lib/yeah/free-ai-methods.json"
+                                yeah-mobile-home)))
+    (when (file-readable-p file)
+      (condition-case nil
+          (let* ((data (json-parse-string
+                        (with-temp-buffer
+                          (insert-file-contents file)
+                          (buffer-string))
+                        :object-type 'plist
+                        :array-type 'list
+                        :null-object nil
+                        :false-object nil))
+                 (methods (plist-get data :methods)))
+            (mapcar
+             (lambda (entry)
+               (let ((auth (plist-get entry :auth)))
+                 (list (intern (plist-get entry :id))
+                       :id (plist-get entry :id)
+                       :label (plist-get entry :name)
+                       :feature (intern (plist-get entry :feature))
+                       :constructor (intern (plist-get entry :constructor))
+                       :host (plist-get entry :host)
+                       :endpoint (plist-get entry :endpoint)
+                       :models (plist-get entry :models)
+                       :key-required (not (equal auth "none"))
+                       :free-ai t
+                       :access (plist-get entry :access)
+                       :auth auth
+                       :tier (plist-get entry :tier)
+                       :setup (plist-get entry :setup))))
+             methods))
+        (error nil)))))
+
+(defun yeah-splash--wizard-free-preset-p (preset)
+  "Return non-nil when PRESET came from the bundled method snapshot."
+  (plist-get (cdr preset) :free-ai))
+
+(defun yeah-splash--wizard-all-presets ()
+  "Return free presets first, then static presets not already present."
+  (let* ((free (yeah-splash--free-ai-methods))
+         (kinds (mapcar #'car free)))
+    (append free
+            (cl-remove-if
+             (lambda (preset) (member (car preset) kinds))
+             yeah-splash--wizard-presets))))
 
 (defvar yeah-splash--wizard-fields nil
   "The fields of the wizard buffer, as (NAME . (BEGIN . END)).
@@ -546,9 +600,25 @@ dead origin falls back to the splash.")
 
 (defun yeah-splash--wizard-preset ()
   "Return the preset plist of the chosen kind, or the first one."
-  (or (cl-find yeah-splash--wizard-kind yeah-splash--wizard-presets
+  (or (cl-find yeah-splash--wizard-kind (yeah-splash--wizard-all-presets)
                :key #'car)
-    (car yeah-splash--wizard-presets)))
+    (car (yeah-splash--wizard-all-presets))))
+
+(defun yeah-splash--wizard-tier-label (preset)
+  "Return the translated tier label of PRESET, or nil."
+  (pcase (plist-get preset :tier)
+    ("free" (yeah-tr "free"))
+    ("trial" (yeah-tr "trial"))
+    ("experimental" (yeah-tr "experimental"))
+    (_ nil)))
+
+(defun yeah-splash--wizard-provider-label (preset)
+  "Return the visible label of one provider PRESET."
+  (let ((label (plist-get preset :label))
+        (tier (yeah-splash--wizard-tier-label preset)))
+    (if (and (stringp tier) (not (string-empty-p tier)))
+        (concat label " — " tier)
+      label)))
 
 (defun yeah-splash--wizard-return ()
   "Hand the screen back to the buffer the wizard was opened over.
@@ -598,12 +668,38 @@ the echo area said «провайдер записан» (the walk of 2026-12-27
                         'face '(:height 1.6 :weight bold)
                         'read-only t 'front-sticky t))
     (insert (yeah-tr "Choose the API provider:\n\n"))
-    (dolist (preset yeah-splash--wizard-presets)
-      (yeah-splash--insert-button
-       (format "  %s  " (plist-get (cdr preset) :label))
-       (lambda () (yeah-splash--wizard-form (car preset)))
-       t)
-      (insert "\n\n"))
+    (let* ((presets (yeah-splash--wizard-all-presets))
+           (free (cl-remove-if-not
+                  (lambda (preset)
+                    (yeah-splash--wizard-free-preset-p preset))
+                  presets))
+           (paid (cl-remove-if
+                  (lambda (preset)
+                    (yeah-splash--wizard-free-preset-p preset))
+                  presets)))
+      (when free
+        (insert (propertize (yeah-tr "Legal free and trial methods\n\n")
+                            'face '(:weight bold)
+                            'read-only t 'front-sticky t))
+        (dolist (preset free)
+          (yeah-splash--insert-button
+           (format "  %s  "
+                   (yeah-splash--wizard-provider-label (cdr preset)))
+           (lambda () (yeah-splash--wizard-form (car preset)))
+           t)
+          (insert "\n\n")))
+      (when paid
+        (when free
+          (insert (propertize (yeah-tr "Paid providers\n\n")
+                              'face '(:weight bold)
+                              'read-only t 'front-sticky t)))
+        (dolist (preset paid)
+          (yeah-splash--insert-button
+           (format "  %s  "
+                   (yeah-splash--wizard-provider-label (cdr preset)))
+           (lambda () (yeah-splash--wizard-form (car preset)))
+           t)
+          (insert "\n\n"))))
     (insert (yeah-tr "The wizard writes the choice into settings.el: host, endpoint,\n"))
     (insert (yeah-tr "models and key -- code you can read.\n")))
   (setq buffer-read-only t))
@@ -639,10 +735,12 @@ fence answers as (BEGIN . END)."
   (interactive)
   (setq yeah-splash--wizard-kind kind
         yeah-splash--wizard-fields nil)
-  (let ((preset (cdr (yeah-splash--wizard-preset)))
-        (key (and (boundp 'gptel-api-key)
-                  (stringp gptel-api-key)
-                  gptel-api-key)))
+  (let* ((preset (cdr (yeah-splash--wizard-preset)))
+         (key-required
+          (not (equal "none" (plist-get preset :auth))))
+         (key (and (boundp 'gptel-api-key)
+                   (stringp gptel-api-key)
+                   gptel-api-key)))
     (switch-to-buffer (get-buffer-create "*Yeah мастер*"))
     ;; The road home lives in the header line: the form is long, a
     ;; back button at the bottom sat below the fold, and a person who
@@ -668,8 +766,12 @@ fence answers as (BEGIN . END)."
                            (yeah-tr "Models (comma-separated)")
                            (plist-get preset :models)))
             yeah-splash--wizard-fields)
-      (push (cons :key (yeah-splash--wizard-field (yeah-tr "Key") key))
-            yeah-splash--wizard-fields)
+      (if key-required
+          (push (cons :key (yeah-splash--wizard-field (yeah-tr "Key") key))
+                yeah-splash--wizard-fields)
+        (insert (propertize (yeah-tr "No API key is required.\n\n")
+                            'face '(:height 0.9)
+                            'read-only t)))
       (yeah-splash--insert-button (yeah-tr "  Save  ")
                                   #'yeah-splash--wizard-save t)
       (insert "\n\n")
@@ -686,9 +788,11 @@ fence answers as (BEGIN . END)."
 (defun yeah-splash--wizard-read (name)
   "Return the trimmed text of the wizard field NAME."
   (let ((fence (cdr (assq name yeah-splash--wizard-fields))))
-    (string-trim
-     (buffer-substring-no-properties (car fence) (cdr fence))
-     "[ \t\n\r]+\"'`" "[ \t\n\r]+\"'`")))
+    (if fence
+        (string-trim
+         (buffer-substring-no-properties (car fence) (cdr fence))
+         "[ \t\n\r]+\"'`" "[ \t\n\r]+\"'`")
+      "")))
 
 (defun yeah-splash--wizard-block (preset host endpoint models)
   "Return the settings.el block the wizard writes.
@@ -696,15 +800,24 @@ HOST, ENDPOINT and MODELS are the person's values; the key travels
 as the variable `gptel-api-key', which the wizard writes before the
 block.  The block is code a person reads, and the wizard replaces it
 whole on the next run."
-  (format "%s\n(require '%s)\n(setq gptel-backend\n      (%s \"yeah-mobile\"\n        :host %S\n        :endpoint %S\n        :key (if (boundp 'gptel-api-key) gptel-api-key \"\")\n        :models '(%s)\n        :stream t))\n(setq gptel-model '%s)\n%s\n"
+  (let* ((local (equal "local" (plist-get preset :access)))
+         (auth-none (equal "none" (plist-get preset :auth)))
+         (protocol (if local "http" "https"))
+         (key-form (if auth-none
+                       "nil"
+                     "(if (boundp 'gptel-api-key) gptel-api-key \"\")"))
+         (provider-id (or (plist-get preset :id)
+                          yeah-splash--wizard-kind))
+         (model-list (mapconcat #'identity
+                                (split-string models "," t "[ \t]+") " "))
+         (first-model (car (split-string models "," t "[ \t]+"))))
+    (format "%s\n(require '%s)\n(setq yeah-mobile-provider-id '%s)\n(setq gptel-backend\n      (%s \"yeah-mobile\"\n        :host %S\n        :endpoint %S\n        :protocol %S\n        :key %s\n        :models '(%s)\n        :stream t))\n(setq gptel-model '%s)\n%s\n"
           yeah-splash--wizard-begin
           (plist-get preset :feature)
+          provider-id
           (plist-get preset :constructor)
-          host endpoint
-          (mapconcat #'identity
-                     (split-string models "," t "[ \t]+") " ")
-          (car (split-string models "," t "[ \t]+"))
-          yeah-splash--wizard-end))
+          host endpoint protocol key-form model-list first-model
+          yeah-splash--wizard-end)))
 
 (defun yeah-splash--settings-replace-block (content block)
   "Return CONTENT with the wizard block replaced by BLOCK.
@@ -727,6 +840,7 @@ not load is an error named, never a pretend success."
   (interactive)
   (let* ((preset (cdr (yeah-splash--wizard-preset)))
          (key-required (plist-get preset :key-required))
+         (auth-none (equal "none" (plist-get preset :auth)))
          (key (yeah-splash--wizard-read :key))
          (host (yeah-splash--wizard-read :host))
          (endpoint (yeah-splash--wizard-read :endpoint))
@@ -753,13 +867,18 @@ not load is an error named, never a pretend success."
                                 "lib/settings-template.el" yeah-mobile-home))
                               (buffer-string))
                           "")))
-             (with-key (if (string-match-p "^(setq gptel-api-key .*)$" content)
-                           (replace-regexp-in-string
-                            "^(setq gptel-api-key .*)$"
-                            (format "(setq gptel-api-key %S)" key)
-                            content t t)
-                         (concat content
-                                 (format "(setq gptel-api-key %S)\n" key))))
+             (with-key
+              (if (or auth-none
+                      (and (not key-required)
+                           (string-empty-p key)))
+                  content
+                (if (string-match-p "^(setq gptel-api-key .*)$" content)
+                    (replace-regexp-in-string
+                     "^(setq gptel-api-key .*)$"
+                     (format "(setq gptel-api-key %S)" key)
+                     content t t)
+                  (concat content
+                          (format "(setq gptel-api-key %S)\n" key)))))
              (updated (yeah-splash--settings-replace-block
                        with-key
                        (yeah-splash--wizard-block preset host endpoint models)))
@@ -799,11 +918,15 @@ not load is an error named, never a pretend success."
                         (insert-file-contents template-path)
                         (buffer-string))
                     ""))
+                 (template-key
+                  (if auth-none
+                      template-content
+                    (concat template-content
+                            (format "(setq gptel-api-key %S)\n"
+                                    key))))
                  (fresh (yeah-splash--settings-cookie
                          (yeah-splash--settings-replace-block
-                          (concat template-content
-                                  (format "(setq gptel-api-key %S)\n"
-                                          key))
+                          template-key
                           (yeah-splash--wizard-block
                            preset host endpoint models)))))
             (with-temp-file tmp (insert fresh))
