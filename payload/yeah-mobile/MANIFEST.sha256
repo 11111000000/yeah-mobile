@@ -92,7 +92,7 @@ ff61f388826aeab5d83e2aff4b1e4af6d0bb808fc9d587cdc72a79c33fb2b6d2  ./yeah/yeah-ev
 bda4bebefc325dd8921dee322db9413b098e055cd166b7a7f97fcc0117e287b2  ./yeah/yeah-eval.el
 95c6e938dc60e2987ec47a63ef193267c26d831eed8a4580f99df7f337dc1d65  ./yeah/yeah-events.el
 54af783d91065e851bca668d879daf3177fc7c89d15d883426faaa0b8fc18a4c  ./yeah/yeah-exit-writer.el
-a4c49ea0bc63b5eac6775bb8a8d9a46ffeba115adc9435e8efc9eff906835856  ./yeah/yeah-faces.el
+bcb1763de558e6b423634628fa3ed97f668b3cff0fadfb6fba853a6d5c17ca30  ./yeah/yeah-faces.el
 d51047ed006d9689929683f79590b73ee7bf55f8e280f3e0ca8b7158048e3434  ./yeah/yeah-fetch.el
 eab792805f065773e3e2c1e704dc4d4d15cec83faf144adbf7162f8c707fcc5b  ./yeah/yeah-files.el
 f61b8bc1902f60dbad25037d10d59c46f66e8ebfce61d45240ad59ee043cac97  ./yeah/yeah-git.el
