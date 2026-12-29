@@ -9,6 +9,18 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.70 — 2026-12-29
+
+- The finger's scroll shows the edge arrows at last: the port's own `touch-screen-scroll` command is named in the hint set, and the arrow frames bind their buffer through a function that exists — the ghost `set-frame-buffer` silently killed the hints on every phone (the message log of 2026-12-28).
+- The session list tells the truth: opening a new session moves the sidebar marker at once, the read session carries its own ground (not a lone glyph), the pointer highlights exactly the line under it, and *Yeah Sessions* answers Обновить and Закрыть from its header like the sidebar does.
+- Icons ride by default on Android: the auto policy now asks whether the bundled Symbols Nerd Font registered, instead of refusing before the font ever shipped in the APK; session states wear the registry's icon beside the word, and the whole status word lives in the tooltip when the column is narrow (kernel waves i274–i276).
+- The registry is one point of truth: the header verbs gained their kinds (close, refresh), and no UI file spells a glyph name by hand — an audit check holds every entry against the codicon table the APK carries.
+- A drag that ends where the screen no longer exists reads as a gone drag: the intermittent «Args out of range» of the phone's log came from the press guards asking a stale position, in both the kernel and the touch layer (wave i275).
+- A fling longer than the window scrolls the window instead of failing: the pixel-scroll page commands are clamped, so the swift swipe no longer swallows itself in a «wholenump» error.
+- The keyboard settles: C-\ flips the layout warm (the recursive-use refusal and the first dead Cyrillic letters came from the cold first activation asking a prompt), and a letter typed into the approval view answers with words instead of a read-only error.
+- The agent inside rides the kernel at f0c2047 (i274–i276).
+- Installs as a regular update over v0.69 — the key and the sessions stay.
+
 ## v0.69 — 2026-12-28
 
 - The composer's Send is a real button inside the input field: the empty field says «Введите сообщение для модели…», the read-only footer stays out of the prompt, and a reopened session keeps its composer attached to the journal on the screen.
