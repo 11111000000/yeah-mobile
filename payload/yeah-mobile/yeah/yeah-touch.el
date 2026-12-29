@@ -50,6 +50,11 @@
 (declare-function yeah-journal-view "yeah-journal" (journal))
 (declare-function yeah-compose--owner-buffer "yeah-compose" ())
 (declare-function yeah-product-project-root "yeah-product" ())
+(declare-function yeah-product-open "yeah-product"
+                  (&optional project-root transport answerer budget nudges
+                             frozen profile session-id compose))
+(declare-function yeah-product--choose-profile "yeah-product" ())
+(declare-function yeah-journal-current-session "yeah-journal" ())
 (declare-function yeah-control-active-turn "yeah-control" (control))
 (declare-function yeah-turn-done "yeah-turn" (turn))
 (declare-function yeah-settings-open "yeah-settings" ())
@@ -687,15 +692,64 @@ change pays nothing."
       (when (frame-live-p (selected-frame))
         (redraw-frame (selected-frame))))))
 
+(defun yeah-touch--menu-window ()
+  "Return the live window showing the menu buffer, or nil."
+  (when-let* ((buffer (get-buffer "*Yeah меню*")))
+    (get-buffer-window buffer)))
+
+(defun yeah-touch--menu-close ()
+  "Close the menu: delete its bottom window, leave the origin screen.
+The menu is a side window, not a recursive edit, so the close is a
+plain window delete -- the same road the composer's own cross
+answers on the phone.  The window that opened the menu keeps its
+buffer and its place."
+  (interactive)
+  (when-let* ((window (yeah-touch--menu-window)))
+    (when (window-live-p window)
+      (delete-window window))))
+
+(defun yeah-touch--menu-run (command target)
+  "Run COMMAND on TARGET once the menu has closed.
+TARGET is the journal the menu serves; its window takes the
+selection so the command acts where the person looks.  A menu with
+no target runs the command in the screen the close left selected."
+  (when (and target (buffer-live-p target))
+    (when-let* ((window (get-buffer-window target)))
+      (when (window-live-p window)
+        (select-window window))))
+  (if (and target (buffer-live-p target))
+      (with-current-buffer target (call-interactively command))
+    (call-interactively command)))
+
+(defun yeah-touch--menu-show (buffer)
+  "Show the menu BUFFER in a bottom side window below the origin.
+A live menu window is retargeted to BUFFER; no second menu window
+is created.  The origin window keeps its buffer and its place --
+the menu never replaces the screen that opened it."
+  (let ((window (yeah-touch--menu-window)))
+    (if (window-live-p window)
+        (set-window-buffer window buffer)
+      (setq window
+            (display-buffer
+             buffer
+             '(display-buffer-in-side-window
+               (side . bottom) (slot . 1)
+               (window-height . 12)))))
+    (when (window-live-p window)
+      (select-window window))
+    buffer))
+
 (defun yeah-touch--command-menu-open (title groups &optional target)
   "Open TITLE as a tappable menu whose buttons run GROUPS.
 GROUPS is an alist of section titles to alists of labels to
 commands.  TARGET, when live, receives the chosen command -- the
 menu must not leave a journal command running in the menu buffer.
-The menu is recursive, like every other phone question."
-  (let ((answer nil)
-        (config (current-window-configuration))
-        (buffer (get-buffer-create "*Yeah меню*")))
+The menu is a scratch side window below the screen that opened it,
+never a replacement of that screen; its single header cross closes
+it.  No recursive edit: the close is a plain window delete, the
+road the composer's cross already answers on the phone (the owner
+walk of 2026-12-29 found the recursive menu's close buttons dead)."
+  (let ((buffer (get-buffer-create "*Yeah меню*")))
     (with-current-buffer buffer
       (let ((inhibit-read-only t))
         (setq buffer-read-only nil)
@@ -705,35 +759,26 @@ The menu is recursive, like every other phone question."
           (insert (propertize (concat section "\n")
                               'face '(:weight bold) 'read-only t))
           (dolist (pair commands)
-            (yeah-touch--insert-button
-             (concat "  " (car pair) "  ")
-             'face 'yeah-touch-button
-             'mouse-face 'highlight
-             'action (lambda (_button)
-                       (setq answer (cdr pair))
-                       (kill-buffer buffer)
-                       (exit-recursive-edit)))
+            (let ((command (cdr pair)))
+              (yeah-touch--insert-button
+               (concat "  " (car pair) "  ")
+               'face '(:height 1.2 :box (:line-width 1 :color "#3D3D6B"))
+               'mouse-face 'highlight
+               'action (lambda (_button)
+                         (yeah-touch--menu-close)
+                         (yeah-touch--menu-run command target))))
             (insert " "))
           (insert "\n\n"))
         (insert (propertize "Ничего печатать не нужно -- нажмите действие."
                             'face 'shadow))
         (goto-char (point-min))
-        (setq buffer-read-only t)))
-    (switch-to-buffer buffer)
-    (setq-local header-line-format
-                (concat (yeah-touch--header-button
-                         "Закрыть" #'exit-recursive-edit)
-                        (yeah-touch--close-button
-                         #'exit-recursive-edit nil 5)))
-    (unwind-protect
-        (let ((yeah-touch--menu-editing t))
-          (recursive-edit))
-      (ignore-errors (kill-buffer buffer))
-      (set-window-configuration config))
-    (when answer
-      (if (buffer-live-p target)
-          (with-current-buffer target (call-interactively answer))
-        (call-interactively answer)))))
+        (setq buffer-read-only t))
+      ;; The single cross is the whole close: no word beside it, and
+      ;; it deletes the menu window rather than ending a recursive
+      ;; edit (the owner's law of 2026-12-29).
+      (setq-local header-line-format
+                  (yeah-touch--close-button #'yeah-touch--menu-close nil 5)))
+    (yeah-touch--menu-show buffer)))
 
 (defun yeah-touch--global-menu-open ()
   "Open the tappable menu of the app-level commands."
@@ -759,6 +804,31 @@ keyboard-facing context menu, which is the wrong shape for a tap."
           (derived-mode-p 'yeah-compose-mode))
       (yeah-touch--journal-menu-open)
     (yeah-touch--global-menu-open)))
+
+(defun yeah-mobile-new-session-command ()
+  "Open a fresh session in the project of the journal on screen.
+The journal menu's «Новая сессия»: the project comes from the
+session the journal reads, so a new session lands beside the old
+ones of the same project.  The profile question and the composer
+ride the same road the sidebar's new-session button takes."
+  (interactive)
+  (require 'yeah-product nil t)
+  (unless (fboundp 'yeah-product-open)
+    (user-error "No session opener is available"))
+  (let* ((journal (yeah-mobile--journal-buffer))
+         (project (and (buffer-live-p journal)
+                       (with-current-buffer journal
+                         (and (fboundp 'yeah-journal-current-session)
+                              (plist-get (yeah-journal-current-session)
+                                         :project)))))
+         (root (or (and (stringp project)
+                        (not (string-empty-p project))
+                        project)
+                   (yeah-product-project-root))))
+    (yeah-product-open root nil nil nil nil nil
+                       (and (fboundp 'yeah-product--choose-profile)
+                            (yeah-product--choose-profile))
+                       nil t)))
 
 (defvar yeah-mobile--notify-turn-end-enabled t
   "When non-nil, a completed turn posts a system notification.")
@@ -1227,74 +1297,32 @@ C-; through C-SPC would chase a key the IME owns (the request of
 (defun yeah-touch--journal-menu-open ()
   "Open the tappable menu of the journal commands.
 The transient menu of the desktop needs a keyboard and a popup the
-port struggles with; the phone answers with buttons -- the same road
-as the profile question (the walk of 2026-12-21, v0.42)."
+port struggles with; the phone answers with buttons in a bottom
+scratch window that never replaces the journal.  «Спросить» and
+«Написать» were the same act on the phone -- both open the composer
+-- so one «Написать» carries it, and «Новая сессия» opens a fresh
+session of the journal's project (the owner walk of 2026-12-29)."
   (interactive)
-  (let* ((target (cond
-                  ((derived-mode-p 'yeah-journal-mode) (current-buffer))
-                  ((derived-mode-p 'yeah-compose-mode)
-                   (and (fboundp 'yeah-compose--owner-buffer)
-                        (yeah-compose--owner-buffer)))))
-         (groups '(("Ход" . (("Спросить" . yeah-journal-ask-command)
-                             ("Написать" . yeah-journal-open-composer-command)
-                             ("Правка" . yeah-journal-steer-command)
-                             ("Стоп" . yeah-journal-cancel-command)))
-                   ("Просмотр" . (("Дальше" . yeah-journal-goto-next)
-                                  ("Раньше" . yeah-journal-goto-previous)
-                                  ("Обновить" . yeah-journal-refresh)
-                                  ("Вид" . yeah-journal-toggle-view)
-                                  ("Экспорт" . yeah-journal-export)
-                                  ("Diff" . yeah-journal-diff)))
-                   ("Прочее" . (("Спрятать" . yeah-journal-bury)
-                                ("Сообщения" . view-echo-area-messages)))))
-         (answer nil)
-         (config (current-window-configuration))
-         (buffer (get-buffer-create "*Yeah меню*")))
-    (with-current-buffer buffer
-      ;; the titles carry their own read-only property; the buttons
-      ;; ride beside them, so the whole render runs with the guard up
-      (let ((inhibit-read-only t))
-        (setq buffer-read-only nil)
-        (erase-buffer)
-        (insert "Меню журнала:\n\n")
-        (pcase-dolist (`(,title . ,commands) groups)
-          (insert (propertize (concat title "\n")
-                              'face '(:weight bold) 'read-only t))
-          (dolist (pair commands)
-            (yeah-touch--insert-button
-             (concat "  " (car pair) "  ")
-             'face '(:height 1.2 :box (:line-width 1 :color "#3D3D6B"))
-             'mouse-face 'highlight
-             'action (lambda (_button)
-                       (setq answer (cdr pair))
-                       (kill-buffer buffer)
-                       (exit-recursive-edit)))
-            (insert " "))
-          (insert "\n\n"))
-        (insert (propertize "Ничего печатать не нужно -- нажмите действие."
-                            'face 'shadow))
-        (goto-char (point-min))
-        (setq buffer-read-only t)))
-    (switch-to-buffer buffer)
-    ;; The header carries the close of the screen: the menu is a
-    ;; recursive edit, and the ✕ ends the edit the way a button press
-    ;; ends the screen on the phone.
-    (setq-local header-line-format
-                (concat (yeah-touch--header-button
-                         "Закрыть" #'exit-recursive-edit)
-                        (yeah-touch--close-button
-                         #'exit-recursive-edit nil 5)))
-    (unwind-protect
-        (let ((yeah-touch--menu-editing t))
-          (recursive-edit))
-      (ignore-errors (kill-buffer buffer))
-      (set-window-configuration config))
-    (when answer
-      ;; The menu can be opened from the composer; its journal verbs
-      ;; still belong to the journal that owns that composer.
-      (if (and target (buffer-live-p target))
-          (with-current-buffer target (call-interactively answer))
-        (call-interactively answer)))))
+  (let ((target (cond
+                 ((derived-mode-p 'yeah-journal-mode) (current-buffer))
+                 ((derived-mode-p 'yeah-compose-mode)
+                  (and (fboundp 'yeah-compose--owner-buffer)
+                       (yeah-compose--owner-buffer))))))
+    (yeah-touch--command-menu-open
+     "Меню журнала"
+     '(("Ход" . (("Написать" . yeah-journal-open-composer-command)
+                 ("Правка" . yeah-journal-steer-command)
+                 ("Стоп" . yeah-journal-cancel-command)
+                 ("Новая сессия" . yeah-mobile-new-session-command)))
+       ("Просмотр" . (("Дальше" . yeah-journal-goto-next)
+                      ("Раньше" . yeah-journal-goto-previous)
+                      ("Обновить" . yeah-journal-refresh)
+                      ("Вид" . yeah-journal-toggle-view)
+                      ("Экспорт" . yeah-journal-export)
+                      ("Diff" . yeah-journal-diff)))
+       ("Прочее" . (("Спрятать" . yeah-journal-bury)
+                    ("Сообщения" . view-echo-area-messages))))
+     target)))
 
 (defvar yeah-touch--active nil
   "Non-nil once the touch layer has been activated this session.")
