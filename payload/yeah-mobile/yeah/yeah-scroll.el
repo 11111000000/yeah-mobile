@@ -13,10 +13,19 @@
 ;; runs, the screen carries no arrows at all; a moment after the
 ;; scroll rests, the edges that are still far rise once -- the arrow
 ;; up at the head of the window, the arrow down at its foot -- and
-;; stay until the next command.  A blinking mark is a mark the eye
-;; chases: the hints are here to be tapped, not to be watched, and
-;; the owner's word of the same day said it plainly -- they must not
-;; strain.
+;; HANG at rest while the person reads the journal they scrolled in.
+;; A command that stays in that window -- a tap, a touch event, a
+;; keystroke -- leaves them standing; only leaving the window takes
+;; them away, and the next scroll hides them again until it rests.
+;; The earlier rhythm dismissed them on ANY other command, so the
+;; touch events of a gesture blinked them off and the reveal never
+;; survived the finger's lift (the flicker the owner reported again
+;; on 2026-12-29).  A blinking mark is a mark the eye chases: the
+;; hints are here to be tapped, not to be watched, and they must not
+;; strain.  The reveal also waits for the finger to lift
+;; (`touch-screen-current-tool'): while a touch tool stands on the
+;; glass the gesture is not over, and rising mid-drag between the
+;; finger's own events is the flicker.
 ;;
 ;; The hot path of a scroll event allocates nothing and touches no
 ;; frame (the measurement of 2026-12-29, the same day): the gate
@@ -161,7 +170,10 @@ the live symbol costs one hash lookup, not a mode walk.")
   (when (frame-live-p yeah-scroll-hints--parent)
     (ignore-errors (select-frame-set-input-focus
                     yeah-scroll-hints--parent)))
-  (yeah-scroll-hints--hide))
+  (yeah-scroll-hints--hide)
+  ;; The jump changed which edge stands far: let the reveal rise again
+  ;; so the arrow back the other way stands ready at rest.
+  (yeah-scroll-hints--arm-timer))
 
 (defun yeah-scroll-hints--click-up ()
   "Open the very beginning of the buffer."
@@ -434,7 +446,31 @@ allocates nothing; a gesture builds exactly one."
            (frame-live-p (selected-frame))
            (yeah-scroll-hints--journal-p (selected-window)))
       (yeah-scroll-hints--scroll)
-    (yeah-scroll-hints--hide)))
+    ;; A command that is not a scroll no longer takes the arrows away
+    ;; while the person stays in the journal window they scrolled in:
+    ;; at rest the arrows hang so a tap can reach them, instead of
+    ;; blinking off on the next touch event (the request of
+    ;; 2026-12-29).  Only leaving that window dismisses them.
+    (unless (yeah-scroll-hints--still-here-p)
+      (yeah-scroll-hints--hide))))
+
+(defun yeah-scroll-hints--still-here-p ()
+  "Non-nil when the hints' journal window is still the selected one.
+The arrows hang at rest while the person reads the journal they
+scrolled in; a command that leaves that window -- another buffer,
+another window -- takes them away, but a command that stays (a tap,
+a touch event, a keystroke in the same buffer) leaves them standing."
+  (and (window-live-p yeah-scroll-hints--window)
+       (eq yeah-scroll-hints--window (selected-window))
+       (yeah-scroll-hints--journal-p yeah-scroll-hints--window)))
+
+(defun yeah-scroll-hints--finger-down-p ()
+  "Non-nil while a touch tool stands on the glass: the gesture is live.
+The reveal reads this so it never rises mid-drag, between the finger's
+own events -- the flicker of 2026-12-29.  A build without the touch
+layer answers nil and the reveal waits on the settle timer alone."
+  (and (boundp 'touch-screen-current-tool)
+       touch-screen-current-tool))
 
 (defun yeah-scroll-hints--scroll ()
   "Track the scrolling window and take the arrows away.
@@ -459,9 +495,14 @@ the same lesson to the mode line).  The shown flag records what
 actually stands on the screen, so the next gesture knows whether
 there is anything to take away."
   (setq yeah-scroll-hints--timer nil)
-  (let ((window yeah-scroll-hints--window)
-        (parent yeah-scroll-hints--parent)
-        (showed nil))
+  ;; The finger still on the glass means the gesture is not over: wait
+  ;; for the lift instead of rising mid-drag, which blinked the arrows
+  ;; between the finger's own events (the flicker of 2026-12-29).
+  (if (yeah-scroll-hints--finger-down-p)
+      (yeah-scroll-hints--arm-timer)
+    (let ((window yeah-scroll-hints--window)
+          (parent yeah-scroll-hints--parent)
+          (showed nil))
     (when (and (display-graphic-p)
                (frame-live-p parent)
                (window-live-p window)
@@ -483,7 +524,7 @@ there is anything to take away."
                   (error-message-string err))
          (setq yeah-scroll-hints--shown nil)
          (yeah-scroll-hints--dismiss 'up)
-         (yeah-scroll-hints--dismiss 'down))))))
+         (yeah-scroll-hints--dismiss 'down)))))))
 
 ;;; The mode
 
@@ -494,9 +535,13 @@ moment after the last one, the edges that are still far rise at
 the head and the foot of the scrolling window -- the arrow up
 opens the very beginning of the buffer, the arrow down the very
 end.  The hints ride the buffers of `yeah-scroll-hints-modes', the
-journal alone by default, and any other command takes them away.
-The hot path of scrolling allocates nothing and touches no frame:
-smoothness belongs to the scroll, not to the hints."
+journal alone by default.  At rest they hang while the person stays
+in the journal window they scrolled in, so a tap can reach them; a
+command that leaves that window takes them away, and the next scroll
+hides them until it rests.  The reveal waits for the finger to lift,
+so the arrows never rise mid-drag.  The hot path of scrolling
+allocates nothing and touches no frame: smoothness belongs to the
+scroll, not to the hints."
   :global t
   :group 'yeah-scroll
   :init-value nil
