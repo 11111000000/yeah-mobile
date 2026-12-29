@@ -18,6 +18,16 @@
 ;; the owner's word of the same day said it plainly -- they must not
 ;; strain.
 ;;
+;; The hot path of a scroll event allocates nothing and touches no
+;; frame (the measurement of 2026-12-29, the same day): the gate
+;; reads a cached verdict for the window's buffer, one reused timer
+;; slides instead of being cancelled and rebuilt, and the dismiss
+;; runs only while the arrows actually stand shown.  The frames are
+;; the work of the reveal -- once per gesture, after the rest -- and
+;; a frame the finger never touches is a frame the port never has to
+;; composite.  Scrolling must stay smooth before the hints exist,
+;; while they wait, and after they rise.
+;;
 ;; The arrows ride the scrolling WINDOW, not the frame: the bottom
 ;; of the frame stands past the mode line and the tool bar, and the
 ;; arrow measured from the frame blinked on the toolbar's face.
@@ -70,7 +80,8 @@ scroll command has run for this many seconds, the far edges rise
 once.  The timer is a plain one, not an input-idle: a fling
 animates after the finger has left the glass, and the arrows
 should wait for the rest of the gesture, not the silence of the
-keyboard."
+keyboard.  Every scroll event slides the same armed timer to this
+distance from now, so a long gesture never arms a second one."
   :type 'number
   :group 'yeah-scroll)
 
@@ -116,7 +127,29 @@ them.")
   "The child frame of the arrow down, or nil.")
 
 (defvar yeah-scroll-hints--timer nil
-  "The settle timer that brings the hints up, or nil.")
+  "The settle timer that brings the hints up, or nil.
+One timer for the life of a gesture: a scroll event slides it, an
+armed event never builds a second one, and a fired or cancelled
+timer leaves the slot nil.")
+
+(defvar yeah-scroll-hints--shown nil
+  "Non-nil while an arrow of this gesture actually stands on screen.
+The dismiss of a scroll event runs only when this reads t: while
+nothing is shown, the hot path of the gesture touches no frame at
+all, and a frame the port was never asked to show is a frame the
+port never composites.")
+
+(defvar yeah-scroll-hints--gate-buffer nil
+  "The buffer the cached journal verdict of `yeah-scroll-hints--journal-p' reads.")
+
+(defvar yeah-scroll-hints--gate-mode nil
+  "The major mode of `yeah-scroll-hints--gate-buffer' when the verdict was taken.
+The cache key is the pair: a buffer that changes its mode under
+the hints must not keep the verdict of the old one, and reading
+the live symbol costs one hash lookup, not a mode walk.")
+
+(defvar yeah-scroll-hints--gate-journal-p nil
+  "The cached verdict: does `yeah-scroll-hints--gate-buffer' carry the hints?")
 
 ;;; The arrows
 
@@ -175,13 +208,27 @@ timer fires, and the selected window by then is anybody's."
 (defun yeah-scroll-hints--journal-p (window)
   "Non-nil when WINDOW shows a buffer the hints belong to.
 `yeah-scroll-hints-modes' names the modes, and nil there names
-every buffer.  This is the file's one `if-let*': Emacs 31.1
-obsoleted the plain `if-let', and the claim
-`the-phone-scroll-does-not-call-if-let' keeps its site here."
+every buffer.  The verdict caches on the pair (buffer . major
+mode): a scroll event reads t or nil at the price of two `eq'
+tests, and a buffer that changes its mode re-reads the walk --
+the hot path stays flat and the cache never outlives its truth
+(the check of 2026-12-29 caught the single-key version stale).
+This is the file's one `if-let*': Emacs 31.1 obsoleted the plain
+`if-let', and the claim `the-phone-scroll-does-not-call-if-let'
+keeps its site here."
   (if-let* ((buffer (and (window-live-p window) (window-buffer window))))
-      (with-current-buffer buffer
-        (or (null yeah-scroll-hints-modes)
-            (apply #'derived-mode-p yeah-scroll-hints-modes)))
+      (if (null yeah-scroll-hints-modes)
+          t
+        (let ((mode (buffer-local-value 'major-mode buffer)))
+          (if (and (eq yeah-scroll-hints--gate-buffer buffer)
+                   (eq yeah-scroll-hints--gate-mode mode))
+              yeah-scroll-hints--gate-journal-p
+            (setq yeah-scroll-hints--gate-buffer buffer
+                  yeah-scroll-hints--gate-mode mode
+                  yeah-scroll-hints--gate-journal-p
+                  (or (memq mode yeah-scroll-hints-modes)
+                      (with-current-buffer buffer
+                        (apply #'derived-mode-p yeah-scroll-hints-modes)))))))
     nil))
 
 ;;; The child frames
@@ -330,10 +377,15 @@ frame."
   (setq yeah-scroll-hints--timer nil))
 
 (defun yeah-scroll-hints--hide ()
-  "Take both arrows off the screen and forget the waiting reveal."
+  "Take both arrows off the screen and forget the waiting reveal.
+The cancel and the flag reset are cheap whether or not anything
+was shown; the dismiss itself asks the frame only when a frame is
+actually there."
   (yeah-scroll-hints--cancel-timer)
-  (yeah-scroll-hints--dismiss 'up)
-  (yeah-scroll-hints--dismiss 'down))
+  (when yeah-scroll-hints--shown
+    (setq yeah-scroll-hints--shown nil)
+    (yeah-scroll-hints--dismiss 'up)
+    (yeah-scroll-hints--dismiss 'down)))
 
 (defun yeah-scroll-hints--destroy ()
   "Delete the hint frames and forget everything about them."
@@ -343,13 +395,20 @@ frame."
   (setq yeah-scroll-hints--up nil
         yeah-scroll-hints--down nil
         yeah-scroll-hints--parent nil
-        yeah-scroll-hints--window nil))
+        yeah-scroll-hints--window nil
+        yeah-scroll-hints--shown nil
+        yeah-scroll-hints--gate-buffer nil
+        yeah-scroll-hints--gate-mode nil
+        yeah-scroll-hints--gate-journal-p nil))
 
 (defun yeah-scroll-hints--frame-deleted (frame)
   "React to FRAME going away: a dead parent takes the hints with it."
   (when (or (equal frame yeah-scroll-hints--parent)
             (equal frame yeah-scroll-hints--up)
             (equal frame yeah-scroll-hints--down))
+    (when (or (equal frame yeah-scroll-hints--up)
+              (equal frame yeah-scroll-hints--down))
+      (setq yeah-scroll-hints--shown nil))
     (setq yeah-scroll-hints--up nil
           yeah-scroll-hints--down nil)
     (when (equal frame yeah-scroll-hints--parent)
@@ -358,11 +417,15 @@ frame."
       (yeah-scroll-hints--cancel-timer))))
 
 (defun yeah-scroll-hints--arm-timer ()
-  "Bring the hints up after `yeah-scroll-hints-settle' of rest."
-  (yeah-scroll-hints--cancel-timer)
-  (setq yeah-scroll-hints--timer
-        (run-with-timer yeah-scroll-hints-settle nil
-                        #'yeah-scroll-hints--reveal)))
+  "Bring the hints up after `yeah-scroll-hints-settle' of rest.
+One timer per gesture: while one waits, the event slides it and
+allocates nothing; a gesture builds exactly one."
+  (if (timerp yeah-scroll-hints--timer)
+      (timer-set-time yeah-scroll-hints--timer
+                      (+ (float-time) yeah-scroll-hints-settle))
+    (setq yeah-scroll-hints--timer
+          (run-with-timer yeah-scroll-hints-settle nil
+                          #'yeah-scroll-hints--reveal))))
 
 (defun yeah-scroll-hints--post-command ()
   "Keep the arrows away while the buffer runs, bring them up at rest."
@@ -376,11 +439,15 @@ frame."
 (defun yeah-scroll-hints--scroll ()
   "Track the scrolling window and take the arrows away.
 The hiding is the whole of it while the finger moves: one show per
-gesture, by the reveal, so the marks never blink between events."
+gesture, by the reveal, so the marks never blink between events.
+The path allocates nothing and asks no frame for anything while
+the arrows stand hidden -- which is most of a gesture."
+  (when yeah-scroll-hints--shown
+    (setq yeah-scroll-hints--shown nil)
+    (yeah-scroll-hints--dismiss 'up)
+    (yeah-scroll-hints--dismiss 'down))
   (setq yeah-scroll-hints--parent (selected-frame)
         yeah-scroll-hints--window (selected-window))
-  (yeah-scroll-hints--dismiss 'up)
-  (yeah-scroll-hints--dismiss 'down)
   (yeah-scroll-hints--arm-timer))
 
 (defun yeah-scroll-hints--reveal ()
@@ -388,25 +455,33 @@ gesture, by the reveal, so the marks never blink between events."
 The single show of a gesture.  The reveal cannot raise: a dead
 window or a switched buffer leaves the screen quiet, and an error
 would read as a broken app (the phone run of 2026-12-27 taught
-the same lesson to the mode line)."
+the same lesson to the mode line).  The shown flag records what
+actually stands on the screen, so the next gesture knows whether
+there is anything to take away."
   (setq yeah-scroll-hints--timer nil)
   (let ((window yeah-scroll-hints--window)
-        (parent yeah-scroll-hints--parent))
+        (parent yeah-scroll-hints--parent)
+        (showed nil))
     (when (and (display-graphic-p)
                (frame-live-p parent)
                (window-live-p window)
                (yeah-scroll-hints--journal-p window))
       (condition-case err
           (with-current-buffer (window-buffer window)
-            (if (yeah-scroll-hints--far-p (point-min) window)
-                (yeah-scroll-hints--ensure 'up)
-              (yeah-scroll-hints--dismiss 'up))
-            (if (yeah-scroll-hints--far-p (point-max) window)
-                (yeah-scroll-hints--ensure 'down)
-              (yeah-scroll-hints--dismiss 'down)))
+            (when (yeah-scroll-hints--far-p (point-min) window)
+              (when (yeah-scroll-hints--ensure 'up)
+                (setq showed t)))
+            (when (yeah-scroll-hints--far-p (point-max) window)
+              (when (yeah-scroll-hints--ensure 'down)
+                (setq showed t)))
+            (unless showed
+              (yeah-scroll-hints--dismiss 'up)
+              (yeah-scroll-hints--dismiss 'down))
+            (setq yeah-scroll-hints--shown showed))
         (error
          (message "yeah-scroll: the reveal refused: %S"
                   (error-message-string err))
+         (setq yeah-scroll-hints--shown nil)
          (yeah-scroll-hints--dismiss 'up)
          (yeah-scroll-hints--dismiss 'down))))))
 
@@ -419,7 +494,9 @@ moment after the last one, the edges that are still far rise at
 the head and the foot of the scrolling window -- the arrow up
 opens the very beginning of the buffer, the arrow down the very
 end.  The hints ride the buffers of `yeah-scroll-hints-modes', the
-journal alone by default, and any other command takes them away."
+journal alone by default, and any other command takes them away.
+The hot path of scrolling allocates nothing and touches no frame:
+smoothness belongs to the scroll, not to the hints."
   :global t
   :group 'yeah-scroll
   :init-value nil
