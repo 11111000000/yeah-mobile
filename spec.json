@@ -944,6 +944,29 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-bar-carries-logs-and-the-screen-history",
+      "text": "The tool bar carries one Логи button opening the three views of the message journal (Сообщения, Ошибки, Предупреждения — read by the severity property and by the words Error and Warning), and the pair Назад/Вперёд walking the window history through winner, because the Android edge gesture owns the screen edge the swipe was meant to walk (the owner's walk of 2026-12-29); a winner button with an empty history answers in words, never with the bell the phone rings as a vibration.",
+      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-toolbar-logs-winner.el"
+        }
+      ],
+      "falsifier": "the check stays green while the bar loses the Логи button, the timer error line is not read as an error, or an empty history signals from the button",
+      "register": "fact",
+      "control": "sed -i \"s/#'yeah-logs-menu/#'ignore/\" payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }

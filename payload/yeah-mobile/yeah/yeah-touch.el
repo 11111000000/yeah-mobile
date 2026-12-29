@@ -40,6 +40,7 @@
 ;; Required up front: `yeah-touch-activate' turns the mode on, and
 ;; a library loaded after the activation would leave the mode a
 ;; free function to the byte compiler.
+(require 'winner)
 (require 'yeah-scroll)
 (require 'subr-x)
 
@@ -53,6 +54,7 @@
 (declare-function yeah-turn-done "yeah-turn" (turn))
 (declare-function yeah-settings-open "yeah-settings" ())
 (declare-function yeah-doctor-ui-open "yeah-doctor-ui" ())
+(declare-function yeah-logs-menu "yeah-logs" ())
 (declare-function yeah-splash--backup-open "yeah-splash" ())
 (declare-function yeah-approval-ui-count "yeah-approval-ui" ())
 (declare-function yeah-approval-ui-raise "yeah-approval-ui" ())
@@ -556,6 +558,23 @@ device, and a stale map drew a bar with no buttons at all."
     (yeah-touch--tool-bar-item map [sessions] "Сессии"
                               #'yeah-sidebar-toggle
                               (yeah-touch--icon "yeah-sessions"))
+    ;; The logs button is one question with three answers: the whole
+    ;; journal, its errors, its warnings -- one dropdown from one
+    ;; button, not a row of buttons (the owner's request of
+    ;; 2026-12-29).
+    (yeah-touch--tool-bar-item map [logs] "Логи"
+                              #'yeah-logs-menu
+                              (yeah-touch--icon "yeah-logs"))
+    ;; The screen history the edge gesture was meant to carry: the
+    ;; system gesture of Android 10+ owns the screen edge and answers
+    ;; the swipe with its own step, so the road the person can
+    ;; actually take is the pair of buttons (the walk of 2026-12-29).
+    (yeah-touch--tool-bar-item map [back] "Назад"
+                              #'yeah-touch--winner-back
+                              (yeah-touch--icon "yeah-back"))
+    (yeah-touch--tool-bar-item map [forward] "Вперёд"
+                              #'yeah-touch--winner-forward
+                              (yeah-touch--icon "yeah-forward"))
     ;; The journal opens its composer with «Написать».  The composer
     ;; itself has no Send in the tool bar: its Send is a visible button
     ;; inside the input field, so the command cannot run in whatever
@@ -586,6 +605,35 @@ while its run is live."
   (when (fboundp 'tool-bar--flush-cache)
     (tool-bar--flush-cache)))
 
+(defun yeah-touch--winner-back ()
+  "Step one screen back in the window history, naming an empty one.
+`winner-undo' signals when the history has nothing behind it, and
+an error inside a toolbar tap is the bell the phone answers with a
+vibration (the walk of 2026-12-29).  The button says so in words
+instead: the same honesty `yeah-touch--winner-step' keeps for the
+edge gesture, on the road the person can actually reach when the
+system gesture eats the screen edge."
+  (interactive)
+  (condition-case err
+      (winner-undo)
+    (error
+     (message "Yeah: назад некуда — история окон пуста (%.60s)"
+              (error-message-string err)))))
+
+(defun yeah-touch--winner-forward ()
+  "Step one screen forward in the window history, naming an empty one.
+The mirror of `yeah-touch--winner-back': the forward road answers
+only after a back step has left history ahead, and a tap that finds
+nothing says it without ringing."
+  (interactive)
+  (condition-case err
+      (winner-redo)
+    (error
+     (message "Yeah: вперёд некуда — история окон пуста (%.60s)"
+              (error-message-string err)))))
+
+;; The sync of the journal bar follows; the winner commands above are
+;; the toolbar road of the screen history.
 (defun yeah-touch--sync-journal-tool-bar (journal &rest _)
   "Rebuild the context tool bar of JOURNAL after its view moves.
 A toolbar cache keyed only by the old keymap keeps a vanished Stop
@@ -1326,6 +1374,14 @@ nothing on the screen named it."
        (winner-mode 1)
        (setq touch-screen-enable-hscroll t)
        (yeah-touch--install-edge-history)))
+    ;; The logs views ride the activation: the bar names the command,
+    ;; and the file is loaded before the first tap can reach it.  The
+    ;; require is soft — a payload that lost the file keeps every
+    ;; other button alive (the law of a bar that loses no buttons,
+    ;; the walk of 2026-12-21).
+    (yeah-touch--safe
+     "logs"
+     (lambda () (require 'yeah-logs nil t)))
     ;; 3. decorations, each guarded separately
     (yeah-touch--safe
      "mode-line"

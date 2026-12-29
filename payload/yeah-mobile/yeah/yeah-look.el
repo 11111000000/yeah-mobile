@@ -175,10 +175,25 @@ plain space when the curve cannot draw."
   "Return the interactive properties of the kernel's state word.
 A tap on the stage of a waiting approval raises the view the kernel
 wired: the dress keeps the road, not only the paint."
+  ;; The kernel's word may ride behind a decoration icon (wave i277
+  ;; put the icon of the state ahead of the word, and i281 made the
+  ;; gate answer on a phone display), so the property is not at index
+  ;; zero any more than the word is.  The dress reads the road from
+  ;; wherever the kernel put it: the first position that carries the
+  ;; property, the same value the word itself wears (the red of
+  ;; 2026-12-29: the fixed index answered nil on a graphic display
+  ;; and the dressed approval lost the tap that raises the view).
   (let* ((kernel (ignore-errors
                    (yeah-mode-line--state state pending)))
          (keymap (and kernel (get-text-property 0 'keymap kernel)))
-         (help (and kernel (get-text-property 0 'help-echo kernel))))
+         (help (and kernel (get-text-property 0 'help-echo kernel)))
+         (pos (and kernel (if (or (null keymap) (null help)) 1 (length kernel)))))
+    (while (and kernel (< pos (length kernel)))
+      (when (and (null keymap) (get-text-property pos 'keymap kernel))
+        (setq keymap (get-text-property pos 'keymap kernel)))
+      (when (and (null help) (get-text-property pos 'help-echo kernel))
+        (setq help (get-text-property pos 'help-echo kernel)))
+      (setq pos (1+ pos)))
     (append (when keymap (list 'keymap keymap))
             (when help (list 'help-echo help)))))
 

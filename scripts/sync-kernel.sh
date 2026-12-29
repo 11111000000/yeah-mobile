@@ -41,7 +41,8 @@ yeah-journal.el
 yeah-product.el
 yeah-session-list.el
 yeah-sidebar.el'
-mobile_only='yeah-look.el
+mobile_only='yeah-logs.el
+yeah-look.el
 yeah-settings.el
 yeah-scroll.el
 yeah-splash.el
