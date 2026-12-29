@@ -159,6 +159,10 @@ system sleeping, not a thread the person watched."
                               (round (max (- gap awake) 0)))))
     fields))
 
+(defvar-local yeah-product--last-refresh-error nil
+  "The last refresh error this buffer reported, so a persistent error
+is named once and not every half second (the bell of 2026-12-21).")
+
 (defvar-local yeah-product--profile nil
   "Permission profile of the current Yeah session.")
 
@@ -285,7 +289,7 @@ again for a permission the person believed he had given."
                                                  #'yeah-perm-rules-add)
                            nil)
                        (error (error-message-string err)))))
-          (message "Yeah: the answer was not remembered: %s" failure)
+          (message (yeah-tr "Yeah: the answer was not remembered: %s" failure))
           (setq scoped
                 (list :effect :allow
                       :reply :once
@@ -306,11 +310,16 @@ This is the answerer of the attached placement: the run lives in the
 Emacs of the person, so the person may answer."
   (yeah-product--human-answerer request))
 
-(defun yeah-product--view (control &optional profile root)
+(defun yeah-product--view (control &optional profile root cache)
   "Return the journal view of CONTROL.
-PROFILE and ROOT enrich the session metadata without changing the journal."
+PROFILE and ROOT enrich the session metadata without changing the journal.
+CACHE, when given, is the journal's incremental projection cache: the view
+is continued from the last call instead of rebuilt from every record."
   (let* ((session (yeah-control-session control))
-         (view (yeah-ui-view (yeah-session-records session)))
+         (records (yeah-session-records session))
+         (view (if cache
+                   (yeah-ui-view-cached records cache)
+                 (yeah-ui-view records)))
          (metadata (plist-put (copy-sequence (plist-get view :session))
                               :placement "attached")))
     (plist-put metadata :project (or root
@@ -370,7 +379,8 @@ PROFILE and ROOT enrich the session metadata without changing the journal."
           (yeah-journal-full-render
            journal (yeah-product--view yeah-product--control
                                          yeah-product--profile
-                                         yeah-product--root)))))))
+                                         yeah-product--root
+                                         (yeah-journal-ui-cache journal))))))))
 
 (defun yeah-product--session-moved-p (session)
   "Return non-nil when SESSION changed its records since the last view.
@@ -416,7 +426,28 @@ held).  The match is the session id -- ids are unique by construction
             (yeah-journal-update
              journal (yeah-product--view control
                                          yeah-product--profile
-                                         yeah-product--root)))))))
+                                         yeah-product--root
+                                         (yeah-journal-ui-cache journal))))))))
+
+(defun yeah-product--push-refresh (session _type _fields _id)
+  "Refresh the journal of SESSION as soon as a record lands.
+The half-second poll still runs; this push makes a sent request and
+a streaming answer appear without waiting for the next tick (the
+responsiveness request of 2026-12-30).  `yeah-journal-update'
+coalesces the flush and the view is continued from the cache, so a
+burst of records costs one cheap incremental update, not a rebuild
+per record.  The listener is observational: it only reads the buffer
+list and refreshes the buffers that show SESSION."
+  (dolist (buffer (buffer-list))
+    (when (buffer-live-p buffer)
+      (with-current-buffer buffer
+        (when (and (derived-mode-p 'yeah-mode)
+                   yeah-product--control
+                   (eq (yeah-control-session yeah-product--control)
+                       session))
+          (yeah-product--refresh))))))
+
+(add-hook 'yeah-events-write-functions #'yeah-product--push-refresh)
 
 (defun yeah-product--note-beat ()
   "Note one fire of this buffer's refresh timer.
@@ -427,7 +458,9 @@ the journal of the session -- the number the next freeze report owes.
 A gap the frame spent iconified names nothing: the OS hid the frame
 before it suspended the process, so the silence is background time,
 not a frozen thread -- the phone wrote hours of stall on every return
-to the app (2026-12-21)."
+to the app (2026-12-21).  The mobile diagnostic breaks the gap into
+the seconds of GC, the seconds the system was awake and the seconds
+it slept; the schema accepts the breakdown (wave i302)."
   (let* ((now (float-time))
          (gc gc-elapsed)
          (up (yeah-product--system-uptime))
@@ -617,9 +650,7 @@ input, and the input is what opens."
             (yeah-sidebar-note-current (plist-get open-session :project)
                                        (plist-get open-session :id))
             ;; Show the journal first, then let an explicit compose take
-            ;; the selection last.  Doing it in the other order left the
-            ;; composer visible but the journal selected, so the next
-            ;; toolbar Send ran in the wrong buffer and hid the field.
+            ;; the selection last (the mobile order).
             (yeah-layout-show existing t)
             (when (yeah-product--compose-on-open-p open-session compose)
               (yeah-journal-ask-command)))
@@ -676,19 +707,17 @@ input, and the input is what opens."
                                    (yeah-journal-buffer journal)
                                  ;; A hidden frame does no work: the OS
                                  ;; froze the process in the background.
-                                 ;; An error in one beat is swallowed --
-                                 ;; the error bell of the walk of
-                                 ;; 2026-12-21 rang every half second
-                                 ;; after the app closed, and only a
-                                 ;; force stop silenced it.
-                                 (unless (eq (frame-visible-p
-                                              (selected-frame))
+                                 (unless (eq (frame-visible-p (selected-frame))
                                              'icon)
-                                   (condition-case nil
+                                   (condition-case err
                                        (progn
                                          (yeah-product--note-beat)
                                          (yeah-product--refresh))
-                                     (error nil)))))))))
+                                     (error
+                                      (let ((msg (error-message-string err)))
+                                        (unless (equal msg yeah-product--last-refresh-error)
+                                          (setq yeah-product--last-refresh-error msg)
+                                          (message "Yeah: refresh failed: %s" msg))))))))))))
         ;; A fresh session has nothing to read yet: the composer is the
         ;; first screen.  A resumed session opens the transcript the
         ;; person left -- and an explicit COMPOSE opens the input over
@@ -696,13 +725,9 @@ input, and the input is what opens."
         (yeah-layout-show (yeah-journal-buffer journal) t)
         (when yeah-product-sidebar-on-open
           (yeah-sidebar-show root))
-        ;; The marker of the new session must follow its own open:
-        ;; the live branch notes the sidebar above, and the road of
-        ;; the view notes it only when the journal already carries a
-        ;; session id -- a brand-new one does not, and the complaint
-        ;; of 2026-12-28 read the stuck » on the old session after a
-        ;; tap on Новая сессия.  The note comes after the show so a
-        ;; sidebar opened here adopts the mark on its first render.
+        ;; The marker of the new session follows its own open: a brand-new
+        ;; session has no id in the view yet, so the note comes after the
+        ;; show (the complaint of 2026-12-28).
         (yeah-sidebar-note-current root (plist-get session :id))
         (when (yeah-product--compose-on-open-p session compose)
           (with-current-buffer (yeah-journal-buffer journal)
@@ -729,7 +754,7 @@ FORCE non-nil answers yes whatever the switches of the placement say."
 (defun yeah-product--current-control ()
   "Return the controller of the current `yeah-mode' buffer."
   (unless (and (derived-mode-p 'yeah-mode) yeah-product--control)
-    (user-error "Yeah: current buffer is not a Yeah session"))
+    (user-error (yeah-tr "Yeah: current buffer is not a Yeah session")))
   yeah-product--control)
 
 (defun yeah-product-ask (&optional prompt)
@@ -779,7 +804,7 @@ Interactively, open the full steering composer."
                                    (plist-get input :id)))
                            pending)))
      (unless choices
-       (user-error "Yeah: no pending input"))
+       (user-error (yeah-tr "Yeah: no pending input")))
      (list (cdr (assoc (completing-read "Withdraw input: " choices nil t)
                        choices)))))
   (yeah-control-withdraw (yeah-product--current-control) id)
@@ -805,7 +830,7 @@ person, in the format the person already reads."
   (interactive "fDiff buffer with file: ")
   (let ((buffer (find-buffer-visiting (expand-file-name path))))
     (unless (buffer-live-p buffer)
-      (user-error "Yeah: no visiting buffer for %s" path))
+      (user-error (yeah-tr "Yeah: no visiting buffer for %s" path)))
     (diff-buffer-with-file buffer)))
 
 (defun yeah-doctor ()

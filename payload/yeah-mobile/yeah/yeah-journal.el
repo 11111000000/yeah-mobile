@@ -126,13 +126,18 @@ Nil means `yeah-journal-default-view' applies.")
 BUFFER is the transcript buffer.  DRIVER is the plist of action callbacks.
 VIEW is the last pure view rendered.  BLOCKS maps a block id to its text and
 markers.  PENDING is the newest view waiting to be applied.  TIMER coalesces
-updates."
+updates.  SOURCES maps a block id to the (INDEX . BLOCK) that was last
+rendered for it, so a block whose source and place are unchanged is not
+rendered again: the expensive prose typography runs only for what moved.
+UI-CACHE is the incremental projection cache of `yeah-ui-view-cached'."
   (buffer nil)
   (driver nil)
   (view nil)
   (blocks nil)
   (pending nil)
-  (timer nil))
+  (timer nil)
+  (sources (make-hash-table :test 'equal))
+  (ui-cache (make-hash-table :test 'eq)))
 
 (defvar-local yeah-journal--current nil
   "The `yeah-journal' shown in the current buffer.")
@@ -583,8 +588,14 @@ it (wave i277)."
 (defun yeah-journal--block-visible-p (block)
   "Return non-nil when BLOCK is visible at the view level."
   (or (not (eq (yeah-journal--view-level) 'chat))
-      (not (eq (plist-get block :kind) :bookkeeping))
-      (eq yeah-journal-bookkeeping 'dim)))
+      (and
+       ;; An approval the rules allowed without a question (`:auto') is a
+       ;; grant, not a conversation: the chat view hides it as machinery,
+       ;; the journal view keeps it.  A question a person answered stays.
+       (not (and (eq (plist-get block :kind) :approval)
+                 (plist-get block :auto)))
+       (or (not (eq (plist-get block :kind) :bookkeeping))
+           (eq yeah-journal-bookkeeping 'dim)))))
 
 (defun yeah-journal--visible-blocks (view)
   "Return the blocks of VIEW visible at the current view level."
@@ -675,24 +686,56 @@ old header printed as columns rides in the tooltip of the title."
      (list hints))))
 
 (defun yeah-journal--save-window-state (buffer)
-  "Return a saved point/window state for BUFFER."
-  (list :point (with-current-buffer buffer (point))
-        :windows
-        (mapcar (lambda (window)
-                  (cons window (window-start window)))
-                (get-buffer-window-list buffer nil t))))
+  "Return a saved point/window state for BUFFER.
+The state carries the tail of the buffer before the change and the
+reading place of every window: a window whose point stood at that
+tail was following the output, and the restore takes it back to the
+new tail even when the buffer point sat elsewhere (wave i290)."
+  (with-current-buffer buffer
+    (list :point (point)
+          :tail (1- (point-max))
+          :windows
+          (mapcar (lambda (window)
+                    (list window (window-start window) (window-point window)))
+                  (get-buffer-window-list buffer nil t)))))
+
+(defun yeah-journal--scroll-window-to-end (window)
+  "Show the end of WINDOW's buffer and place its point there.
+WINDOW keeps its unselected state: the reading place of a window
+that stood at the end follows the streaming output on its own, and
+the window the person is reading is not touched (wave i290)."
+  (let ((height (max 2 (window-body-height window))))
+    (set-window-point window (point-max))
+    (set-window-start window
+                      (save-excursion
+                        (goto-char (point-max))
+                        (forward-line (- height))
+                        (max (point-min) (point)))
+                      t)))
 
 (defun yeah-journal--restore-window-state (buffer state following)
   "Restore BUFFER's point/window state from STATE.
-FOLLOWING means output was at the end and should remain there."
+FOLLOWING means output was at the end and should remain there.  When
+it is nil the saved state still decides, place by place: the buffer
+point returns to its saved spot unless it stood at the saved tail,
+and a window whose reading place stood at that tail — focused or not
+— follows the new one, because after wave i282 the growing answer
+of a live run is a replaced block and the append's FOLLOWING never
+reaches it.  A window scrolled into the transcript keeps the line
+it was reading (wave i290)."
   (when state
     (with-current-buffer buffer
-      (unless following
-        (goto-char (min (point-max) (plist-get state :point))))
-      (dolist (entry (plist-get state :windows))
-        (let ((window (car entry)))
-          (when (window-live-p window)
-            (set-window-start window (min (point-max) (cdr entry)) t)))))))
+      (let ((tail (plist-get state :tail)))
+        (if (or following (and tail (>= (plist-get state :point) tail)))
+            (goto-char (point-max))
+          (goto-char (min (point-max) (plist-get state :point))))
+        (dolist (entry (plist-get state :windows))
+          (let ((window (car entry)))
+            (when (window-live-p window)
+              (if (and tail (>= (nth 2 entry) tail))
+                  (yeah-journal--scroll-window-to-end window)
+                (set-window-point window (min (point-max) (nth 2 entry)))
+                (set-window-start window (min (point-max) (nth 1 entry)) t)))))))))
 
 (defun yeah-journal--fold-machinery (start end)
   "Fold the machinery entries between START and END.
@@ -846,34 +889,49 @@ report of 2026-12-22 04:41)."
     (cl-labels ((apply-block (block index)
                   (let* ((id (yeah-journal--block-id block index))
                          (kind (plist-get block :kind))
-                         ;; The chat view types the prose of a message;
-                         ;; the journal view is the audit and types
-                         ;; nothing.
-                         (text (let ((yeah-journal--prose-p
-                                      (and view-chat
-                                           (memq kind '(:user :assistant)))))
-                                 (yeah-journal--render-block block index)))
                          (entry (gethash id (yeah-journal-blocks journal)))
-                         (fontify (and yeah-journal-fontify
-                                       view-chat
-                                       (eq kind :assistant)))
-                         (fold (and view-chat
-                                    (memq kind '(:tool :approval :activity
-                                                 :reasoning :nudge
-                                                 :compaction :pruning
-                                                 :spawn :child-end
-                                                 :input-withdrawn))))
-                         ;; The words of a conversation carry its
-                         ;; addresses; the audit keeps them as text.
-                         (buttonize (and yeah-journal-links
-                                         view-chat
-                                         (memq kind '(:user :assistant)))))
-                    (if (and entry (not (equal (car entry) text)))
-                        (yeah-journal--replace-block
-                         journal id text fontify fold buttonize)
-                      (unless entry
-                        (yeah-journal--append-block
-                         journal id text fontify fold buttonize))))))
+                         (sources (yeah-journal-sources journal))
+                         (cached (gethash id sources)))
+                    ;; A block whose source and place are unchanged already
+                    ;; stands rendered in the buffer: skip the render whole.
+                    ;; The prose typography of a message is the expensive part
+                    ;; of a tick, and on a live run one block moves while the
+                    ;; rest stand still (the responsiveness probe of
+                    ;; 2026-12-29: a full re-render of a 1 MB journal cost
+                    ;; ~55 ms every 0.5 s).  `equal' compares the source data,
+                    ;; whose big strings are shared with the records, so the
+                    ;; test is cheap and never guesses by hash.
+                    (unless (and entry cached
+                                 (= (car cached) index)
+                                 (equal (cdr cached) block))
+                      (let* (;; The chat view types the prose of a message;
+                             ;; the journal view is the audit and types
+                             ;; nothing.
+                             (text (let ((yeah-journal--prose-p
+                                          (and view-chat
+                                               (memq kind '(:user :assistant)))))
+                                     (yeah-journal--render-block block index)))
+                             (fontify (and yeah-journal-fontify
+                                           view-chat
+                                           (eq kind :assistant)))
+                             (fold (and view-chat
+                                        (memq kind '(:tool :approval :activity
+                                                     :reasoning :nudge
+                                                     :compaction :pruning
+                                                     :spawn :child-end
+                                                     :input-withdrawn))))
+                             ;; The words of a conversation carry its
+                             ;; addresses; the audit keeps them as text.
+                             (buttonize (and yeah-journal-links
+                                             view-chat
+                                             (memq kind '(:user :assistant)))))
+                        (if (and entry (not (equal (car entry) text)))
+                            (yeah-journal--replace-block
+                             journal id text fontify fold buttonize)
+                          (unless entry
+                            (yeah-journal--append-block
+                             journal id text fontify fold buttonize)))
+                        (puthash id (cons index block) sources))))))
       (cl-loop for block in blocks
                for index from 0
                do (apply-block block index)))
@@ -1055,6 +1113,7 @@ trouble."
       (let ((inhibit-read-only t))
         (erase-buffer)
         (setf (yeah-journal-blocks journal) (make-hash-table :test 'equal))
+        (setf (yeah-journal-sources journal) (make-hash-table :test 'equal))
         (insert "# Yeah session\n\n")
         (setf (yeah-journal-view journal) view)
         (setq header-line-format
@@ -1485,7 +1544,12 @@ narrow window read the text edge to edge."
     (if (and yeah-presentation-margins (display-graphic-p))
         (yeah-layout-center (selected-window)
                             yeah-presentation-body-width)
-      (set-window-margins (selected-window) 0 0))))
+      (set-window-margins (selected-window) 0 0))
+    ;; Thin lines between the windows while the switch is on; off puts
+    ;; the dividers of the frame back to what they carried.
+    (if yeah-presentation-dividers
+        (yeah-layout-thin-dividers (window-frame (selected-window)))
+      (yeah-layout-thin-dividers-reset (window-frame (selected-window))))))
 
 (define-derived-mode yeah-journal-mode special-mode "Yeah"
   "A read-only journal of one Yeah session."

@@ -922,6 +922,14 @@ clean bindings never saw (the walk of 2026-12-26)."
     (define-key map [header-line down-mouse-3] #'ignore)
     (define-key map [header-line drag-mouse-1] drag)
     (define-key map [header-line drag-mouse-3] drag)
+    ;; A finger tap the port does not translate into a mouse event
+    ;; arrives as a raw touchscreen pair; answer it on the same guarded
+    ;; release road, so a header button is not half the phone cannot
+    ;; press (the complaint of 2026-12-30: Back and the cross dead).
+    ;; When translation is on these never fire -- the mouse road above
+    ;; answers -- so the two roads never double-fire.
+    (define-key map [header-line touchscreen-down] #'ignore)
+    (define-key map [header-line touchscreen-up] drag)
     map))
 
 (defun yeah-touch--window-closable-p (&optional window)

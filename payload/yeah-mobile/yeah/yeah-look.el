@@ -93,15 +93,45 @@ order with plain spaces."
   "The stage of a refusal, an interruption or an error."
   :group 'yeah-look)
 
+(defvar yeah-look--icon-font-file nil
+  "The bundled decoration font file this Emacs found, or nil.
+The probe of the icon regression reads it: the gate of `yeah-faces'
+asks the family by name, and a font the port has not registered under
+that name leaves the gate closed and every icon silent.")
+
+(defun yeah-look--locate-icon-font ()
+  "Return the bundled decoration font file, or nil.
+The APK ships it as NFM.ttf in the home fonts directory; the kernel
+also names SymbolsNerdFontMono-Regular.ttf.  The search walks from the
+library directory up to the home the port scans, so a child Emacs
+whose `user-emacs-directory' differs still finds the file the app
+carries.  The first name that exists wins."
+  (let* ((lib (file-name-directory (or (locate-library "yeah-look") "")))
+         (names (list "NFM.ttf" yeah-faces-icon-font))
+         (dirs (list (expand-file-name "fonts" (getenv "HOME"))
+                     (expand-file-name "../../fonts" lib)
+                     (expand-file-name "../fonts" lib)
+                     (expand-file-name "fonts" lib))))
+    (catch 'found
+      (dolist (dir dirs)
+        (dolist (name names)
+          (let ((file (expand-file-name name dir)))
+            (when (and file (file-regular-p file))
+              (throw 'found file))))))))
+
 (defun yeah-look--register-font ()
   "Register the bundled NerdFont Mono for the icon codepoints.
 The APK copies its fonts into the directory the port scans, and the
 fontset still needs the family named for the private-use ranges the
-powerline shapes live in."
-  (when (and (display-graphic-p) (fboundp 'nerd-icons-set-font))
-    (ignore-errors
-      (require 'nerd-icons nil t)
-      (nerd-icons-set-font yeah-look--font-family))))
+powerline shapes live in.  The bundled file is located and remembered
+so the icon probe can name what the app actually carries; the fontset
+registration is the same road `nerd-icons-set-font' takes."
+  (when (display-graphic-p)
+    (setq yeah-look--icon-font-file (yeah-look--locate-icon-font))
+    (when (fboundp 'nerd-icons-set-font)
+      (ignore-errors
+        (require 'nerd-icons nil t)
+        (nerd-icons-set-font yeah-look--font-family)))))
 
 (defun yeah-look--powerline (name)
   "Return the bare powerline glyph of NAME, or nil.
