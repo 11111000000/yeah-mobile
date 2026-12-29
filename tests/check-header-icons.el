@@ -6,18 +6,23 @@
 
 ;;; Commentary:
 
-;; The sidebar and *Yeah Sessions* run their Обновить and Закрыть
-;; through the header buttons of the touch layer, and every touch
-;; screen closes through `yeah-touch--close-button'.  Wave i276 entered
-;; the two verbs into the central registry of the kernel; this check
-;; holds what the surfaces owe the registry now: the plain batch reads
-;; as clean text — words and the build's own marks, no private-use
-;; glyph anywhere near them — a display that carries the decoration
-;; font rides the registry glyph BEFORE the word with the word whole
-;; (the law of wave i274: an icon decorates, it never replaces), and
-;; the three source files name no `nf-cod-' glyph of their own: the
-;; glyph of a verb is adjusted in the registry alone, the surfaces
-;; read kinds.
+;; The sidebar and *Yeah Sessions* run their verbs through the header
+;; buttons of the touch layer, and every touch screen closes through
+;; `yeah-touch--close-button'.  Wave i276 entered the header verbs
+;; into the central registry of the kernel; the owner's walk of
+;; 2026-12-29 set the shape of the session headers: the first button
+;; of *Yeah Sessions* creates a session (Новая), the refresh rides
+;; its registry icon, and the close is the cross of every screen at
+;; the right border — never the word Закрыть, because a window that
+;; closes with a word where every other window closes with a cross
+;; is a different act in the same place.  This check holds what the
+;; surfaces owe the registry now: the plain batch reads as clean text
+;; — words and the build's own marks, no private-use glyph anywhere
+;; near them — a display that carries the decoration font rides the
+;; registry glyph BEFORE the word with the word whole (the law of
+;; wave i274: an icon decorates, it never replaces), and the three
+;; source files name no `nf-cod-' glyph of their own: the glyph of a
+;; verb is adjusted in the registry alone, the surfaces read kinds.
 ;;
 ;;   emacs -Q --batch -L payload/yeah-mobile/yeah \
 ;;     -L payload/yeah-mobile/nerd-icons -l tests/check-header-icons.el
@@ -59,9 +64,12 @@
   (yeah-sidebar-mode)
   (let ((text (yeah-check-hicons--header-text header-line-format)))
     (yeah-check-hicons--assert
-     (and (string-search "Обновить" text)
-          (string-search "Закрыть" text))
+     (string-search "Обновить" text)
      "the plain sidebar header lost a verb word")
+    (yeah-check-hicons--assert
+     (and (or (string-search "×" text) (string-search "✕" text))
+          (not (string-search "Закрыть" text)))
+     "the plain sidebar header does not close with the cross")
     (yeah-check-hicons--assert
      (not (yeah-check-hicons--decorated-p text))
      "the plain sidebar header carries a private-use glyph")))
@@ -79,9 +87,18 @@
             nil (format "the batch populate signalled: %S" err))))
   (let ((text (yeah-check-hicons--header-text header-line-format)))
     (yeah-check-hicons--assert
-     (and (string-search "Обновить" text)
-          (string-search "Закрыть" text))
+     (and (string-search "Новая" text)
+          (string-search "Обновить" text))
      "the plain session-list header lost a verb word")
+    (yeah-check-hicons--assert
+     (let ((i (string-match-p "Новая" text))
+           (j (string-match-p "Обновить" text)))
+       (and i j (< i j)))
+     "the session-list header does not lead with the new session")
+    (yeah-check-hicons--assert
+     (and (or (string-search "×" text) (string-search "✕" text))
+          (not (string-search "Закрыть" text)))
+     "the plain session-list header does not close with the cross")
     (yeah-check-hicons--assert
      (not (yeah-check-hicons--decorated-p text))
      "the plain session-list header carries a private-use glyph"))
@@ -119,8 +136,8 @@
          (string-search (concat refresh-glyph "Обновить") text)
          "the sidebar header does not ride the refresh glyph")
         (yeah-check-hicons--assert
-         (string-search (concat close-glyph "Закрыть") text)
-         "the sidebar header does not ride the close glyph")
+         (string-search close-glyph text)
+         "the sidebar header does not ride the close cross")
         (yeah-check-hicons--assert
          (string-search "Обновить" text)
          "the sidebar header lost the word under the icon")))
@@ -135,8 +152,13 @@
          (string-search (concat refresh-glyph "Обновить") text)
          "the session-list header does not ride the refresh glyph")
         (yeah-check-hicons--assert
-         (string-search (concat close-glyph "Закрыть") text)
-         "the session-list header does not ride the close glyph")))
+         (string-search close-glyph text)
+         "the session-list header does not ride the close cross")
+        (yeah-check-hicons--assert
+         (let ((i (string-match-p "Новая" text))
+               (j (string-match-p "Обновить" text)))
+           (and i j (< i j)))
+         "the decorated session-list header does not lead with the new session")))
     ;; The close button of a screen: the registry mark dresses the
     ;; build's mark, and the label of the button stays readable.
     (let* ((segment (yeah-touch--close-button #'ignore nil 5))

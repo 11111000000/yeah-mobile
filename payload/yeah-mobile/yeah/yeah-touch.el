@@ -914,6 +914,17 @@ plain mark of the day before stays."
     (concat (or (and glyph (concat glyph " ")) "")
             (if (yeah-faces--android-build-p) "×" "✕"))))
 
+(defun yeah-touch--new-label ()
+  "Return the label of the new-session header button for this build.
+The registry names no `new' kind yet, so the button leads with the
+plain plus: U+002B is ASCII, every font the build ships draws it,
+the same law that chose U+00D7 for the close mark (the walk of
+2026-12-24 read the glyphless box of U+2715).  When the kernel
+enters a `new' kind into `yeah-faces--kind-specs', the registry
+glyph rides ahead of the word here and no surface changes — the
+button reads a kind, never a glyph."
+  (concat (or (yeah-touch--verb-icon 'new) "+") " Новая"))
+
 (defcustom yeah-touch-composer-always t
   "When non-nil, the input of an active session is never a hunt.
 The journal of the session shows with the composer below it, on
