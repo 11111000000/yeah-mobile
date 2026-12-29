@@ -10,9 +10,10 @@
 ;; buttons of the touch layer, and every touch screen closes through
 ;; `yeah-touch--close-button'.  Wave i276 entered the header verbs
 ;; into the central registry of the kernel; the owner's walk of
-;; 2026-12-29 set the shape of the session headers: the first button
-;; of *Yeah Sessions* creates a session (Новая), the refresh rides
-;; its registry icon, and the close is the cross of every screen at
+;; 2026-12-29 set the shape of the session headers: *Yeah Sessions*
+;; creates a session from a body button (Новая сессия), the header
+;; refresh rides its registry icon, and the close is the cross of
+;; every screen at
 ;; the right border — never the word Закрыть, because a window that
 ;; closes with a word where every other window closes with a cross
 ;; is a different act in the same place.  This check holds what the
@@ -87,14 +88,15 @@
             nil (format "the batch populate signalled: %S" err))))
   (let ((text (yeah-check-hicons--header-text header-line-format)))
     (yeah-check-hicons--assert
-     (and (string-search "Новая" text)
-          (string-search "Обновить" text))
-     "the plain session-list header lost a verb word")
+     (string-search "Обновить" text)
+     "the plain session-list header lost the refresh verb")
     (yeah-check-hicons--assert
-     (let ((i (string-match-p "Новая" text))
-           (j (string-match-p "Обновить" text)))
-       (and i j (< i j)))
-     "the session-list header does not lead with the new session")
+     (not (string-search "Новая" text))
+     "the session-list header still carries the new-session button")
+    (yeah-check-hicons--assert
+     (string-search "Новая сессия"
+                    (buffer-substring-no-properties (point-min) (point-max)))
+     "the session-list body misses the new-session button")
     (yeah-check-hicons--assert
      (and (or (string-search "×" text) (string-search "✕" text))
           (not (string-search "Закрыть" text)))
@@ -155,10 +157,8 @@
          (string-search close-glyph text)
          "the session-list header does not ride the close cross")
         (yeah-check-hicons--assert
-         (let ((i (string-match-p "Новая" text))
-               (j (string-match-p "Обновить" text)))
-           (and i j (< i j)))
-         "the decorated session-list header does not lead with the new session")))
+         (not (string-search "Новая" text))
+         "the decorated session-list header still carries the new-session button")))
     ;; The close button of a screen: the registry mark dresses the
     ;; build's mark, and the label of the button stays readable.
     (let* ((segment (yeah-touch--close-button #'ignore nil 5))

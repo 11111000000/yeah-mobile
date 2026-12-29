@@ -221,26 +221,33 @@ searched when the project holds no sessions yet."
           tabulated-list-entries (mapcar #'yeah-session-list--entry sessions))
     (tabulated-list-init-header)
     (tabulated-list-print t)
+    ;; «Новая сессия» is a body button, not a header glyph: the owner
+    ;; walk of 2026-12-29 found the plus in the header line out of
+    ;; place.  It leads the list, so a person who came to start a
+    ;; fresh session sees it before any old one.
+    (save-excursion
+      (goto-char (point-min))
+      (yeah-touch--insert-button
+       "  Новая сессия  "
+       'face '(:inherit yeah-touch-button :height 1.2)
+       'mouse-face 'highlight
+       'action (lambda (_button) (yeah-session-list-new-session)))
+      (insert "\n"))
     ;; The tabulated header carries the columns; the verbs ride beside
     ;; them because the phone has no `g' and no `q' (the complaint of
     ;; 2026-12-28 asked *Yeah Sessions* for the same verbs the sidebar
     ;; header already answers).  They re-attach here -- `init-header'
     ;; overwrote the line -- so a refresh does not lose the buttons it
-    ;; just served.  The owner's walk of 2026-12-29 set the shape: the
-    ;; first button creates a session (a person who came to the list
-    ;; may want none of the old ones), the refresh rides its registry
-    ;; icon, and the close is the cross of every touch screen at the
-    ;; right border -- always there, never the word Закрыть.
+    ;; just served.  The refresh rides its registry icon and the close
+    ;; is the cross of every touch screen at the right border -- always
+    ;; there, never the word Закрыть.  Creating a session moved to the
+    ;; body button above (the owner walk of 2026-12-29).
     (let ((base (if (listp header-line-format)
                     header-line-format
                   (list header-line-format))))
       (setq header-line-format
             (append base
                     (list "  "
-                          (yeah-touch--header-button
-                           (yeah-touch--new-label)
-                           #'yeah-session-list-new-session)
-                          " "
                           (yeah-touch--header-button
                            (concat (or (yeah-touch--verb-icon 'refresh) "")
                                    "Обновить")

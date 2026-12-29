@@ -396,17 +396,17 @@ Return non-nil when the tap happened."
       (yeah-check--note-true "a foreign window rides the strip"
                              (string-empty-p foreign)))))
 
-;; the «Меню» strip button opens the tappable menu of the journal
+;; the «Меню» strip button opens the tappable menu of the journal.
+;; The menu is a bottom scratch window, not a recursive edit: open it,
+;; then tap «Написать» -- the one composer road, «Спросить» was its twin
+;; (the owner walk of 2026-12-29).
 (let ((menu-ran nil))
-  (cl-letf (((symbol-function 'recursive-edit)
-             (lambda (&optional _level)
-               (yeah-check--tap (get-buffer "*Yeah меню*") "Спросить")))
-            ((symbol-function 'exit-recursive-edit)
-             (lambda (&rest _) nil))
-            ((symbol-function 'yeah-journal-ask-command)
+  (cl-letf (((symbol-function 'yeah-journal-open-composer-command)
              (lambda () (interactive) (setq menu-ran t))))
     (yeah-touch--journal-menu-open)
-    (yeah-check--note-true "the menu «Спросить» did not run ask" menu-ran)))
+    (yeah-check--tap (get-buffer "*Yeah меню*") "Написать")
+    (yeah-check--note-true "the menu «Написать» did not run the composer"
+                           menu-ran)))
 
 ;; P11a: the toolbar's Stop follows the active turn, not every screen.
 (let ((foreign (with-temp-buffer
@@ -508,16 +508,13 @@ Return non-nil when the tap happened."
 ;; P11c: the global toolbar menu is the phone menu, not the port's
 ;; keyboard-facing context menu.
 (let ((toggled nil))
-  (cl-letf (((symbol-function 'recursive-edit)
-             (lambda (&optional _level)
-               (yeah-check--tap (get-buffer "*Yeah меню*") "Сессии")))
-            ((symbol-function 'exit-recursive-edit) (lambda (&rest _) nil))
-            ((symbol-function 'yeah-sidebar-toggle)
+  (cl-letf (((symbol-function 'yeah-sidebar-toggle)
              (lambda (&optional _root)
                (interactive)
                (setq toggled t))))
     (with-temp-buffer
       (yeah-mobile-menu-command)
+      (yeah-check--tap (get-buffer "*Yeah меню*") "Сессии")
       (yeah-check--note-true
        "the global menu did not run the session list" toggled))))
 
