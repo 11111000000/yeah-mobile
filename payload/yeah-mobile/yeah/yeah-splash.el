@@ -503,12 +503,12 @@ the wizard replaces it whole.")
      :endpoint "/chat/completions"
      :models "deepseek-chat,deepseek-reasoner")
     (qwen
-     :label "Qwen — DashScope"
+     :label "Qwen — Token Plan"
      :feature gptel-openai
      :constructor gptel-make-openai
-     :host "dashscope-intl.aliyuncs.com"
+     :host "token-plan.ap-southeast-1.maas.aliyuncs.com"
      :endpoint "/compatible-mode/v1/chat/completions"
-     :models "qwen-max,qwen-plus")
+     :models "qwen4-max,qwen3.8-max,qwen3.8-flash,qwen3.7-max,qwen3.7-plus,qwen3.6-flash")
     (minimax
      :label "MiniMax"
      :feature gptel-openai
