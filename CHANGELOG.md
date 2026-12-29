@@ -9,6 +9,21 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.73 — 2026-12-29
+
+- The interface and the agent speak English by default. A new
+  **Language** row in Settings switches every surface to Russian —
+  the splash, the buttons, the menus, the hints, the diagnostics and
+  the agent's own answers — and the choice persists in settings.el
+  across restarts and payload updates. Switching back is one tap.
+- The first-run screen, the key form and the provider wizard speak
+  the selected language too; their strings moved out of the app's
+  bootstrap into the shared catalog, so a translation update reaches
+  them with the payload, without a new APK.
+- The settings template ships an empty API key instead of a
+  placeholder word; a phone that upgrades keeps its old settings,
+  and the placeholder is still recognized until the key is re-saved.
+
 ## v0.72 — 2026-12-29
 
 - The APK installs on modern Android: the build rides build-tools 35 with 16 KB zipalign (`-P`), so the native libraries align for the 16 KB-page devices of Android 15+ — the refusal the v0.69 build met on GrapheneOS and LineageOS is gone.
