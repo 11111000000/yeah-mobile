@@ -1147,8 +1147,8 @@
     },
     {
       "id": "the-header-buttons-answer-the-raw-touch",
-      "text": "the header close keymap answers a raw touchscreen-up tap on the guarded release road beside the mouse road",
-      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
+      "text": "the header button keymap answers the raw Emacs 30/31 touchscreen events directly: header-line touchscreen-begin records the press, header-line touchscreen-end runs the button command only for the same touch id, on the same button command and within the click fuzz; a press, a drag, a cancelled touch or a foreign id runs nothing. The slider binds the real event names, so a tap no longer depends on the translated mouse event finding the header keymap, and the mouse road stays for a mouse",
+      "scope": [ "payload/yeah-mobile/yeah/", "tests/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -1161,16 +1161,16 @@
           "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -L payload/yeah-mobile/gptel -l tests/check-header-answers-the-raw-touch.el"
         }
       ],
-      "falsifier": "a finger tap the port does not translate reaches no binding and the header button is dead",
+      "falsifier": "a finger or stylus tap on a header button (the doctor's Refresh/Tests/Font, Back, the cross) is dead because the raw touch events reach no binding, or a press, a drag, a cancel or a foreign touch id fires the button",
       "register": "fact",
-      "control": "sed -i '/(define-key map \\[header-line touchscreen-up\\] drag)/d' payload/yeah-mobile/yeah/yeah-touch.el",
+      "control": "sed -i '/\\[header-line touchscreen-begin\\]/d' payload/yeah-mobile/yeah/yeah-touch.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
     },
     {
       "id": "the-phone-opens-the-service-placement",
-      "text": "yeah-product-placement defaults to service on Android; yeah-product-open routes to yeah-service-open and returns the service-ui buffer with a live child Emacs process",
+      "text": "yeah-product-placement defaults to service on Android; yeah-product-open routes to yeah-service-open and returns the service-ui buffer with a live child Emacs process, and when the service cannot start at all the open falls back to the attached placement in this Emacs instead of returning the splash socket error",
       "scope": [ "payload/yeah-mobile/yeah/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
@@ -1184,9 +1184,55 @@
           "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -L payload/yeah-mobile/gptel -l tests/check-product-service-placement.el"
         }
       ],
-      "falsifier": "the product keeps running the agent loop in the UI Emacs and the service placement is never opened",
+      "falsifier": "the product keeps running the agent loop in the UI Emacs, the service placement is never opened, or a dead service raises the socket error instead of opening attached",
       "register": "fact",
       "control": "sed -i \"s/(if (eq yeah-product-placement 'service)/(if nil/\" payload/yeah-mobile/yeah/yeah-product.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-header-mouse-face-lights-one-button",
+      "text": "each header button and the close button carries its own eq-distinct mouse-face specification (a fresh (:inherit highlight) face spec), so Emacs ends the highlight run at the button's edge and a stylus hover lights one button instead of the whole concatenated strip -- the doctor's Refresh, Tests and Font lit together as one run on 2026-12-30",
+      "scope": [ "payload/yeah-mobile/yeah/", "tests/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-header-mouse-face-runs.el"
+        }
+      ],
+      "falsifier": "two adjacent buttons share an eq mouse-face value or the mouse-face run crosses a button boundary",
+      "register": "fact",
+      "control": "sed -i \"0,/'mouse-face (yeah-touch--mouse-face)/s//'mouse-face 'highlight/\" payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-service-child-loads-the-model-init",
+      "text": "yeah-product--service-init-file writes service-init.el that puts the payload's yeah/gptel/compat/transient/nerd-icons on the clean service child's load-path, requires gptel, gptel-openai and yeah-gptel, and then loads settings.el; a clean Emacs started with -Q --batch on that init alone ends with a live gptel-backend, the model from settings.el and yeah-gptel-request fbound, so the child no longer dies on settings.el (the other half of the phone's no service on socket of 2026-12-30), and yeah-product-open falls back to the attached placement when the service cannot start",
+      "scope": [ "payload/yeah-mobile/yeah/", "tests/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/gptel -l tests/check-service-init-carries-gptel.el"
+        }
+      ],
+      "falsifier": "the clean service child loads settings.el without gptel on its load-path and dies before binding its socket, or the service init names no model",
+      "register": "fact",
+      "control": "sed -i 's/\\\\\"yeah\\\\\" \\\\\"gptel\\\\\" \\\\\"compat\\\\\"/\\\\\"yeah\\\\\" \\\\\"compat\\\\\"/' payload/yeah-mobile/yeah/yeah-product.el",
       "catches": null,
       "control_twin": null,
       "waiver": null

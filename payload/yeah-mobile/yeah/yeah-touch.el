@@ -867,10 +867,15 @@ the answer has arrived."
 (defun yeah-touch--header-button (label command &optional face)
   "Return the header-line segment LABEL that runs COMMAND on a tap.
 FACE, when given, dresses this one button -- the blink of the
-waiting question paints it quiet and bright without a second timer."
+waiting question paints it quiet and bright without a second timer.
+The mouse face is a fresh specification per button: Emacs extends a
+mouse-face highlight over the whole contiguous run of equal values,
+so three buttons concatenated with \='highlight' lit as one strip
+(the complaint of 2026-12-30), and the person read them as one
+button."
   (propertize (concat " " label " ")
               'face (or face 'yeah-touch-button)
-              'mouse-face 'highlight
+              'mouse-face (yeah-touch--mouse-face)
               'keymap (yeah-touch--close-keymap command)))
 
 (defun yeah-touch--drag-stayed (event)
@@ -895,6 +900,81 @@ and the release answers only when it stayed."
     (interactive "e")
     (when (yeah-touch--drag-stayed event)
       (funcall command))))
+
+(defvar yeah-touch--header-fuzz 12
+  "Pixels a finger may slide on a header button and still be a tap.
+The header line is thin and a stylus nib slides; a movement larger
+than this is a drag, not a press (the walk of 2026-12-26).")
+
+(defvar yeah-touch--header-press nil
+  "The header button press waiting for its release, or nil.
+A list (ID POSN WINDOW COMMAND): the touch identifier, the starting
+position, the window, and the command the button's mouse road runs.")
+
+(defun yeah-touch--header-command (posn)
+  "Return the header button command at POSN, or nil.
+The keymap text property of the button string is the one road of
+every header button; the mouse-1 binding names the command, so the
+touch road and the mouse road cannot drift apart."
+  (and (consp posn)
+       (eq (posn-area posn) 'header-line)
+       (let ((command (key-binding [header-line mouse-1] t nil posn)))
+         (and (commandp command) command))))
+
+(defun yeah-touch--header-press (event)
+  "Remember a touch press on a header button until its release.
+EVENT is a `touchscreen-begin' event on the header line.  The press
+never runs the button: the command answers when `touchscreen-end'
+arrives on the same button and within `yeah-touch--header-fuzz', so
+a swipe that starts on a button does not press it (the guarded
+release of the mouse road, restated for the raw touch events)."
+  (interactive "e")
+  (let* ((id (caadr event))
+         (posn (cdadr event))
+         (window (posn-window posn))
+         (command (yeah-touch--header-command posn)))
+    (setq yeah-touch--header-press
+          (and command
+               (windowp window)
+               (list id posn window command)))))
+
+(defun yeah-touch--header-release (event)
+  "Run the pressed header button when EVENT is its tap.
+EVENT is a `touchscreen-end' event.  The press recorded by
+`yeah-touch--header-press' answers only when the identifier matches,
+the gesture was not cancelled, the release sits on the same button
+command and the finger moved no more than
+`yeah-touch--header-fuzz' between the two positions."
+  (interactive "e")
+  (let* ((state yeah-touch--header-press)
+         (id (caadr event))
+         (posn (cdadr event))
+         (canceled (caddr event))
+         (command (yeah-touch--header-command posn)))
+    (setq yeah-touch--header-press nil)
+    (when (and state
+               (eq id (nth 0 state))
+               (not canceled)
+               (eq command (nth 3 state)))
+      (let ((start (nth 1 state))
+            (window (nth 2 state)))
+        (when (and (consp start)
+                   (<= (abs (- (car (posn-x-y posn))
+                               (car (posn-x-y start))))
+                       yeah-touch--header-fuzz)
+                   (<= (abs (- (cdr (posn-x-y posn))
+                               (cdr (posn-x-y start))))
+                       yeah-touch--header-fuzz))
+          (when (window-live-p window)
+            (select-window window))
+          (call-interactively (nth 3 state)))))))
+
+(defun yeah-touch--mouse-face ()
+  "Return a fresh mouse-face specification for one touch button.
+Two adjacent buttons share no `eq' face value, so Emacs draws two
+highlights instead of one run; `(:inherit highlight)' merges the
+standard highlight face unchanged."
+  (list :inherit 'highlight))
 
 (defun yeah-touch--close-keymap (command)
   "Return the keymap of a header button answering every pointer.
@@ -922,14 +1002,16 @@ clean bindings never saw (the walk of 2026-12-26)."
     (define-key map [header-line down-mouse-3] #'ignore)
     (define-key map [header-line drag-mouse-1] drag)
     (define-key map [header-line drag-mouse-3] drag)
-    ;; A finger tap the port does not translate into a mouse event
-    ;; arrives as a raw touchscreen pair; answer it on the same guarded
-    ;; release road, so a header button is not half the phone cannot
-    ;; press (the complaint of 2026-12-30: Back and the cross dead).
-    ;; When translation is on these never fire -- the mouse road above
-    ;; answers -- so the two roads never double-fire.
-    (define-key map [header-line touchscreen-down] #'ignore)
-    (define-key map [header-line touchscreen-up] drag)
+    ;; The raw touch events of the port (Emacs 30/31: touchscreen-begin,
+    ;; touchscreen-update, touchscreen-end) answer the same press and
+    ;; release road directly.  A real key binding in the button's own
+    ;; keymap wins over the function-key-map translation, so the touch
+    ;; never depends on the translated mouse event reaching the header
+    ;; keymap (the complaint of 2026-12-30: the doctor's Refresh/Tests/
+    ;; Font, Back and the cross dead on the phone, while the stylus lit
+    ;; them).  The mouse road above stays for a real mouse.
+    (define-key map [header-line touchscreen-begin] #'yeah-touch--header-press)
+    (define-key map [header-line touchscreen-end] #'yeah-touch--header-release)
     map))
 
 (defun yeah-touch--window-closable-p (&optional window)
@@ -983,7 +1065,7 @@ tap, because a release that drifted a hair off a one-column glyph
 landed on the unpropertized space beside it."
   (propertize (concat " " label " ")
               'face 'yeah-touch-button
-              'mouse-face 'highlight
+              'mouse-face (yeah-touch--mouse-face)
               'help-echo (or help label)
               'keymap (yeah-touch--close-keymap command)))
 
