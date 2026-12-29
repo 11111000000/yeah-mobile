@@ -15,8 +15,15 @@
 ;; that a live child process carries the service.  The control (forcing
 ;; the attached branch) makes the return an attached journal.
 ;;
-;; Exit codes: 0 -- the product routes to the service placement;
-;; 1 -- it routes to the attached one.
+;; The second half is the phone of 2026-12-29: when the service cannot
+;; start at all (a missing socket, a child that died), the open must not
+;; send the person back to the splash with the socket error.  It falls
+;; back to the attached placement in this Emacs, so the agent still
+;; opens.  The check stubs `yeah-service-open' to signal and asserts the
+;; open returns a live attached journal buffer.
+;;
+;; Exit codes: 0 -- the product routes to the service placement and
+;; answers a dead one with the attached road; 1 -- it does not.
 
 ;;; Code:
 
@@ -34,8 +41,10 @@
 (let* ((failures nil)
        (root (make-temp-file "yeah-place-root" t))
        (yeah-data-home (make-temp-file "yeah-place-data" t))
+       (yeah-mobile-home (make-temp-file "yeah-place-home" t))
        (yeah-product-placement 'service)
-       (buffer nil))
+       (buffer nil)
+       (fallback nil))
   (unwind-protect
       (progn
         (setq buffer (yeah-product-open root nil nil nil nil nil "auto" nil nil))
@@ -51,11 +60,33 @@
                  (lambda ()
                    (let ((proc (gethash "mobile" yeah-service--processes)))
                      (and proc (process-live-p proc)))))
-          (push "no live service process was started" failures)))
+          (push "no live service process was started" failures))
+        ;; A dead service must open the attached agent, not signal to the
+        ;; splash.
+        (let ((yeah-product-placement 'service))
+          (cl-letf (((symbol-function 'yeah-service-open)
+                     (lambda (&rest _)
+                       (signal 'error '("yeah-client-connect: no service on socket")))))
+            (setq fallback
+                  (yeah-product-open root nil nil nil nil nil "auto" nil nil))))
+        (unless (buffer-live-p fallback)
+          (push "a dead service returned no buffer" failures))
+        (when (buffer-live-p fallback)
+          (with-current-buffer fallback
+            (unless (derived-mode-p 'yeah-journal-mode)
+              (push (format "the fallback returned %S, not a journal"
+                            major-mode)
+                    failures))
+            (when (derived-mode-p 'yeah-service-ui-mode)
+              (push "the fallback stayed in the service placement" failures))
+            (unless (bound-and-true-p yeah-product--control)
+              (push "the fallback opened no attached control" failures)))))
     (ignore-errors (yeah-service-stop "mobile"))
     (when (buffer-live-p buffer) (kill-buffer buffer))
+    (when (buffer-live-p fallback) (kill-buffer fallback))
     (ignore-errors (delete-directory root t))
-    (ignore-errors (delete-directory yeah-data-home t)))
+    (ignore-errors (delete-directory yeah-data-home t))
+    (ignore-errors (delete-directory yeah-mobile-home t)))
   (dolist (failure failures)
     (message "service-placement: %s" failure))
   (kill-emacs (if failures 1 0)))

@@ -1,0 +1,38 @@
+{
+  "id": "M4",
+  "title": "the header buttons answer the raw touch, the service child carries its model init",
+  "intent": "The phone of 2026-12-29/30 named two failures of v0.74. The service placement could not start: yeah-service--emacs-program resolved /proc/self/exe on the port (kernel wave i307 now prefers yeah-child-program), and the clean service child loaded settings.el with no gptel on its load-path, so (require 'gptel-openai) died before the socket was bound. yeah-product--service-init-file now writes service-init.el (the payload's yeah/gptel/compat/transient/nerd-icons load-path, require gptel + gptel-openai + yeah-gptel, then settings.el), and a service open that still fails falls back to the attached placement instead of returning to the splash with the socket error. The header buttons (the doctor's Refresh/Tests/Font, Back, the cross) were dead under the finger while the stylus hover lit all of them as one run: the close keymap bound touchscreen-down/up, events Emacs 30/31 never generates, and the buttons shared one eq mouse-face value across one concat string. The map now binds header-line touchscreen-begin/end directly in the button's own keymap (the press records, the release runs the command only for the same id, same button and within the click fuzz), and every button carries a fresh (:inherit highlight) mouse-face so the run ends at the button's edge. The sync carries kernel i307 (KERNEL.sha).",
+  "touches": [
+    "payload/yeah-mobile/yeah/yeah-touch.el",
+    "payload/yeah-mobile/yeah/yeah-product.el",
+    "forks/yeah-product.el.patch",
+    "tests/check-header-answers-the-raw-touch.el",
+    "tests/check-header-mouse-face-runs.el",
+    "tests/check-service-init-carries-gptel.el",
+    "tests/check-product-service-placement.el",
+    "KERNEL.sha",
+    "payload/yeah-mobile/MANIFEST.sha256",
+    "scripts/check-update.sh",
+    "spec.json",
+    "waves/wave-M4.json"
+  ],
+  "checks": [
+    "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -L payload/yeah-mobile/gptel -l tests/check-header-answers-the-raw-touch.el",
+    "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-header-mouse-face-runs.el",
+    "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/gptel -l tests/check-service-init-carries-gptel.el",
+    "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -L payload/yeah-mobile/gptel -l tests/check-product-service-placement.el",
+    "./scripts/sync-kernel.sh --check",
+    "./scripts/check-update.sh"
+  ],
+  "claims": [
+    "the-header-buttons-answer-the-raw-touch",
+    "the-header-mouse-face-lights-one-button",
+    "the-service-child-loads-the-model-init",
+    "the-phone-opens-the-service-placement"
+  ],
+  "objection": "The first objection: binding touchscreen-begin in the button keymap steals the swipe that starts on the header. The answer: the header line is a thin strip outside the scrolling body; the press records and a slide past the fuzz runs nothing, so a gesture that starts on a button neither scrolls nor fires the button. The second objection: the fresh (:inherit highlight) mouse-face could render differently from the named highlight face. The answer: merge_face_ref handles the :inherit plist and merges the same highlight face; the check asserts the spec is (:inherit highlight) and the runs are eq-distinct. The third objection: a service init written by the UI could drift from settings.el. The answer: the UI writes it from the one home it knows, the child loads settings.el from that same home on every start, and the clean-child check loads the generated file in a fresh -Q --batch Emacs.",
+  "refuted_by": "sed -i '/\\[header-line touchscreen-begin\\]/d' payload/yeah-mobile/yeah/yeah-touch.el -> check-header-answers-the-raw-touch exit 1; sed -i \"0,/'mouse-face (yeah-touch--mouse-face)/s//'mouse-face 'highlight/\" payload/yeah-mobile/yeah/yeah-touch.el -> check-header-mouse-face-runs exit 1; sed -i 's/\\\\\"yeah\\\\\" \\\\\"gptel\\\\\" \\\\\"compat\\\\\"/\\\\\"yeah\\\\\" \\\\\"compat\\\\\"/' payload/yeah-mobile/yeah/yeah-product.el -> check-service-init-carries-gptel exit 1; all restored green (2026-12-29).",
+  "note": "2026-12-29 (UTC): all four checks green and each control red then restored green; the kernel wave i307 (c96c06f) rides KERNEL.sha through sync-kernel.sh.",
+  "made_by": "codex",
+  "allocated_by": "owner"
+}
