@@ -940,7 +940,7 @@
       ],
       "falsifier": "the check passes when a header button or in-field Send drops a guarded road, when a press runs the action, or when the 31.1 stand is missing and the leg answers pass instead of unknown",
       "register": "fact",
-      "control": "sed -i 's/(define-key map \\[header-line down-mouse-1\\] #'ignore)//' payload/yeah-mobile/yeah/yeah-touch.el",
+      "control": "sed -i '/header-line drag-mouse-1/d' payload/yeah-mobile/yeah/yeah-touch.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
