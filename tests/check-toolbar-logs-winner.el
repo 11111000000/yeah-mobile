@@ -51,18 +51,18 @@
     (check-tlw--assert
      (eq (check-tlw--command (check-tlw--cell map 'logs))
          'yeah-logs-menu)
-     "the bar does not carry the Логи button on its menu command")
+     "the bar does not carry the Logs button on its menu command")
     (check-tlw--assert
-     (equal (check-tlw--label (check-tlw--cell map 'logs)) "Логи")
+     (equal (check-tlw--label (check-tlw--cell map 'logs)) (yeah-tr "Logs"))
      "the logs button lost its label")
     (check-tlw--assert
      (eq (check-tlw--command (check-tlw--cell map 'back))
          'yeah-touch--winner-back)
-     "the bar does not carry the Назад button on the winner road")
+     "the bar does not carry the Back button on the winner road")
     (check-tlw--assert
      (eq (check-tlw--command (check-tlw--cell map 'forward))
          'yeah-touch--winner-forward)
-     "the bar does not carry the Вперёд button on the winner road")))
+     "the bar does not carry the Forward button on the winner road")))
 
 ;; Law two: the classifier reads the phone's own error and a warning
 ;; out of *Messages*, and a plain note is neither.  The timer line is
@@ -127,7 +127,7 @@
       (dolist (failure (nreverse check-tlw--failures))
         (message "FAIL %s" failure))
       (kill-emacs 1))
-  (message "toolbar-logs-winner: the bar carries Логи, Назад and Вперёд, and the views read the journal")
+  (message "toolbar-logs-winner: the bar carries Logs, Back and Forward, and the views read the journal")
   (kill-emacs 0))
 
 ;;; check-toolbar-logs-winner.el ends here

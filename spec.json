@@ -3,8 +3,15 @@
   "goal": {
     "text": "Yeah Mobile: a private Android distribution of Emacs with bundled POSIX tools, TLS and the Yeah agent preinstalled",
     "scope": [
-      "build/", "install/", "waves/", "PLAN.md", "scripts/", "artifacts/",
-      "patches/", "payload/", "branding/"
+      "build/",
+      "install/",
+      "waves/",
+      "PLAN.md",
+      "scripts/",
+      "artifacts/",
+      "patches/",
+      "payload/",
+      "branding/"
     ],
     "by": "p.b.kosov@yandex.ru",
     "at": 1798286681,
@@ -14,7 +21,11 @@
     {
       "id": "splash-in-every-build",
       "text": "every packaged yeah-mobile APK carries the splash screen: logo.png, yeah-splash.el and the stamped version in assets, and the bootstrap dex calls the splash screen",
-      "scope": [ "scripts/", "artifacts/", "patches/" ],
+      "scope": [
+        "scripts/",
+        "artifacts/",
+        "patches/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -22,7 +33,10 @@
       "archived": true,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "python3 scripts/check-splash.py" }
+        {
+          "kind": "verifier",
+          "spec": "python3 scripts/check-splash.py"
+        }
       ],
       "falsifier": "check-splash passes an APK that misses a splash asset, misses the version stamp or whose dex lacks the splash call",
       "register": "fact",
@@ -34,7 +48,11 @@
     {
       "id": "splash-in-every-packaged-apk",
       "text": "every packaged yeah-mobile APK carries the splash screen: logo.png, yeah-splash.el and the stamped version in assets, and the bootstrap dex calls the splash screen",
-      "scope": [ "scripts/", "artifacts/", "patches/" ],
+      "scope": [
+        "scripts/",
+        "artifacts/",
+        "patches/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -57,7 +75,10 @@
     {
       "id": "splash-gate-bites",
       "text": "the splash gate of every packaged yeah-mobile APK refuses a build whose stamp does not answer the payload -- the agent version the payload carries is the one the gate accepts -- and passes the intact release (the gate is scripts/check-splash.py, the same road the build runs last)",
-      "scope": [ "scripts/", "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "scripts/",
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -67,7 +88,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.72-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.72'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.73-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.73'"
         }
       ],
       "falsifier": "the gate stays green on an apk whose logo.png asset has been dropped",
@@ -80,7 +101,10 @@
     {
       "id": "the-payload-update-verifies-content",
       "text": "the payload update pins the head of main, downloads at the pinned commit, and refuses a staged file whose sha256 differs from the payload manifest",
-      "scope": [ "payload/", "scripts/" ],
+      "scope": [
+        "payload/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -88,7 +112,10 @@
       "archived": false,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "scripts/check-update.sh" }
+        {
+          "kind": "verifier",
+          "spec": "scripts/check-update.sh"
+        }
       ],
       "falsifier": "the update installs a payload whose file differs from its manifest hash, or reads any payload file from a URL that does not name the pinned commit",
       "register": "fact",
@@ -100,7 +127,10 @@
     {
       "id": "the-splash-names-the-build-and-the-agent",
       "text": "Every packaged splash names both versions: the stamped version.el carries the mobile build and the Agent beside it, the splash renders the agent line, and the gate refuses a stamp that lost the agent version",
-      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -110,7 +140,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.72-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.72'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.73-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.73'"
         }
       ],
       "falsifier": "the splash gate stays green on an apk whose version.el lost the agent version, or whose splash elisp does not render it",
@@ -123,7 +153,10 @@
     {
       "id": "the-phone-answers-its-own-window",
       "text": "The phone answers its own windows: a session line opens on a tap of finger or stylus, the sidebar header carries Обновить and closes with the cross of every touch screen (never the word Закрыть — the owner's law of 2026-12-29), the agent strip carries Написать and Меню (and Стоп only while live), a foreign window rides no strip, a header button answers both mouse buttons, and the sidebar pointer follower asks `window-list' for windows — a frame in its window slot is the idle-tick bell the phone rang as endless vibration.",
-      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -146,7 +179,10 @@
     {
       "id": "the-apk-answers-its-sources",
       "text": "every packaged APK answers its sources: the payload of the repository rides in the APK byte for byte, the manifest of the APK answers the files it carries, no nested layer hides a stale copy, and every elisp asset of the APK parses",
-      "scope": [ "scripts/", "payload/" ],
+      "scope": [
+        "scripts/",
+        "payload/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "high",
@@ -156,7 +192,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.72-arm64.apk scripts/current.apk; python3 scripts/check-apk-assets.py scripts/current.apk'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.73-arm64.apk scripts/current.apk; python3 scripts/check-apk-assets.py scripts/current.apk'"
         }
       ],
       "falsifier": "an APK whose asset differs from the payload of the repository by one byte, whose manifest does not answer its files, whose payload is nested inside a stale layer, or whose elisp does not parse",
@@ -169,7 +205,9 @@
     {
       "id": "the-splash-versions-ride-the-phone-layout",
       "text": "the splash reads the stamped version.el from the payload layout the bootstrap writes (lib/yeah/version.el) and names both the mobile build and the Agent; the user-paths walk stages the stamp where the phone keeps it and walks the real load, never a variable the test defines",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -192,7 +230,9 @@
     {
       "id": "the-doctor-renders-its-tool-bar-probe",
       "text": "the doctor report renders to the end: both tool bar probes count the map items inside one scope, and the «Tool bar» line answers the native bar's mode and items instead of the custom panel v0.41 removed",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -215,7 +255,9 @@
     {
       "id": "the-pinch-stops-at-the-walls",
       "text": "The text scale of the phone stops at the walls: the pinch and the menu items Крупнее and Мельче cannot carry the transcript past 8 steps up or 4 steps down from the normal height, and the same gesture that pushed the text away brings it back",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -238,7 +280,9 @@
     {
       "id": "the-payload-icons-are-real-images",
       "text": "the payload icons hand the native tool bar a real image spec: every item of the map passes the image test of the display engine, and the phone's context buttons draw instead of the silent skip",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -342,7 +386,10 @@
     {
       "id": "the-payload-kernel-is-a-projection",
       "text": "the kernel files of the payload are a byte-identical projection of lib/ of the parent yeah at the SHA recorded in KERNEL.sha, except the six named mobile forks and six mobile-only files, and no unexpected kernel file rides in the payload",
-      "scope": [ "payload/", "scripts/" ],
+      "scope": [
+        "payload/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -365,7 +412,11 @@
     {
       "id": "the-bar-carries-the-waiting-question",
       "text": "every tool bar of the phone and the journal strip carry the Разрешение button while the kernel holds a waiting question: the button stands first and ships its own icon, the count rides the label in the bar and in the strip, the tap walks the kernel's roads -- one question raises its view, more than one opens the list the person picks from -- and the strip's button blinks with the kernel's blink phase while a question waits, the answer buttons of the approval view wear the touch stage, an empty queue carries no button, and the default bar of a foreign screen learns the change only when the queue crosses",
-      "scope": [ "payload/", "scripts/", "branding/" ],
+      "scope": [
+        "payload/",
+        "scripts/",
+        "branding/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -388,7 +439,9 @@
     {
       "id": "header-close-label-draws-on-android",
       "text": "The close button of every touch screen carries a label the Android build can draw: no U+2715 under the Android predicate, U+00D7 there, the wider glyph on the desktop -- the phone walk of 2026-12-24 saw the glyphless hex box 27/15 where the close glyph was.",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -411,7 +464,9 @@
     {
       "id": "header-close-target-is-the-whole-button",
       "text": "The tap target of a touch button is the whole padded stage: the label rides with a tappable space on each side inside the propertized text, and the close segment keeps room from the right border -- the walk of 2026-12-24 saw the bare glyph highlight and refuse the tap.",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -434,7 +489,10 @@
     {
       "id": "the-tool-bar-buttons-are-pills",
       "text": "every icon of the tool bar draws a rounded pill of the brand with transparent margins on both axes, and the bar itself wears a darker stage, so the buttons read as separate buttons a finger lands on - the walk of 2026-12-24 read the bar as buttons glued to each other, horizontal and vertical",
-      "scope": [ "payload/", "scripts/" ],
+      "scope": [
+        "payload/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -442,7 +500,10 @@
       "archived": true,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "bash scripts/check-icon-pills.sh" }
+        {
+          "kind": "verifier",
+          "spec": "bash scripts/check-icon-pills.sh"
+        }
       ],
       "falsifier": "an icon of the tool bar draws full-bleed so the bar reads as one glued strip, or the bar wears the same stage as the pills so the margins show nothing",
       "register": "fact",
@@ -454,7 +515,9 @@
     {
       "id": "the-phone-dresses-the-mode-line",
       "text": "The phone dresses the pulse of the journal: a left stage carries the live indicator, the elapsed time and the state, a right stage carries the model and the usage, the space between is measured against the window, and each stage closes with the curved NerdFont half circle whose background and color are the stage's and the bar's. The kernel stays plain (the owner's decision of 2026-12-24); the dress is this bundle's own, it yields the model before the state on a narrow screen, it truncates before it overflows, and nil returns the kernel's pulse whole",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -478,7 +541,8 @@
       "id": "the-tools-of-the-phone-speak-the-network",
       "text": "The tools of the phone speak the network: every tool answers aarch64, the openssh build passes its cross compiler, the curl build links its libcurl statically and carries the CA path of the real payload, the git build carries its https remote helper, and the APK ships git-remote-https into files/bin — the phone clones, pulls and runs ssh-keygen.",
       "scope": [
-        "scripts/build-android-tools.sh", "scripts/build-yeah-mobile.sh",
+        "scripts/build-android-tools.sh",
+        "scripts/build-yeah-mobile.sh",
         "scripts/check-tools-network.sh",
         "patches/EmacsApplication-bootstrap.patch"
       ],
@@ -489,7 +553,10 @@
       "archived": false,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "./scripts/check-tools-network.sh" }
+        {
+          "kind": "verifier",
+          "spec": "./scripts/check-tools-network.sh"
+        }
       ],
       "falsifier": "a tool is not aarch64, curl still references a libcurl.so the APK does not carry, the https remote helper of git is missing, the CA path does not name the real payload, or the build script loses one of its three decisions",
       "register": "fact",
@@ -502,7 +569,8 @@
       "id": "the-sources-of-the-release-ride-as-a-clone",
       "text": "The release carries the full Elisp tree as a shallow clone with origin on the public repository: the build packs the clone of the build commit, the bootstrap copies it into the files of the phone, and the init file prefers the payload of the sources when it exists - git pull in src/yeah-mobile updates the agent, and the restart reads the pulled lisp first.",
       "scope": [
-        "scripts/build-yeah-mobile.sh", "scripts/check-sources-clone.sh",
+        "scripts/build-yeah-mobile.sh",
+        "scripts/check-sources-clone.sh",
         "patches/EmacsApplication-bootstrap.patch"
       ],
       "source": null,
@@ -512,7 +580,10 @@
       "archived": false,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "./scripts/check-sources-clone.sh" }
+        {
+          "kind": "verifier",
+          "spec": "./scripts/check-sources-clone.sh"
+        }
       ],
       "falsifier": "the build does not clone the sources, the clone carries no public origin, the bootstrap does not copy the sources into the files of the phone, or the init does not prefer the payload of the sources",
       "register": "fact",
@@ -525,7 +596,8 @@
       "id": "the-tool-bar-is-one-brand-stage",
       "text": "every icon of the tool bar is a full-bleed opaque stage of the brand with the white glyph on it, and the bar itself wears the brand, so the tool bar reads as one quiet purple surface - the verdict of the owner with the screenshot of 2026-12-24: the pills of v0.61 were a change nobody wanted",
       "scope": [
-        "payload/yeah-mobile/yeah/icons", "scripts/check-icon-stage.sh"
+        "payload/yeah-mobile/yeah/icons",
+        "scripts/check-icon-stage.sh"
       ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
@@ -534,7 +606,10 @@
       "archived": false,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "bash scripts/check-icon-stage.sh" }
+        {
+          "kind": "verifier",
+          "spec": "bash scripts/check-icon-stage.sh"
+        }
       ],
       "falsifier": "an icon with transparent margins or without the brand stage, an incomplete set, or a bar that does not wear the brand",
       "register": "fact",
@@ -546,7 +621,10 @@
     {
       "id": "the-boot-preloader-covers-the-boot",
       "text": "while Emacs starts, the window between the system splash and the first frame carries the brand logo centered on the brand stage: the bootstrap installs the overlay in EmacsActivity, removes it at the first frame, and the build refuses a dex without the preloader marker",
-      "scope": [ "patches", "scripts" ],
+      "scope": [
+        "patches",
+        "scripts"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -569,7 +647,10 @@
     {
       "id": "the-theme-line-is-replaced-whole",
       "text": "the theme toggle replaces the whole active load-theme line in settings.el, so no old tail or extra closing parenthesis remains",
-      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "high",
@@ -592,7 +673,10 @@
     {
       "id": "the-touch-scroll-hints-ride-the-scroll",
       "text": "while the finger scrolls the screen carries no arrows; a moment after the scroll rests the edges still far rise once on child frames over the scrolling WINDOW - up at its head, down at its foot, clear of the mode line and the tool bar - and a tap opens the very edge of the buffer; the hints ride the buffers of yeah-scroll-hints-modes, the journal alone by default.  At rest the arrows HANG while the person stays in the journal window they scrolled in, so a tap can reach them: a command that stays in that window (a tap, a touch event, a keystroke) leaves them standing, and only a command that leaves the window dismisses them; the next scroll hides them until it rests.  The reveal waits for the finger to lift (touch-screen-current-tool): while a touch tool stands on the glass the gesture is not over, and rising mid-drag between the finger's own events is the flicker the owner reported again on 2026-12-29.  The hot path of a scroll event allocates nothing it can avoid and touches no frame - one reused timer slides per gesture, the journal verdict caches per buffer, the dismiss runs only while an arrow stands shown, and the frames are the work of the reveal, once per gesture after the rest (the smoothness walk of 2026-12-29: scrolling must stay smooth before the hints exist, while they wait, and after they rise)",
-      "scope": [ "payload", "scripts" ],
+      "scope": [
+        "payload",
+        "scripts"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -615,7 +699,9 @@
     {
       "id": "the-child-emacs-speaks-the-installed-package",
       "text": "every packaged apk lets the noninteractive child Emacs start: the three package constants of EmacsNoninteractive are renamed to org.yeah.mobile with the manifest, the loadClass literal keeps the Java package, and the check refuses a stock constant in the built tree, an unrenamed dex, and an apk that is not at hand",
-      "scope": [ "scripts/" ],
+      "scope": [
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -623,7 +709,10 @@
       "archived": false,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "./scripts/check-child-package.sh" }
+        {
+          "kind": "verifier",
+          "spec": "./scripts/check-child-package.sh"
+        }
       ],
       "falsifier": "the check stays green on an apk whose EmacsNoninteractive still passes org.gnu.emacs to ActivityThread.getPackageInfo, on a built tree that keeps a stock constant or loses the loadClass literal, or without any apk at hand",
       "register": "fact",
@@ -635,7 +724,9 @@
     {
       "id": "the-symbols-of-the-journals-ship",
       "text": "every glyph the journals and the interface actually carry — ✓ ✗ ❌ ✅ ⚠ №, the Braille spinner of the live view, the arrows ⇒ ⇄, the math ⌈ ⌋ ∝ and the emoji — is drawn by a font the APK ships; the walk of 2026-12-24 measured ❌ ✅ and the spinner as glyphless hex boxes",
-      "scope": [ "scripts/" ],
+      "scope": [
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -643,7 +734,10 @@
       "archived": false,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "bash scripts/check-symbol-fonts.sh" }
+        {
+          "kind": "verifier",
+          "spec": "bash scripts/check-symbol-fonts.sh"
+        }
       ],
       "falsifier": "the check stays green while a shipped font lacks ✔ ✗ ⚠, a Braille spinner frame, ❌ ✅ or the emoji, or the build no longer copies branding/fonts into the APK",
       "register": "fact",
@@ -655,7 +749,10 @@
     {
       "id": "the-generated-init-reads-clean",
       "text": "the init the bootstrap writes into .emacs.d/init.el of the phone parses clean, top to bottom, and the packaged dex carries exactly the init the patch writer emits: the gate reproduces the text of every init writer of the bootstrap patch for the Emacs reader, ties classes.dex of the artifact to those literals, and the build refuses a patch whose init the reader refuses and an artifact whose dex disagrees",
-      "scope": [ "patches/", "scripts/" ],
+      "scope": [
+        "patches/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -665,7 +762,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.72-arm64.apk scripts/current.apk; python3 scripts/check-generated-init.py --apk scripts/current.apk'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.73-arm64.apk scripts/current.apk; python3 scripts/check-generated-init.py --apk scripts/current.apk'"
         }
       ],
       "falsifier": "the gate stays green on a bootstrap patch whose init writer emits an unbalanced init (a stray or a missing closing paren), or on an artifact whose classes.dex still carries a stale init writer the patch no longer names",
@@ -678,7 +775,9 @@
     {
       "id": "the-journal-of-the-phone-carries-the-surfaces-of-the-kernel",
       "text": "the journal of the phone carries the surfaces of its kernel and nothing but its Android drift: w copies the words of a section alone (a message that begins with a Markdown bullet keeps its first line, a call inside an activity copies its own arguments and result), an address of the chat view wears the one road of a pressed thing and opens with browse-url while the journal view wears no road, the mode line counts the lines below the reading place and answers a switch, and on the Android build the rule between the turns stays ASCII, the stars stay stars and no arrow is trusted",
-      "scope": [ "payload/yeah-mobile/yeah/yeah-journal.el" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-journal.el"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -701,7 +800,10 @@
     {
       "id": "the-system-layout-owns-c-spc",
       "text": "with the Samsung keyboard C-SPC rides to the system layout switch: the touch layer migrates an installation whose settings.el carries no explicit choice line to the system, the fresh template ships the active nil line, the mark chord is C-; bound directly, and an explicit choice line in settings.el always wins",
-      "scope": [ "payload/", "scripts/" ],
+      "scope": [
+        "payload/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -724,7 +826,10 @@
     {
       "id": "the-header-press-answers-the-touch-road",
       "text": "The press of a header button and of the composer's in-field Send answers the touch road: the keymaps bind down-mouse-1 and down-mouse-3 to a command the road counts (one without the ignored-mouse-command property), the press itself runs nothing, the guarded drag and the clean clicks keep their road, and the phone's body buttons share one guarded touch keymap.  Send lives inside the composer field; the old header keymap of Send is gone.",
-      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -747,7 +852,9 @@
     {
       "id": "the-phone-mode-line-takes-the-whole-pulse",
       "text": "the dress of the phone takes the kernel's whole pulse: the advice yeah-look--journal accepts the eight arguments yeah-journal--mode-line passes (with the BELOW count), and the fork carries the refusal road of i270 -- an error in the pulse stands as words, never as an empty mode line",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -770,7 +877,10 @@
     {
       "id": "the-phone-ships-agent-presets",
       "text": "the payload carries its own agents/ directory with at least two parseable presets (a name, a description and a tool list each), the kernel discovers them through yeah-agent-directories, and the generated init registers the payload directory when it exists",
-      "scope": [ "payload/yeah-mobile/", "patches/" ],
+      "scope": [
+        "payload/yeah-mobile/",
+        "patches/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -793,7 +903,9 @@
     {
       "id": "the-phone-stall-names-its-freeze",
       "text": "the main-thread-stall record of the phone names what the silence was: the seconds the garbage collector spent (:gc_s) and the seconds the system was up during the gap (:awake_s, :sleep_s), so a gap of 1060 seconds over an uptime of 40 reads as the system sleeping, not a watched screen",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -816,7 +928,9 @@
     {
       "id": "the-phone-scroll-does-not-call-if-let",
       "text": "the scroll hints of the phone call if-let* and carry no plain if-let call: Emacs 31.1 obsoleted if-let, and the phone's own journal printed the obsolete-macro warning from yeah-scroll.el at every child start",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -839,7 +953,10 @@
     {
       "id": "the-composer-field-carries-send-and-owner",
       "text": "The phone's composer carries Send as a read-only button inside the input field, shows a visible hint while empty, extracts only the editable prompt, remembers the journal that owns it, and the journal toolbar never carries Send.",
-      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "high",
@@ -862,7 +979,10 @@
     {
       "id": "the-phone-closes-only-closable-windows",
       "text": "The phone shows a close button only where a window or screen can actually close: splash and the last journal carry none, a main window with only a sidebar is not closable, the sidebar deletes itself, settings and doctor return to the screen that opened them, and doctor carries an explicit refresh and close.",
-      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "high",
@@ -885,7 +1005,11 @@
     {
       "id": "the-launcher-carries-the-bare-mark",
       "text": "the launcher icon is the bare Y mark with its horn circles in white on the full-bleed brand lilac, scaled to the safe zone so no launcher mask cuts it, the upstream gradient disc is overridden, and the boot preloader draws the same tile instead of the invisible lilac-on-lilac asset mark (the owner's request of 2026-12-29: the disc clipped the mark and read as a foreign logo)",
-      "scope": [ "scripts/", "patches/", "branding/" ],
+      "scope": [
+        "scripts/",
+        "patches/",
+        "branding/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -893,7 +1017,10 @@
       "archived": false,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "bash scripts/check-launcher-mark.sh" }
+        {
+          "kind": "verifier",
+          "spec": "bash scripts/check-launcher-mark.sh"
+        }
       ],
       "falsifier": "the check passes when the adaptive background regains the gradient disc, when the foreground scale leaves the safe zone, when the horn circles are dropped, or when the preloader paints the bare asset mark again",
       "register": "fact",
@@ -904,8 +1031,10 @@
     },
     {
       "id": "the-session-list-header-verbs",
-      "text": "The *Yeah Sessions* list creates a session from a body button (Новая сессия), not a plus in the header line; the header rides the refresh verb with its registry glyph where the display is ready and closes with the cross of every touch screen at the right border — never the word Закрыть and never the new-session button; the cross always answers: it returns to the origin, deletes a closable window, or buries the list (the owner's walk of 2026-12-29, restated after the phone walk found the header plus out of place).",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "text": "The *Yeah Sessions* list creates a session from a body button (the catalog's New session label, in the language of the person), not a plus in the header line; the header rides the refresh verb with its registry glyph where the display is ready and closes with the cross of every touch screen at the right border — never the Close word and never the new-session verb; the words are the catalog's answers under the active setting.",
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -920,7 +1049,7 @@
       ],
       "falsifier": "the check stays green while the session-list header misses the leading Новая button, does not ride the refresh glyph on a ready display, or carries the word Закрыть instead of the cross",
       "register": "fact",
-      "control": "sed -i 's/  Новая сессия  /  Пусто  /' payload/yeah-mobile/yeah/yeah-session-list.el",
+      "control": "sed -i 's/(yeah-tr \"  New session  \")/(yeah-tr \"  Empty  \")/' payload/yeah-mobile/yeah/yeah-session-list.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
@@ -928,7 +1057,10 @@
     {
       "id": "the-phone-clothes-answer-on-the-emacs-of-the-phone",
       "text": "The phone clothes load and the touch road answers on the Emacs of the phone: under the provided android feature the header button and the in-field Send bind every guarded pointer road (finger mouse-1, stylus mouse-3, the press that runs nothing, the guarded drag), a press alone runs no action, and the check answers green on the 31.1 stand; a missing stand answers unknown, never pass.",
-      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/",
+        "scripts/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -936,7 +1068,10 @@
       "archived": false,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "./scripts/check-phone-emacs.sh 31" }
+        {
+          "kind": "verifier",
+          "spec": "./scripts/check-phone-emacs.sh 31"
+        }
       ],
       "falsifier": "the check passes when a header button or in-field Send drops a guarded road, when a press runs the action, or when the 31.1 stand is missing and the leg answers pass instead of unknown",
       "register": "fact",
@@ -948,7 +1083,9 @@
     {
       "id": "the-bar-carries-logs-and-the-screen-history",
       "text": "The tool bar carries one Логи button opening the three views of the message journal (Сообщения, Ошибки, Предупреждения — read by the severity property and by the words Error and Warning), and the pair Назад/Вперёд walking the window history through winner, because the Android edge gesture owns the screen edge the swipe was meant to walk (the owner's walk of 2026-12-29); a winner button with an empty history answers in words, never with the bell the phone rings as a vibration.",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -971,7 +1108,9 @@
     {
       "id": "the-menu-is-a-bottom-scratch-window",
       "text": "The journal/app menu opens in a bottom side window and never replaces the screen that opened it; its header carries a single cross (no word Закрыть) bound to a plain window delete; the cross closes the menu leaving the origin intact; the journal menu carries one Написать (not the twin Спросить) and a Новая сессия; the session list creates a session from a body button, not a plus in the header line.",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -994,7 +1133,9 @@
     {
       "id": "the-doctor-carries-tappable-feature-probes",
       "text": "The doctor header carries tappable «Тесты» and «Шрифт» buttons: the self-test runs on-device probes of the recent significant features (menu bottom window, single cross, session-list body button, toolbar Логи/Назад/Вперёд, logs views, scroll hints, composer Send, approval tap, icon font readiness, delegate presets) and renders a copyable report with pass/fail/unknown plus manual checkpoints; the copy button puts the report in the kill ring; the font diagnostic names every icon gate.",
-      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "scope": [
+        "payload/yeah-mobile/yeah/"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -1017,7 +1158,9 @@
     {
       "id": "install-gate-continuity",
       "text": "The install-readiness gate refuses an APK that cannot install or update on the phones: a compressed resources.arsc, missing lib/arm64-v8a, a versionCode that does not grow past the previous release, and a changed signing certificate are each refused; the intact release APK passes.",
-      "scope": [ "scripts/" ],
+      "scope": [
+        "scripts/"
+      ],
       "source": {
         "kind": "madr",
         "path": "docs/adr/0001-install-gate-continuity.md",
@@ -1033,12 +1176,68 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.72-arm64.apk scripts/current.apk; python3 scripts/break-install-readiness-control.py scripts/current.apk'"
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.73-arm64.apk scripts/current.apk; python3 scripts/break-install-readiness-control.py scripts/current.apk'"
         }
       ],
       "falsifier": "a mutated APK (compressed arsc, dropped arm64 libs, same versionCode, rotated certificate) passes the gate unnoticed, or the intact release APK is refused",
       "register": "fact",
       "control": "sed -i 's/rc |= fail(\"resources.arsc is compressed/rc |= ok(\"resources.arsc is compressed/' scripts/check-install-readiness.py",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-mobile-catalog-covers-the-payload-call-sites",
+      "text": "Every user-facing string of the mobile payload goes through yeah-tr with a literal English key, and the merged Russian catalog (the kernel data file plus yeah-i18n-ru-mobile) carries every key the payload names: the audit of the payload answers no missing entry, no format-letter mismatch, no dynamic key and no unreadable file, and names its call sites. The dead direction is scoped to the catalog this repository owns: a mobile entry no payload call site names is red; a kernel entry whose call site a fork dropped belongs to the parent's completeness claim. The language row of the settings screen persists yeah-language into settings.el and rebuilds the tool bar by the one proven order.",
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-i18n-ru-mobile.el",
+        "payload/yeah-mobile/yeah/yeah-settings.el",
+        "payload/yeah-mobile/yeah/yeah-touch.el",
+        "scripts/check-i18n-mobile-catalog.el"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-i18n-mobile-catalog.el"
+        }
+      ],
+      "falsifier": "a payload call site whose key the merged Russian catalog lacks, a mobile catalog entry no payload call site names, a translation whose format letters differ from its key, a non-literal key, or an audit report that names no call sites",
+      "register": "fact",
+      "control": "sed -i '/(\"Home\" . \"Домой\")/d' payload/yeah-mobile/yeah/yeah-i18n-ru-mobile.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-language-setting-switches-the-phone-surfaces",
+      "text": "With the default setting the splash, the settings screen and the menu of the phone render English and carry no Cyrillic; with yeah-language ru the same surfaces render their Russian labels; the language row of the settings persists the choice into settings.el and cycles back; and the product prompt of the phone names the configured answer language on both settings. The surfaces read the setting at render time, and the tool bar rebuilds by the one proven order when the row cycles.",
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-settings.el",
+        "payload/yeah-mobile/yeah/yeah-splash.el",
+        "payload/yeah-mobile/yeah/yeah-touch.el",
+        "scripts/check-i18n-language-flow.el"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l scripts/check-i18n-language-flow.el"
+        }
+      ],
+      "falsifier": "a surface that stays in the wrong language under a setting, a language row that does not persist or cycle, or a product prompt that does not name the configured language",
+      "register": "fact",
+      "control": "sed -i 's/(setq yeah-language next)/(ignore next)/' payload/yeah-mobile/yeah/yeah-settings.el",
       "catches": null,
       "control_twin": null,
       "waiver": null

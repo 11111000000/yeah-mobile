@@ -20,6 +20,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'yeah-i18n)
 (require 'ring)
 (require 'subr-x)
 (require 'text-mode)
@@ -80,9 +81,6 @@
 (defvar-local yeah-compose--syncing nil
   "Non-nil while the composer rearranges its own control footer.")
 
-(defconst yeah-compose--placeholder "Введите сообщение для модели…"
-  "The hint shown in the empty composer field.")
-
 (defun yeah-compose--ensure-frame ()
   "Draw the display-only frame around the prompt of this composer.
 The frame is an overlay, not text: what the person copies keeps its
@@ -128,7 +126,7 @@ called again (wave i104)."
           (setq yeah-compose--placeholder-overlay
                 (make-overlay (point-min) (point-min) nil 'front-advance nil))
           (overlay-put yeah-compose--placeholder-overlay 'before-string
-                       (propertize yeah-compose--placeholder
+                       (propertize (yeah-tr "Enter a message for the model…")
                                    'face 'yeah-faces-metadata))))
        (yeah-compose--placeholder-overlay
         (delete-overlay yeah-compose--placeholder-overlay)
@@ -176,7 +174,7 @@ called again (wave i104)."
 
 (defun yeah-compose--send-button ()
   "Return the read-only Send button that sits inside the field."
-  (yeah-faces-pressable "Отправить" #'yeah-compose-send
+  (yeah-faces-pressable (yeah-tr "Send") #'yeah-compose-send
                         'yeah-touch-button
                         'yeah-compose-control t))
 

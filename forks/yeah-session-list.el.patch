@@ -1,6 +1,13 @@
 --- lib/yeah-session-list.el
 +++ payload/yeah-mobile/yeah/yeah-session-list.el
-@@ -18,6 +18,7 @@
+@@ -13,12 +13,13 @@
+ ;;; Code:
+ 
+ (require 'cl-lib)
++(require 'yeah-i18n)
+ (require 'tabulated-list)
+ (require 'yeah-faces)
+-(require 'yeah-i18n)
  (require 'yeah-layout)
  (require 'yeah-mode-line)
  (require 'yeah-sessions)
@@ -8,7 +15,7 @@
  
  (defgroup yeah-session-list nil
    "Browsing Yeah sessions."
-@@ -29,6 +30,9 @@
+@@ -30,6 +31,9 @@
  (defvar-local yeah-session-list--open nil
    "Function called with a selected session id.")
  
@@ -18,7 +25,7 @@
  (defun yeah-session-list--time (mtime)
    "Return a readable representation of MTIME.
  MTIME is the modification time of a journal as `file-attributes'
-@@ -55,25 +59,97 @@
+@@ -56,37 +60,109 @@
     ((memq state '(error unfinished cancelled)) 'yeah-faces-warning)
     (t 'yeah-faces-metadata)))
  
@@ -87,11 +94,11 @@
 -                                                (plist-get session :id))))
 -                  (yeah-session-list--time (plist-get session :mtime))
 -                  (propertize
--                   (format "%s" state)
+-                   (yeah-mode-line--state-word state)
 -                   'face (yeah-session-list--status-face state)
 -                   'help-echo
 -                   (when (memq state '(running awaiting-approval))
--                     "the journal ends mid-run; the run may be dead - open the session to see"))
+-                     (yeah-tr "the journal ends mid-run; the run may be dead - open the session to see")))
 -                  (format "%s" (or (plist-get session :model) "-"))
 -                  (format "%s" (or (plist-get session :placement) "-"))))))
 +                                               (plist-get session :id))))
@@ -127,7 +134,22 @@
  
  (defun yeah-session-list-open-session ()
    "Open the selected session through the list's callback."
-@@ -101,9 +177,12 @@
+   (interactive)
+   (unless (derived-mode-p 'yeah-session-list-mode)
+-    (user-error (yeah-tr "Not in a Yeah session list")))
++    (user-error "Not in a Yeah session list"))
+   (let ((id (tabulated-list-get-id)))
+     (unless id
+-      (user-error (yeah-tr "No session is selected")))
++      (user-error "No session is selected"))
+     (if (functionp yeah-session-list--open)
+       (funcall yeah-session-list--open id)
+-      (user-error (yeah-tr "No session opener is configured")))))
++      (user-error "No session opener is configured"))))
+ 
+ (defun yeah-session-list--tap (event)
+   "Open the session of the row tapped in EVENT.
+@@ -102,9 +178,12 @@
    (let ((map (make-sparse-keymap)))
      (define-key map (kbd "RET") #'yeah-session-list-open-session)
      (define-key map (kbd "g") #'yeah-session-list-refresh)
@@ -143,7 +165,29 @@
      map)
    "Keymap for `yeah-session-list-mode'.")
  
-@@ -142,6 +221,39 @@
+@@ -113,9 +192,7 @@
+ The Model and Placement columns ride only when a journal of this
+ project carries them: a column that holds nothing but dashes is a
+ column that answers no question."
+-  (let ((base (vector (list (yeah-tr "Session") 30 t)
+-                      (list (yeah-tr "Updated") 18 nil)
+-                      (list (yeah-tr "Status") 14 nil)))
++  (let ((base [("Session" 30 t) ("Updated" 18 nil) ("Status" 14 nil)])
+         (model (seq-some (lambda (session)
+                            (not (string-empty-p
+                                  (format "%s" (or (plist-get session :model) "")))))
+@@ -125,8 +202,8 @@
+                                      (format "%s" (or (plist-get session :placement) "")))))
+                                sessions)))
+     (vconcat base
+-             (when model (vector (list (yeah-tr "Model") 20 nil)))
+-             (when placement (vector (list (yeah-tr "Placement") 12 nil))))))
++             (when model [("Model" 20 nil)])
++             (when placement [("Placement" 12 nil)]))))
+ 
+ (define-derived-mode yeah-session-list-mode tabulated-list-mode "Yeah-Sessions"
+   "List the sessions of one Yeah project."
+@@ -145,6 +222,39 @@
            tabulated-list-entries (mapcar #'yeah-session-list--entry sessions))
      (tabulated-list-init-header)
      (tabulated-list-print t)
@@ -154,7 +198,7 @@
 +    (save-excursion
 +      (goto-char (point-min))
 +      (yeah-touch--insert-button
-+       "  Новая сессия  "
++       (yeah-tr "  New session  ")
 +       'face '(:inherit yeah-touch-button :height 1.2)
 +       'mouse-face 'highlight
 +       'action (lambda (_button) (yeah-session-list-new-session)))
@@ -176,14 +220,14 @@
 +                    (list "  "
 +                          (yeah-touch--header-button
 +                           (concat (or (yeah-touch--verb-icon 'refresh) "")
-+                                   "Обновить")
++                                   (yeah-tr "Refresh"))
 +                           #'yeah-session-list-refresh)
 +                          (yeah-touch--close-button
 +                           #'yeah-session-list-close nil 5)))))
      (when (null sessions)
        (goto-char (point-max))
        (insert (propertize
-@@ -149,14 +261,63 @@
+@@ -152,14 +262,63 @@
                         (file-truename yeah-session-list--root))
                 'face 'yeah-faces-metadata)))))
  
@@ -216,7 +260,7 @@
  kept."
    (interactive)
 -  (unless (derived-mode-p 'yeah-session-list-mode)
--    (user-error "Not in a Yeah session list"))
+-    (user-error (yeah-tr "Not in a Yeah session list")))
 -  (yeah-session-list--populate (yeah-sessions-index yeah-session-list--root)))
 +  ;; The tap on the header button reaches this command with the list
 +  ;; buffer current; a keyboard caller may stand in another buffer,
@@ -250,7 +294,7 @@
  
  ;;;###autoload
  (defun yeah-session-list-open (root &optional on-open)
-@@ -166,7 +327,12 @@
+@@ -169,7 +328,12 @@
    (unless (stringp root)
      (signal 'user-error (list "yeah-session-list-open: ROOT must be a string")))
    (let* ((buffer (get-buffer-create "*Yeah Sessions*"))

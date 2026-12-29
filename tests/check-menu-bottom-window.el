@@ -46,7 +46,7 @@
              (origin-window (selected-window)))
         (set-window-buffer origin-window origin)
         (yeah-touch--command-menu-open
-         "Меню"
+         (yeah-tr "Menu")
          '(("Ход" . (("Проба" . ignore))))
          origin)
         (let ((menu (get-buffer "*Yeah меню*")))
@@ -66,8 +66,8 @@
             ;; 2. a single cross, no word, bound to the window delete
             (let ((header (with-current-buffer menu
                             (check-menu--header-text header-line-format))))
-              (when (string-match-p "Закрыть" header)
-                (error "the menu header carries the word Закрыть: %S" header))
+              (when (string-match-p (yeah-tr "Close") header)
+                (error "the menu header carries the word Close: %S" header))
               (unless (or (string-match-p "×" header)
                           (string-match-p "✕" header))
                 (error "the menu header misses its cross: %S" header)))
@@ -105,10 +105,10 @@
         (yeah-touch--journal-menu-open)
         (let ((text (with-current-buffer (get-buffer "*Yeah меню*")
                       (buffer-substring-no-properties (point-min) (point-max)))))
-          (unless (string-match-p "Новая сессия" text)
-            (error "the journal menu misses Новая сессия"))
-          (unless (string-match-p "Написать" text)
-            (error "the journal menu misses Написать"))
+          (unless (string-match-p (yeah-tr "New session") text)
+            (error "the journal menu misses New session"))
+          (unless (string-match-p (yeah-tr "Write") text)
+            (error "the journal menu misses Write"))
           (when (string-match-p "Спросить" text)
             (error "the journal menu still carries the twin Спросить")))
         (yeah-touch--menu-close)
@@ -123,13 +123,13 @@
            (list (list :id "s1" :title "One" :status 'completed :mtime nil)))
           (let ((body (buffer-substring-no-properties (point-min) (point-max)))
                 (header (check-menu--header-text header-line-format)))
-            (unless (string-match-p "Новая сессия" body)
-              (error "the session list body misses the Новая сессия button"))
+            (unless (string-match-p (yeah-tr "New session") body)
+              (error "the session list body misses the New session button"))
             (when (string-match-p "Новая" header)
               (error "the session list header still carries the new button: %S"
                      header))
-            (unless (string-match-p "Обновить" header)
-              (error "the session list header lost Обновить"))))
+            (unless (string-match-p (yeah-tr "Refresh") header)
+              (error "the session list header lost Refresh"))))
         (kill-buffer buffer))
 
       (message "check-menu-bottom-window: the menu is a bottom scratch window"))

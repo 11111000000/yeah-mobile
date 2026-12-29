@@ -71,7 +71,7 @@
                                (string-prefix-p " " button)
                                (string-suffix-p " " button)))
   (yeah-check-glyph--note "the close button lost its help"
-                          (string-search "Закрыть экран"
+                          (string-search (yeah-tr "Close the screen")
                                          (or (get-text-property
                                               0 'help-echo button)
                                              ""))))

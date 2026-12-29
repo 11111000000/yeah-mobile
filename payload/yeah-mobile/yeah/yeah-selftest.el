@@ -23,6 +23,7 @@
 
 (require 'cl-lib)
 (require 'subr-x)
+(require 'yeah-i18n)
 (require 'yeah-faces)
 (require 'yeah-layout)
 (require 'yeah-touch)
@@ -96,7 +97,9 @@ one refused (the owner walk of 2026-12-29)."
     (unwind-protect
         (progn
           (yeah-touch--command-menu-open
-           "Меню" '(("Тест" . (("Проба" . ignore)))) origin)
+           (yeah-tr "Menu")
+           (list (cons (yeah-tr "Test") (list (cons (yeah-tr "Probe") #'ignore))))
+           origin)
           (let ((menu (get-buffer "*Yeah меню*")))
             (cond
              ((not (buffer-live-p menu))
@@ -115,7 +118,9 @@ one refused (the owner walk of 2026-12-29)."
 (defun yeah-selftest--probe-menu-cross ()
   "The menu header carries one cross bound to the window close."
   (yeah-touch--command-menu-open
-   "Меню" '(("Тест" . (("Проба" . ignore)))) nil)
+   (yeah-tr "Menu")
+   (list (cons (yeah-tr "Test") (list (cons (yeah-tr "Probe") #'ignore))))
+   nil)
   (unwind-protect
       (let* ((menu (get-buffer "*Yeah меню*"))
              (hs (with-current-buffer menu
@@ -134,8 +139,8 @@ one refused (the owner walk of 2026-12-29)."
               (setq bound t)))
           (setq i (1+ i)))
         (cond
-         ((string-match-p "Закрыть" text)
-          (yeah-selftest--fail "header carries the word Закрыть"))
+         ((string-match-p (yeah-tr "Close") text)
+          (yeah-selftest--fail (yeah-tr "header carries the word Close")))
          ((not bound)
           (yeah-selftest--fail "cross is not bound to the menu close"))
          (t (yeah-selftest--pass "one cross, bound to the window close"))))
@@ -161,9 +166,9 @@ one refused (the owner walk of 2026-12-29)."
                         header-line-format)))
           (setq result
                 (cond
-                 ((not (string-match-p "Новая сессия" body))
-                  (yeah-selftest--fail "body misses the Новая сессия button"))
-                 ((string-match-p "Новая" header)
+                 ((not (string-match-p (yeah-tr "New session") body))
+                  (yeah-selftest--fail (yeah-tr "body misses the New session button")))
+                 ((string-match-p (yeah-tr "New") header)
                   (yeah-selftest--fail "header still carries the new button"))
                  (t (yeah-selftest--pass
                      "new-session is a body button; header refresh+cross"))))))
@@ -171,21 +176,21 @@ one refused (the owner walk of 2026-12-29)."
       result)))
 
 (defun yeah-selftest--probe-toolbar ()
-  "The bar carries Логи, Назад and Вперёд."
+  (yeah-tr "The bar carries Logs, Back and Forward.")
   (let ((map (yeah-touch--build-tool-bar-map)))
     (if (and (lookup-key map [logs])
              (lookup-key map [back])
              (lookup-key map [forward]))
-        (yeah-selftest--pass "bar carries Логи, Назад, Вперёд")
-      (yeah-selftest--fail "bar misses one of Логи/Назад/Вперёд"))))
+        (yeah-selftest--pass (yeah-tr "bar carries Logs, Back, Forward"))
+      (yeah-selftest--fail (yeah-tr "bar misses one of Logs/Back/Forward")))))
 
 (defun yeah-selftest--probe-logs ()
-  "The logs button opens three views: Сообщения, Ошибки, Предупреждения."
+  (yeah-tr "The logs button opens three views: Messages, Errors, Warnings.")
   (require 'yeah-logs nil t)
-  (if (and (boundp 'yeah-logs--kinds)
-           (= 3 (length yeah-logs--kinds))
+  (if (and (fboundp 'yeah-logs--kinds)
+           (= 3 (length (yeah-logs--kinds)))
            (fboundp 'yeah-logs-show))
-      (yeah-selftest--pass "Сообщения, Ошибки, Предупреждения")
+      (yeah-selftest--pass "Messages, Errors, Warnings")
     (yeah-selftest--fail "the three logs views are missing")))
 
 (defun yeah-selftest--probe-scroll-hints ()
@@ -204,7 +209,7 @@ one refused (the owner walk of 2026-12-29)."
   (require 'yeah-compose nil t)
   (let ((send (and (fboundp 'yeah-compose--send-button)
                    (yeah-compose--send-button))))
-    (if (and (stringp send) (string-match-p "Отправить" send))
+    (if (and (stringp send) (string-match-p (yeah-tr "Send") send))
         (yeah-selftest--pass "Send is a button in the field")
       (yeah-selftest--fail "composer Send button is missing"))))
 
@@ -229,7 +234,7 @@ one refused (the owner walk of 2026-12-29)."
       (yeah-selftest--unknown "not an Android build"))
      (ready (yeah-selftest--pass "decoration font registered; icons draw"))
      (t (yeah-selftest--fail
-         "font NOT in font-family-list; open «Шрифт» for the gates")))))
+         (yeah-tr "font NOT in font-family-list; open \"Font\" for the gates"))))))
 
 (defun yeah-selftest--probe-agents ()
   "The delegate presets ride the payload."
@@ -241,27 +246,30 @@ one refused (the owner walk of 2026-12-29)."
         (yeah-selftest--pass "agent preset directories present")
       (yeah-selftest--unknown "no agent preset directory found"))))
 
-(defvar yeah-selftest--probes
-  '(("Меню: нижнее окно, не заменяет экран" . yeah-selftest--probe-menu-window)
-    ("Меню: один крестик, без «Закрыть»" . yeah-selftest--probe-menu-cross)
-    ("Список сессий: «Новая сессия» в теле" . yeah-selftest--probe-session-list)
-    ("Тулбар: Логи, Назад, Вперёд" . yeah-selftest--probe-toolbar)
-    ("Логи: три вида" . yeah-selftest--probe-logs)
-    ("Scroll hints: команда пальца" . yeah-selftest--probe-scroll-hints)
-    ("Composer: Send в поле" . yeah-selftest--probe-composer)
-    ("Approval: тап из слова" . yeah-selftest--probe-approval-tap)
-    ("Иконки: готовность шрифта" . yeah-selftest--probe-icons)
-    ("Delegate: пресеты агентов" . yeah-selftest--probe-agents))
-  "The auto probes: a name and the function that answers for it.")
+(defun yeah-selftest--probes ()
+  "Return the automatic probes: name and probe function.
+The names are literal keys of the catalog, translated at render."
+  (list (cons (yeah-tr "Menu: bottom window, never replaces the screen") #'yeah-selftest--probe-menu-window)
+        (cons (yeah-tr "Menu: one cross, no Close word") #'yeah-selftest--probe-menu-cross)
+        (cons (yeah-tr "Session list: New session in the body") #'yeah-selftest--probe-session-list)
+        (cons (yeah-tr "Toolbar: Logs, Back, Forward") #'yeah-selftest--probe-toolbar)
+        (cons (yeah-tr "Logs: three views") #'yeah-selftest--probe-logs)
+        (cons (yeah-tr "Scroll hints: the finger command") #'yeah-selftest--probe-scroll-hints)
+        (cons (yeah-tr "Composer: Send in the field") #'yeah-selftest--probe-composer)
+        (cons (yeah-tr "Approval: tap from the word") #'yeah-selftest--probe-approval-tap)
+        (cons (yeah-tr "Icons: font readiness") #'yeah-selftest--probe-icons)
+        (cons (yeah-tr "Delegate: agent presets") #'yeah-selftest--probe-agents)))
 
-(defvar yeah-selftest--manual
-  '(("Раскладка C-\\ и кириллица"
-     . "Набери русский текст в композере: первые буквы не должны быть мёртвыми.")
-    ("Плавность fling"
-     . "Сделай длинный свайп по журналу: окно должно скроллиться, без ошибки.")
-    ("Сайдбар: без вибрации"
-     . "Открой список сессий и подвигай пальцем: телефон не должен жужжать."))
-  "Manual checkpoints the finger confirms; never faked green.")
+(defun yeah-selftest--manual-checks ()
+  "Return the manual checks: name and instruction.
+The constructor `yeah-selftest--manual' (status plist) keeps its
+name; this list is the checks themselves."
+  (list (cons (yeah-tr "C-\\ layout and Cyrillic")
+              (yeah-tr "Type Russian text in the composer: the first letters must not be dead."))
+        (cons (yeah-tr "Fling smoothness")
+              (yeah-tr "Make a long swipe across the journal: the window must scroll, without an error."))
+        (cons (yeah-tr "Sidebar: no vibration")
+              (yeah-tr "Open the session list and move a finger: the phone must not buzz."))))
 
 (defun yeah-selftest--run (fn)
   "Run probe FN, turning any error into a fail with its message."
@@ -275,14 +283,14 @@ one refused (the owner walk of 2026-12-29)."
     ('pass "OK  ")
     ('fail "FAIL")
     ('unknown "?   ")
-    ('manual "РУЧН")
+    ('manual (yeah-tr "MAN "))
     (_ "?   ")))
 
 (defun yeah-selftest--report ()
   "Run every probe and return the copyable report text."
   (let ((results (mapcar (lambda (p)
                            (cons (car p) (yeah-selftest--run (cdr p))))
-                         yeah-selftest--probes))
+                         (yeah-selftest--probes)))
         (pass 0) (fail 0))
     (dolist (r results)
       (pcase (plist-get (cdr r) :status)
@@ -292,7 +300,7 @@ one refused (the owner walk of 2026-12-29)."
      (propertize "Yeah self-test\n" 'face 'yeah-faces-user-heading)
      (format "%s · Emacs %s\n"
              (format-time-string "%Y-%m-%d %H:%M") emacs-version)
-     (format "auto: %d OK, %d FAIL из %d\n\n"
+     (format (yeah-tr "auto: %d OK, %d FAIL of %d\n\n")
              pass fail (length results))
      (mapconcat
       (lambda (r)
@@ -300,10 +308,10 @@ one refused (the owner walk of 2026-12-29)."
                 (yeah-selftest--status-word (plist-get (cdr r) :status))
                 (car r) (plist-get (cdr r) :detail)))
       results "\n")
-     "\nРучные проверки:\n"
-     (mapconcat (lambda (m) (format "[РУЧН] %s\n    %s\n" (car m) (cdr m)))
-                yeah-selftest--manual "\n")
-     "\nНажми «Копировать» и пришли отчёт в чат.\n")))
+     (yeah-tr "\nManual checks:\n")
+     (mapconcat (lambda (m) (format (yeah-tr "[MAN] %s\n    %s\n") (car m) (cdr m)))
+                (yeah-selftest--manual-checks) "\n")
+     (yeah-tr "\nPress \"Copy\" and send the report to the chat.\n"))))
 
 ;;;; The screens
 
@@ -326,8 +334,8 @@ screen.  REFRESH re-runs it; a cross returns to the origin."
       (setq-local header-line-format
                   (concat
                    (propertize title 'face 'mode-line-emphasis)
-                   (yeah-touch--header-button "Обновить" refresh)
-                   (yeah-touch--header-button "Копировать" #'yeah-selftest-copy)
+                   (yeah-touch--header-button (yeah-tr "Refresh") refresh)
+                   (yeah-touch--header-button (yeah-tr "Copy") #'yeah-selftest-copy)
                    (yeah-touch--close-button #'yeah-selftest-close nil 5)))
       (goto-char (point-min))))
   (yeah-layout-show buffer t)
@@ -337,7 +345,7 @@ screen.  REFRESH re-runs it; a cross returns to the origin."
   "Copy the current self-test report to the kill ring for the chat."
   (interactive)
   (kill-new (buffer-string))
-  (message "Отчёт скопирован — вставь его в чат"))
+  (message (yeah-tr "The report is copied — paste it into the chat")))
 
 (defun yeah-selftest-close ()
   "Return from a self-test screen to the screen that opened it."
@@ -357,7 +365,7 @@ screen.  REFRESH re-runs it; a cross returns to the origin."
       (erase-buffer)
       (insert text)
       (goto-char (point-min))))
-  (message "Тесты обновлены"))
+  (message (yeah-tr "The tests were refreshed")))
 
 ;;;###autoload
 (defun yeah-selftest-run ()
@@ -368,7 +376,7 @@ screen.  REFRESH re-runs it; a cross returns to the origin."
                    (current-buffer))))
     (with-current-buffer buffer
       (setq-local yeah-selftest--origin origin))
-    (yeah-selftest--render buffer "Тесты" #'yeah-selftest-refresh
+    (yeah-selftest--render buffer (yeah-tr "Tests") #'yeah-selftest-refresh
                          #'yeah-selftest--report)))
 
 (defun yeah-selftest-font-refresh ()
@@ -380,7 +388,7 @@ screen.  REFRESH re-runs it; a cross returns to the origin."
       (erase-buffer)
       (insert text)
       (goto-char (point-min))))
-  (message "Диагностика шрифта обновлена"))
+  (message (yeah-tr "The font diagnostics were refreshed")))
 
 ;;;###autoload
 (defun yeah-selftest-font ()
@@ -391,7 +399,7 @@ screen.  REFRESH re-runs it; a cross returns to the origin."
                    (current-buffer))))
     (with-current-buffer buffer
       (setq-local yeah-selftest--origin origin))
-    (yeah-selftest--render buffer "Шрифт" #'yeah-selftest-font-refresh
+    (yeah-selftest--render buffer (yeah-tr "Font") #'yeah-selftest-font-refresh
                          #'yeah-selftest--font-report)))
 
 (provide 'yeah-selftest)

@@ -1,6 +1,6 @@
 --- lib/yeah-sidebar.el
 +++ payload/yeah-mobile/yeah/yeah-sidebar.el
-@@ -16,6 +16,15 @@
+@@ -16,16 +16,30 @@
  ;; open journal leaves -- and never by a poll: no timer is started
  ;; here and no journal is watched.  The list itself is the full-scan
  ;; index of `yeah-sessions', paid once per refresh, not per second.
@@ -16,8 +16,10 @@
  
  ;;; Code:
  
-@@ -23,8 +32,13 @@
- (require 'yeah-faces)
+ (require 'cl-lib)
+-(require 'yeah-faces)
+ (require 'yeah-i18n)
++(require 'yeah-faces)
  (require 'yeah-mode-line)
  (require 'yeah-sessions)
 +(require 'yeah-touch)
@@ -30,7 +32,7 @@
  
  (defgroup yeah-sidebar nil
    "The session sidebar of Yeah."
-@@ -35,26 +49,260 @@
+@@ -36,27 +50,261 @@
    :type 'natnum
    :group 'yeah-sidebar)
  
@@ -290,11 +292,13 @@
 +        ;; check-user-paths (the kernel's i198 is the desktop's road).
          (yeah-product-open yeah-sidebar--root
 -                           nil nil nil nil nil nil id t)
+-      (user-error (yeah-tr "No session opener is available")))))
 +                           nil nil nil nil nil nil id nil)
-       (user-error "No session opener is available"))))
++      (user-error "No session opener is available"))))
  
  (defun yeah-sidebar--short-title (title)
-@@ -71,6 +319,24 @@
+   "Return the first line of TITLE, at most 40 columns."
+@@ -72,6 +320,24 @@
     ((memq state '(error unfinished cancelled)) 'yeah-faces-warning)
     (t 'yeah-faces-metadata)))
  
@@ -319,7 +323,15 @@
  (defun yeah-sidebar--session-root (root)
    "Return the durable session directory of ROOT.
  The journals of a project live in the `sessions/' directory of the
-@@ -101,10 +367,16 @@
+@@ -95,26 +361,33 @@
+   (let* ((id (format "%s" (plist-get session :id)))
+          (title (yeah-sidebar--short-title (plist-get session :title)))
+          (status (plist-get session :status))
+-         (state (yeah-mode-line--state-word (or status 'unknown)))
++         (state (format "%s" (or status "unknown")))
+          (mtime (plist-get session :mtime))
+          (when (if (or (numberp mtime) (consp mtime))
+                    (format-time-string "%m-%d %H:%M" mtime t)
                   "---"))
           (prefix (if current-p "» " "  "))
           (title-face (if current-p 'bold 'yeah-faces-metadata))
@@ -336,8 +348,11 @@
 +           (propertize state 'face state-face
                   'help-echo
                   (when (memq status '(running awaiting-approval))
-                    "the journal ends mid-run; the run may be dead - open the session to see"))
-@@ -114,6 +386,7 @@
+-                   (yeah-tr "the journal ends mid-run; the run may be dead - open the session to see")))
++                   "the journal ends mid-run; the run may be dead - open the session to see"))
+            "  "
+            (propertize title 'face title-face)
+            "  "
             (propertize when 'face 'yeah-faces-dimmed))))
      (propertize (concat text "\n")
                  'yeah-sidebar--id id
@@ -345,7 +360,7 @@
                  'rear-nonsticky t)))
  
  (defun yeah-sidebar--render (buffer)
-@@ -129,6 +402,8 @@
+@@ -130,17 +403,60 @@
      (with-current-buffer buffer
        (let ((inhibit-read-only t))
          (erase-buffer)
@@ -353,15 +368,18 @@
 +        (setq yeah-sidebar--hover nil)
          (if (null sessions)
              (insert (propertize
-                      (format "No Yeah sessions under %s/sessions\n"
-@@ -137,9 +412,50 @@
+-                     (yeah-tr "No Yeah sessions under %s/sessions\n"
+-                             (or root (yeah-tr "this project")))
++                     (format "No Yeah sessions under %s/sessions\n"
++                             (or root "this project"))
+                      'face 'yeah-faces-metadata))
            (dolist (session sessions)
              (insert (yeah-sidebar--line
                       session (equal (plist-get session :id) current)))))
 +        (when (null sessions)
 +          (insert "\n")
 +          (yeah-touch--insert-button
-+           "  Новая сессия  "
++           (yeah-tr "  New session  ")
 +           'face '(:inherit yeah-touch-button :height 1.2)
 +           'mouse-face 'highlight
 +           'action (lambda (_button) (yeah-sidebar-new-session)))
@@ -405,7 +423,16 @@
  (defun yeah-sidebar--buffer (&optional root)
    "Return the sidebar buffer for ROOT, creating it if needed."
    (or (get-buffer "*Yeah Sidebar*")
-@@ -194,6 +510,7 @@
+@@ -159,7 +475,7 @@
+   (interactive)
+   (let ((buffer (get-buffer "*Yeah Sidebar*")))
+     (if (not buffer)
+-        (user-error (yeah-tr "No Yeah sidebar is open"))
++        (user-error "No Yeah sidebar is open")
+       (let ((count (yeah-sidebar--render buffer)))
+         (with-current-buffer buffer
+           (setq mode-line-format
+@@ -195,6 +511,7 @@
           `(display-buffer-in-side-window
             (side . left) (slot . 0)
             (window-width . ,yeah-sidebar-window-width))))
@@ -413,7 +440,7 @@
        (current-buffer))))
  
  ;;;###autoload
-@@ -206,7 +523,8 @@
+@@ -207,7 +524,8 @@
    (interactive)
    (let ((window (yeah-sidebar--window)))
      (if (window-live-p window)
@@ -423,8 +450,16 @@
        (yeah-sidebar-show root))))
  
  (defun yeah-sidebar-note-current (root id)
-@@ -232,6 +550,22 @@
-       (user-error "No session is under point"))
+@@ -227,12 +545,28 @@
+   "Open the session under point through the sidebar."
+   (interactive)
+   (unless (derived-mode-p 'yeah-sidebar-mode)
+-    (user-error (yeah-tr "Not in the Yeah sidebar")))
++    (user-error "Not in the Yeah sidebar"))
+   (let ((id (get-text-property (point) 'yeah-sidebar--id)))
+     (unless id
+-      (user-error (yeah-tr "No session is under point")))
++      (user-error "No session is under point"))
      (yeah-sidebar--open-session-1 id)))
  
 +(defun yeah-sidebar-new-session ()
@@ -446,17 +481,21 @@
  (defvar-keymap yeah-sidebar-mode-map
    :doc "Keymap of the Yeah sidebar."
    "RET" #'yeah-sidebar-open-session
-@@ -244,9 +578,21 @@
+@@ -243,11 +577,23 @@
+   "A side window that lists the sessions of one Yeah project."
+   (setq buffer-read-only t)
    (setq header-line-format
-         (list (propertize "Yeah sessions" 'face 'mode-line-emphasis)
-               "  "
-+              (yeah-sidebar--header-button
-+               (concat (or (yeah-touch--verb-icon 'refresh) "") "Обновить")
-+               #'yeah-sidebar-refresh)
+-        (list (propertize (yeah-tr "Yeah sessions") 'face 'mode-line-emphasis)
++        (list (propertize "Yeah sessions" 'face 'mode-line-emphasis)
 +              "  "
-               (propertize "RET open · g · q"
++              (yeah-sidebar--header-button
++               (concat (or (yeah-touch--verb-icon 'refresh) "") (yeah-tr "Refresh"))
++               #'yeah-sidebar-refresh)
+               "  "
+-              (propertize (yeah-tr "RET open · g · q")
++              (propertize "RET open · g · q"
                            'face 'shadow
--                          'help-echo "RET open · g refresh · q close")))
+-                          'help-echo (yeah-tr "RET open · g refresh · q close"))))
 +                          'help-echo "RET open · g refresh · q close")
 +              ;; The close is the cross of every touch screen, not a
 +              ;; word (the owner's law of 2026-12-29, restated after

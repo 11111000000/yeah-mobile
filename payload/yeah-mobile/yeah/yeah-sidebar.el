@@ -29,6 +29,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'yeah-i18n)
 (require 'yeah-faces)
 (require 'yeah-mode-line)
 (require 'yeah-sessions)
@@ -415,7 +416,7 @@ Return the number of sessions listed."
         (when (null sessions)
           (insert "\n")
           (yeah-touch--insert-button
-           "  Новая сессия  "
+           (yeah-tr "  New session  ")
            'face '(:inherit yeah-touch-button :height 1.2)
            'mouse-face 'highlight
            'action (lambda (_button) (yeah-sidebar-new-session)))
@@ -579,7 +580,7 @@ profile question through the placement and opens the composer."
         (list (propertize "Yeah sessions" 'face 'mode-line-emphasis)
               "  "
               (yeah-sidebar--header-button
-               (concat (or (yeah-touch--verb-icon 'refresh) "") "Обновить")
+               (concat (or (yeah-touch--verb-icon 'refresh) "") (yeah-tr "Refresh"))
                #'yeah-sidebar-refresh)
               "  "
               (propertize "RET open · g · q"

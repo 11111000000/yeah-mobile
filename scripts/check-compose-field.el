@@ -44,7 +44,7 @@
   (check-compose-field--note
    (and (lookup-key journal [input])
         (not (lookup-key journal [send])))
-   "the journal toolbar must carry Input/Написать and no Send")
+   "the journal toolbar must carry Input/Write and no Send")
   (check-compose-field--note
    (and (not (lookup-key composer [input]))
         (not (lookup-key composer [send])))
@@ -60,9 +60,9 @@
                           (lambda () nil)))
                  (yeah-touch--header-strip))))
     (check-compose-field--note
-     (and (string-match-p "Написать" strip)
+     (and (string-match-p (yeah-tr "Write") strip)
           (not (string-match-p "[×✕]" strip)))
-     "the journal strip must carry Написать and no fake close")))
+     "the journal strip must carry Write and no fake close")))
 
 (let* ((owner (get-buffer-create "*compose-field-owner*"))
        (sent nil)

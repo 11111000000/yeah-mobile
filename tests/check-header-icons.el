@@ -65,11 +65,11 @@
   (yeah-sidebar-mode)
   (let ((text (yeah-check-hicons--header-text header-line-format)))
     (yeah-check-hicons--assert
-     (string-search "Обновить" text)
+     (string-search (yeah-tr "Refresh") text)
      "the plain sidebar header lost a verb word")
     (yeah-check-hicons--assert
      (and (or (string-search "×" text) (string-search "✕" text))
-          (not (string-search "Закрыть" text)))
+          (not (string-search (yeah-tr "Close") text)))
      "the plain sidebar header does not close with the cross")
     (yeah-check-hicons--assert
      (not (yeah-check-hicons--decorated-p text))
@@ -88,18 +88,18 @@
             nil (format "the batch populate signalled: %S" err))))
   (let ((text (yeah-check-hicons--header-text header-line-format)))
     (yeah-check-hicons--assert
-     (string-search "Обновить" text)
+     (string-search (yeah-tr "Refresh") text)
      "the plain session-list header lost the refresh verb")
     (yeah-check-hicons--assert
      (not (string-search "Новая" text))
      "the session-list header still carries the new-session button")
     (yeah-check-hicons--assert
-     (string-search "Новая сессия"
+     (string-search (yeah-tr "New session")
                     (buffer-substring-no-properties (point-min) (point-max)))
      "the session-list body misses the new-session button")
     (yeah-check-hicons--assert
      (and (or (string-search "×" text) (string-search "✕" text))
-          (not (string-search "Закрыть" text)))
+          (not (string-search (yeah-tr "Close") text)))
      "the plain session-list header does not close with the cross")
     (yeah-check-hicons--assert
      (not (yeah-check-hicons--decorated-p text))
@@ -135,13 +135,13 @@
       (yeah-sidebar-mode)
       (let ((text (yeah-check-hicons--header-text header-line-format)))
         (yeah-check-hicons--assert
-         (string-search (concat refresh-glyph "Обновить") text)
+         (string-search (concat refresh-glyph (yeah-tr "Refresh")) text)
          "the sidebar header does not ride the refresh glyph")
         (yeah-check-hicons--assert
          (string-search close-glyph text)
          "the sidebar header does not ride the close cross")
         (yeah-check-hicons--assert
-         (string-search "Обновить" text)
+         (string-search (yeah-tr "Refresh") text)
          "the sidebar header lost the word under the icon")))
     (with-temp-buffer
       (yeah-session-list-mode)
@@ -151,7 +151,7 @@
       (yeah-session-list--populate '())
       (let ((text (yeah-check-hicons--header-text header-line-format)))
         (yeah-check-hicons--assert
-         (string-search (concat refresh-glyph "Обновить") text)
+         (string-search (concat refresh-glyph (yeah-tr "Refresh")) text)
          "the session-list header does not ride the refresh glyph")
         (yeah-check-hicons--assert
          (string-search close-glyph text)

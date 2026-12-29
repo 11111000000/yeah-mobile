@@ -141,10 +141,14 @@ once per process and cached in `yeah-acp--kernel-stamp'."
   "Compute the stamp of the kernel once, if it was not computed yet.
 The stamp is a plist: the `:digest' of every `yeah-*.el' file of `lib/'
 in sorted order, the trimmed `:version' of the VERSION file at the root
-above `lib/', the short `:commit' of HEAD that git names there, and the
-`:files' count of the kernel files.  Every field is computed once per
-process: a reader of a journal then reads the code the process serves,
-not the code a later moment keeps on its disk."
+above `lib/', the short `:commit' of HEAD that git names there, the
+`:files' count of the kernel files, and the live `:emacs-version' this
+process runs on.  Every field is computed once per process: a reader of
+a journal then reads the code the process serves, not the code a later
+moment keeps on its disk.  The Emacs version is stamped because a
+self-session confabulated \"Emacs 30.0.5\" from a journal that named no
+Emacs at all (wave i286): what the journal does not name, the model
+invents."
   (unless yeah-acp--kernel-stamp
     (let* ((directory (yeah-acp--lib-directory))
            (files (when (file-directory-p directory)
@@ -165,7 +169,8 @@ not the code a later moment keeps on its disk."
                   :source directory
                   :version (yeah-acp--kernel-version root)
                   :commit (yeah-acp--kernel-commit root)
-                  :files (yeah-acp--kernel-files directory))))
+                  :files (yeah-acp--kernel-files directory)
+                  :emacs-version (emacs-version))))
     yeah-acp--kernel-stamp))
 
 (defun yeah-acp--write-kernel (session)
@@ -873,39 +878,11 @@ own journal held eighty pairs of permission records."
 The claim of wave i48 made the discipline a rule of the waves; this text
 makes it a habit of every session, told before the first word.")
 
-(defconst yeah-acp--answer-discipline
-  "The answer of the person is the text of your message, written in the
-language of their question.  Your thinking is the road to the answer, not
-the answer itself: a person who reads only the message must receive the
-whole answer.  The summary of the `finish' tool is a short report of the
-run, not the place for the answer -- the live session of 2026-12-10
-answered a Russian question with an English summary over a full answer
-that lived only in its thinking.  While the work takes more than one
-step, keep the person informed: one short sentence through the `say'
-tool between the steps, in the language of their question -- a progress
-note is part of the transcript and never counts as the answer; the
-answer itself is written as the text of your message when the work is
-done.
-
-The fast path of the answer: when you know the answer, give it at
-once -- write the complete answer as your message text and call
-`finish' in the same turn.  If you composed the answer inside your
-thinking, stop and emit that same composition as your message: the
-same words, not a summary of them and not a report about them.  A
-bare word is not a message: write the answer as a sentence that
-carries it."
-  "The discipline of the answer the model owes the person.
-The wire carries two channels: the thought is the road, and the message
-is the answer.  A model that answers inside its thinking leaves the
-printed answer to the summary of `finish', and the person reads a
-report about the work instead of the work's answer.
-
-The fast path is the contract of the first turn: an answer the model
-already holds deserves one round-trip, not several.  The live probes
-of 2026-12-16 paid three nudges for a two-character answer because
-the model composed in its thinking and sent a fragment; the kernel
-completes a correct answer in one ask (the fast-path unit test proves
-it), and the model that knows the answer owes it the same speed.")
+;; The old name stays loadable for the code and the tests that name it,
+;; but the text lives once, in `yeah-disciplines': a discipline that
+;; lives twice drifts twice, and the language clause of the answer
+;; follows the setting of the person from that one source (wave i299).
+(defalias 'yeah-acp--answer-discipline 'yeah-discipline-answer)
 
 (defconst yeah-acp--question-discipline
   "One question, one call.  When a call of this run already answered the

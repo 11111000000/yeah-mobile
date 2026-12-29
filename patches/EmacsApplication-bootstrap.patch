@@ -55,7 +55,7 @@ diff --git a/java/org/gnu/emacs/EmacsApplication.java b/java/org/gnu/emacs/Emacs
 index d5d3b01..d3ffadc 100644
 --- a/java/org/gnu/emacs/EmacsApplication.java
 +++ b/java/org/gnu/emacs/EmacsApplication.java
-@@ -153,7 +153,369 @@
+@@ -153,7 +153,345 @@
      /* Locate a suitable dump file.  */
      findDumpFile (this);
  
@@ -214,19 +214,7 @@ index d5d3b01..d3ffadc 100644
 +	    w.println ("     (expand-file-name \"lib/settings-template.el\"");
 +	    w.println ("\t\t       yeah-mobile-home)");
 +	    w.println ("     yeah-mobile-settings t)");
-+	    w.println ("    (find-file yeah-mobile-settings)");
-+	    w.println ("    (goto-char (point-max))");
-+	    w.println ("    (insert \"\\n;; Заполните ключ и нажмите кнопку:\\n\")");
-+	    w.println ("    (insert-button \"[Сохранить и открыть агента]\"");
-+	    w.println ("\t\t   'action");
-+	    w.println ("\t\t   (lambda (_)");
-+	    w.println ("\t\t     (save-buffer)");
-+	    w.println ("\t\t     (if (condition-case nil");
-+	    w.println ("\t\t\t (progn (load yeah-mobile-settings nil t) t)");
-+	    w.println ("\t\t       (error nil))");
-+	    w.println ("\t\t	 (yeah-attached)");
-+	    w.println ("\t\t       (message \"settings.el: fix the syntax first\"))))");
-+	    w.println ("    (insert \"\\n\"))");
++	    w.println ("    (yeah-splash--first-run-settings-hint yeah-mobile-settings))");
 +	    w.println ("  (load yeah-mobile-settings nil t)");
 +	    w.println ("  (when (stringp gptel-api-key)");
 +	    w.println ("    (setq gptel-api-key (string-trim gptel-api-key)))");
@@ -237,21 +225,9 @@ index d5d3b01..d3ffadc 100644
 +	    w.println ("            (plist-put gptel-backend :key gptel-api-key)))");
 +	    w.println ("     ((fboundp 'gptel-backend-key)");
 +	    w.println ("      (setf (gptel-backend-key gptel-backend) gptel-api-key))))");
-+	    w.println ("  (if (and gptel-api-key");
-+	    w.println ("\t\t   (not (string-match-p \"ВСТАВЬТЕ\" gptel-api-key)))");
++	    w.println ("  (if (yeah-mobile--key-configured-p)");
 +	    w.println ("      (yeah-attached)");
-+	    w.println ("    (with-current-buffer (get-buffer-create \"*Yeah Mobile*\")");
-+	    w.println ("      (erase-buffer)");
-+	    w.println ("      (insert \"Yeah Mobile\\n\\nЗаполните настройки (settings.el) и нажмите:\\n\")");
-+	    w.println ("      (insert-button \"[Открыть настройки]\"");
-+	    w.println ("\t\t     'action (lambda (_) (find-file yeah-mobile-settings))");
-+	    w.println ("\t\t     'face 'link)");
-+	    w.println ("      (insert \"  \")");
-+	    w.println ("      (insert-button \"[Открыть агента]\"");
-+	    w.println ("\t\t     'action (lambda (_) (yeah-attached))");
-+	    w.println ("\t\t     'face 'link)");
-+	    w.println ("      (insert \"\\n\")");
-+	    w.println ("      (switch-to-buffer-other-window \"*Yeah Mobile*\"))))");
++	    w.println ("    (yeah-mobile--first-run-screen)))");
 +	    w.println ("(set-face-attribute 'default nil :font \"Fira Code-16\")");
 +	    w.println ("(pixel-scroll-precision-mode 1)");
 +	    w.println ("(set-face-attribute 'variable-pitch nil :family \"Fira Sans\")");

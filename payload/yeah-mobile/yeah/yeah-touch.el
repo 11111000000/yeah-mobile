@@ -29,6 +29,11 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'yeah-i18n)
+;; The mobile Russian data merges into the ru catalog the kernel
+;; data file registers; a build without the file still answers
+;; English for the mobile keys (the fallback), never an error.
+(require 'yeah-i18n-ru-mobile nil t)
 (require 'button)
 (require 'easymenu)
 (require 'face-remap)
@@ -226,19 +231,19 @@ The tools the toolbar gave up -- the zoom, the theme, the doctor,
 the backup -- live here, one section among the editing verbs."
   (define-key-after menu [yeah-sep] menu-separator menu-prefix)
   (define-key-after menu [yeah-zoom-in]
-    '(menu-item "Крупнее" text-scale-increase) 'yeah-sep)
+    (list 'menu-item (yeah-tr "Larger") 'text-scale-increase) 'yeah-sep)
   (define-key-after menu [yeah-zoom-out]
-    '(menu-item "Мельче" text-scale-decrease) 'yeah-zoom-in)
+    (list 'menu-item (yeah-tr "Smaller") 'text-scale-decrease) 'yeah-zoom-in)
   (define-key-after menu [yeah-theme]
-    '(menu-item "Тема" yeah-mobile--theme-toggle) 'yeah-zoom-out)
+    (list 'menu-item (yeah-tr "Theme") 'yeah-mobile--theme-toggle) 'yeah-zoom-out)
   (define-key-after menu [yeah-doctor]
-    '(menu-item "Диагностика" yeah-doctor-ui-open) 'yeah-theme)
+    (list 'menu-item (yeah-tr "Diagnostics") 'yeah-doctor-ui-open) 'yeah-theme)
   (define-key-after menu [yeah-backup]
-    '(menu-item "Резервная копия" yeah-splash--backup-open) 'yeah-doctor)
+    (list 'menu-item (yeah-tr "Backup") 'yeah-splash--backup-open) 'yeah-doctor)
   (define-key-after menu [yeah-splash]
-    '(menu-item "Сплэшскрин" yeah-splash-show) 'yeah-backup)
+    (list 'menu-item (yeah-tr "Splash screen") 'yeah-splash-show) 'yeah-backup)
   (define-key-after menu [yeah-wizard]
-    '(menu-item "Провайдер и модели" yeah-splash--wizard-open) 'yeah-splash)
+    (list 'menu-item (yeah-tr "Provider and models") 'yeah-splash--wizard-open) 'yeah-splash)
   menu)
 
 (defun yeah-touch--icon (name)
@@ -413,12 +418,9 @@ A minibuffer question on a phone means typing a word into a field the
 system keyboard fights for; the same three variants as buttons answer
 with one tap.  The question blocks the session start, so it runs
 inside a recursive edit, and the buttons leave it."
-  (let* ((choices (and (boundp 'yeah-product--profile-choices)
-                       yeah-product--profile-choices))
-         (choices (or choices
-                      '(("Билд — спрашивать перед изменениями" . "build")
-                        ("План — только чтение" . "plan")
-                        ("Авто — никто не отвечает" . "auto"))))
+  (let* ((choices (list (cons (yeah-tr "Build — ask before changes") "build")
+                        (cons (yeah-tr "Plan — read only") "plan")
+                        (cons (yeah-tr "Auto — nobody answers") "auto")))
          (answer nil)
          (config (current-window-configuration))
          (buffer (get-buffer-create "*Yeah профиль*")))
@@ -429,7 +431,7 @@ inside a recursive edit, and the buttons leave it."
       ;; of 2026-12-21, v0.41).
       (setq buffer-read-only nil)
       (erase-buffer)
-      (insert "Выберите профиль сессии:\n\n")
+      (insert (yeah-tr "Choose the session profile:\n\n"))
       (dolist (choice choices)
         (yeah-touch--insert-button
          (concat "  " (car choice) "  ")
@@ -439,7 +441,7 @@ inside a recursive edit, and the buttons leave it."
                    (kill-buffer buffer)
                    (exit-recursive-edit)))
         (insert "\n\n"))
-      (insert (propertize "Печатать ничего не нужно — нажмите вариант."
+      (insert (propertize (yeah-tr "No typing needed — tap a variant.")
                           'face 'shadow))
       (goto-char (point-min))
       (setq buffer-read-only t))
@@ -503,8 +505,8 @@ The count rides the label when more than one question waits, so the
 person knows the answer they give is not the last one the run needs."
   (let ((count (yeah-touch--permission-count)))
     (if (> count 1)
-        (format "Разрешение ·%d" count)
-      "Разрешение")))
+        (yeah-tr "Permission ·%d" count)
+      (yeah-tr "Permission"))))
 
 (defun yeah-touch--add-permission-item (map)
   "Add the permission button to MAP when a question waits.
@@ -554,30 +556,30 @@ device, and a stale map drew a bar with no buttons at all."
     ;; catch the eye on every screen, and the journal that would carry
     ;; the header strip may not be open at all.
     (yeah-touch--add-permission-item map)
-    (yeah-touch--tool-bar-item map [home] "Домой"
+    (yeah-touch--tool-bar-item map [home] (yeah-tr "Home")
                               #'yeah-splash-show
                               (yeah-touch--icon "yeah-splash"))
-    (yeah-touch--tool-bar-item map [agent] "Агент"
+    (yeah-touch--tool-bar-item map [agent] (yeah-tr "Agent")
                               #'yeah-mobile-agent-command
                               (yeah-touch--icon "yeah-agent"))
-    (yeah-touch--tool-bar-item map [sessions] "Сессии"
+    (yeah-touch--tool-bar-item map [sessions] (yeah-tr "Sessions")
                               #'yeah-sidebar-toggle
                               (yeah-touch--icon "yeah-sessions"))
     ;; The logs button is one question with three answers: the whole
     ;; journal, its errors, its warnings -- one dropdown from one
     ;; button, not a row of buttons (the owner's request of
     ;; 2026-12-29).
-    (yeah-touch--tool-bar-item map [logs] "Логи"
+    (yeah-touch--tool-bar-item map [logs] (yeah-tr "Logs")
                               #'yeah-logs-menu
                               (yeah-touch--icon "yeah-logs"))
     ;; The screen history the edge gesture was meant to carry: the
     ;; system gesture of Android 10+ owns the screen edge and answers
     ;; the swipe with its own step, so the road the person can
     ;; actually take is the pair of buttons (the walk of 2026-12-29).
-    (yeah-touch--tool-bar-item map [back] "Назад"
+    (yeah-touch--tool-bar-item map [back] (yeah-tr "Back")
                               #'yeah-touch--winner-back
                               (yeah-touch--icon "yeah-back"))
-    (yeah-touch--tool-bar-item map [forward] "Вперёд"
+    (yeah-touch--tool-bar-item map [forward] (yeah-tr "Forward")
                               #'yeah-touch--winner-forward
                               (yeah-touch--icon "yeah-forward"))
     ;; The journal opens its composer with «Написать».  The composer
@@ -585,18 +587,18 @@ device, and a stale map drew a bar with no buttons at all."
     ;; inside the input field, so the command cannot run in whatever
     ;; window happened to be selected when the frame-level bar fired.
     (when journal-p
-      (yeah-touch--tool-bar-item map [input] "Написать"
+      (yeah-touch--tool-bar-item map [input] (yeah-tr "Write")
                                 #'yeah-mobile-input-command
                                 (yeah-touch--icon "yeah-compose")))
     (when (and (or journal-p compose-p) live-p)
-      (yeah-touch--tool-bar-item map [stop] "Стоп"
+      (yeah-touch--tool-bar-item map [stop] (yeah-tr "Stop")
                                 #'yeah-journal-cancel-command
                                 (yeah-touch--icon "yeah-stop")))
     ;; Long-press is reserved for drag selection, so the context menu
     ;; gets its own button -- and the toolbar uses the same tappable
     ;; menu the strip uses, not the port's keyboard-facing context
     ;; menu.
-    (yeah-touch--tool-bar-item map [menu] "Меню"
+    (yeah-touch--tool-bar-item map [menu] (yeah-tr "Menu")
                               #'yeah-mobile-menu-command
                               (yeah-touch--icon "yeah-menu"))
     map))
@@ -620,10 +622,10 @@ edge gesture, on the road the person can actually reach when the
 system gesture eats the screen edge."
   (interactive)
   (condition-case err
-      (winner-undo)
+     (winner-undo)
     (error
-     (message "Yeah: назад некуда — история окон пуста (%.60s)"
-              (error-message-string err)))))
+     (message (yeah-tr "Yeah: nowhere back — the window history is empty (%.60s)"
+                       (error-message-string err))))))
 
 (defun yeah-touch--winner-forward ()
   "Step one screen forward in the window history, naming an empty one.
@@ -632,10 +634,10 @@ only after a back step has left history ahead, and a tap that finds
 nothing says it without ringing."
   (interactive)
   (condition-case err
-      (winner-redo)
+     (winner-redo)
     (error
-     (message "Yeah: вперёд некуда — история окон пуста (%.60s)"
-              (error-message-string err)))))
+     (message (yeah-tr "Yeah: nowhere forward — the window history is empty (%.60s)"
+                       (error-message-string err))))))
 
 ;; The sync of the journal bar follows; the winner commands above are
 ;; the toolbar road of the screen history.
@@ -672,6 +674,27 @@ by itself -- the port builds its tool-bar view once -- so the sync
 compares this count with the queue and pays the off-on cycle only
 when the queue actually crossed.")
 
+(defun yeah-touch--refresh-tool-bar ()
+  "Rebuild the tool bars by the one order that works on the port.
+The map first, the flush, the full off-on cycle, the style, the
+redraw -- the order v0.37 proved; a second implementation of the
+rebuild is a second behaviour of the rebuild.  The permission sync
+and the language cycler both call it.  The local bars of the journal
+and the composer re-install too: they rebuild on every projection,
+and a language change is a projection the person asked for."
+  (setq-default tool-bar-map (yeah-touch--build-tool-bar-map))
+  (when (fboundp 'tool-bar--flush-cache)
+    (tool-bar--flush-cache))
+  (tool-bar-mode -1)
+  (tool-bar-mode 1)
+  (yeah-touch--style-tool-bar)
+  (dolist (buffer (buffer-list))
+    (with-current-buffer buffer
+      (when (derived-mode-p 'yeah-journal-mode 'yeah-compose-mode)
+        (yeah-touch--set-local-tool-bar))))
+  (when (frame-live-p (selected-frame))
+    (redraw-frame (selected-frame))))
+
 (defun yeah-touch--sync-permission-tool-bar ()
   "Rebuild the default tool bar when the permission queue changed.
 The journal and the composer rebuild their local bars on every
@@ -683,14 +706,7 @@ change pays nothing."
   (let ((count (yeah-touch--permission-count)))
     (unless (eql count yeah-touch--permission-state)
       (setq yeah-touch--permission-state count)
-      (setq-default tool-bar-map (yeah-touch--build-tool-bar-map))
-      (when (fboundp 'tool-bar--flush-cache)
-        (tool-bar--flush-cache))
-      (tool-bar-mode -1)
-      (tool-bar-mode 1)
-      (yeah-touch--style-tool-bar)
-      (when (frame-live-p (selected-frame))
-        (redraw-frame (selected-frame))))))
+      (yeah-touch--refresh-tool-bar))))
 
 (defun yeah-touch--menu-window ()
   "Return the live window showing the menu buffer, or nil."
@@ -769,7 +785,7 @@ walk of 2026-12-29 found the recursive menu's close buttons dead)."
                          (yeah-touch--menu-run command target))))
             (insert " "))
           (insert "\n\n"))
-        (insert (propertize "Ничего печатать не нужно -- нажмите действие."
+        (insert (propertize (yeah-tr "No typing needed -- tap an action.")
                             'face 'shadow))
         (goto-char (point-min))
         (setq buffer-read-only t))
@@ -784,14 +800,16 @@ walk of 2026-12-29 found the recursive menu's close buttons dead)."
   "Open the tappable menu of the app-level commands."
   (interactive)
   (yeah-touch--command-menu-open
-   "Меню"
-   '(("Экраны" . (("Домой" . yeah-splash-show)
-                  ("Агент" . yeah-mobile-agent-command)
-                  ("Сессии" . yeah-sidebar-toggle)))
-     ("Прочее" . (("Настройки" . yeah-settings-open)
-                  ("Сообщения" . view-echo-area-messages)
-                  ("Диагностика" . yeah-doctor-ui-open)
-                  ("Резервная копия" . yeah-splash--backup-open))))
+   (yeah-tr "Menu")
+   (list (cons (yeah-tr "Screens")
+               (list (cons (yeah-tr "Home") 'yeah-splash-show)
+                     (cons (yeah-tr "Agent") 'yeah-mobile-agent-command)
+                     (cons (yeah-tr "Sessions") 'yeah-sidebar-toggle)))
+         (cons (yeah-tr "Other")
+               (list (cons (yeah-tr "Settings") 'yeah-settings-open)
+                     (cons (yeah-tr "Messages") 'view-echo-area-messages)
+                     (cons (yeah-tr "Diagnostics") 'yeah-doctor-ui-open)
+                     (cons (yeah-tr "Backup") 'yeah-splash--backup-open))))
    nil))
 
 (defun yeah-mobile-menu-command ()
@@ -843,22 +861,8 @@ the answer has arrived."
              (fboundp 'android-notifications-notify))
     (android-notifications-notify
      :title "Yeah Mobile"
-     :body "Ответ готов — ход завершён."
+     (yeah-tr "The answer is ready — the turn is done.")
      :urgency 'normal)))
-
-(defvar yeah-touch--strip-items
-  '(("Агент" . yeah-mobile-agent-command)
-    ("Сессии" . yeah-sidebar-toggle)
-    ("Написать" . yeah-mobile-input-command)
-    ("Меню" . yeah-touch--journal-menu-open)
-    ("Назад" . winner-undo)
-    ("Сплэш" . yeah-splash-show))
-  "The tool strip of the phone: every main action, one tap.
-It lives in the header line -- the one thing this port always
-renders; a side window of buttons and the native tool bar both
-stayed invisible on the phone (the walks of 2026-12-21, v0.41 and
-v0.42).  «Назад» is the screen history (winner-undo); «Меню» opens
-the tappable menu of the journal commands.")
 
 (defun yeah-touch--header-button (label command &optional face)
   "Return the header-line segment LABEL that runs COMMAND on a tap.
@@ -993,7 +997,7 @@ touch interface closes each screen from itself, not from a keyboard."
    (yeah-touch--right-align-space (or columns 5))
    (yeah-touch--button (or label (yeah-touch--close-label))
                        (or command #'yeah-touch--close-screen)
-                       "Закрыть экран")))
+                       (yeah-tr "Close the screen"))))
 
 (defun yeah-touch--verb-icon (kind)
   "Return the decoration glyph the registry offers for the verb KIND.
@@ -1041,7 +1045,7 @@ the same law that chose U+00D7 for the close mark (the walk of
 enters a `new' kind into `yeah-faces--kind-specs', the registry
 glyph rides ahead of the word here and no surface changes — the
 button reads a kind, never a glyph."
-  (concat (or (yeah-touch--verb-icon 'new) "+") " Новая"))
+  (concat (or (yeah-touch--verb-icon 'new) "+") " " (yeah-tr "New")))
 
 (defcustom yeah-touch-composer-always t
   "When non-nil, the input of an active session is never a hunt.
@@ -1172,11 +1176,11 @@ The session list already has its toolbar button, so the strip does
 not duplicate it.  Stop stays only while this journal's run is
 live; «Написать» and menu are the journal's own verbs."
   (let ((stop (when (yeah-touch--context-live-p)
-                '(("Стоп" . yeah-journal-cancel-command)))))
+                (list (cons (yeah-tr "Stop") 'yeah-journal-cancel-command)))))
     (append
-     '(("Написать" . yeah-mobile-input-command))
+     (list (cons (yeah-tr "Write") 'yeah-mobile-input-command))
      stop
-     '(("Меню" . yeah-touch--journal-menu-open)))))
+     (list (cons (yeah-tr "Menu") 'yeah-touch--journal-menu-open)))))
 
 (defun yeah-touch--header-strip ()
   "Return the strip of the current window: what THIS window needs.
@@ -1309,19 +1313,22 @@ session of the journal's project (the owner walk of 2026-12-29)."
                   (and (fboundp 'yeah-compose--owner-buffer)
                        (yeah-compose--owner-buffer))))))
     (yeah-touch--command-menu-open
-     "Меню журнала"
-     '(("Ход" . (("Написать" . yeah-journal-open-composer-command)
-                 ("Правка" . yeah-journal-steer-command)
-                 ("Стоп" . yeah-journal-cancel-command)
-                 ("Новая сессия" . yeah-mobile-new-session-command)))
-       ("Просмотр" . (("Дальше" . yeah-journal-goto-next)
-                      ("Раньше" . yeah-journal-goto-previous)
-                      ("Обновить" . yeah-journal-refresh)
-                      ("Вид" . yeah-journal-toggle-view)
-                      ("Экспорт" . yeah-journal-export)
-                      ("Diff" . yeah-journal-diff)))
-       ("Прочее" . (("Спрятать" . yeah-journal-bury)
-                    ("Сообщения" . view-echo-area-messages))))
+     (yeah-tr "Journal menu")
+     (list (cons (yeah-tr "Run")
+                 (list (cons (yeah-tr "Write") 'yeah-journal-open-composer-command)
+                       (cons (yeah-tr "Steer") 'yeah-journal-steer-command)
+                       (cons (yeah-tr "Stop") 'yeah-journal-cancel-command)
+                       (cons (yeah-tr "New session") 'yeah-mobile-new-session-command)))
+           (cons (yeah-tr "View")
+                 (list (cons (yeah-tr "Next") 'yeah-journal-goto-next)
+                       (cons (yeah-tr "Previous") 'yeah-journal-goto-previous)
+                       (cons (yeah-tr "Refresh") 'yeah-journal-refresh)
+                       (cons (yeah-tr "View mode") 'yeah-journal-toggle-view)
+                       (cons (yeah-tr "Export") 'yeah-journal-export)
+                       (cons "Diff" 'yeah-journal-diff)))
+           (cons (yeah-tr "Other")
+                 (list (cons (yeah-tr "Bury") 'yeah-journal-bury)
+                       (cons (yeah-tr "Messages") 'view-echo-area-messages))))
      target)))
 
 (defvar yeah-touch--active nil

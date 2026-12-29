@@ -33,6 +33,7 @@
 
 ;;; Code:
 
+(require 'yeah-i18n)
 
 (defconst yeah-update--repo "11111000000/yeah-mobile"
   "The GitHub repository that publishes the payload.")
@@ -60,7 +61,7 @@
 (defun yeah-update--curl ()
   "Return the curl program; on the device the bootstrap puts it on PATH."
   (or (executable-find "curl")
-      (user-error "curl недоступен — обновление невозможно")))
+      (user-error (yeah-tr "curl is unavailable — update impossible"))))
 
 (defun yeah-update--stderr-hint ()
   "The last non-empty line of the curl stderr buffer, or nil."
@@ -116,7 +117,7 @@ The first entry of the feed names the head commit of the branch."
       (ignore-errors (delete-directory stage 'recursive))))
   (setq yeah-update--busy nil
         yeah-update--state nil)
-  (yeah-update--log "Обновление не удалось: %s" reason))
+  (yeah-update--log (yeah-tr "Update failed: %s") reason))
 
 (defun yeah-update--fetch (url file callback)
   "Fetch URL into FILE with curl; CALLBACK receives the exit status."
@@ -158,7 +159,7 @@ The first entry of the feed names the head commit of the branch."
       (when (file-directory-p stage)
         (delete-directory stage 'recursive))
       (make-directory (expand-file-name "lib" stage) t))
-    (yeah-update--log "Обновление payload: свежий %s, запрашиваю голову ветки…"
+    (yeah-update--log (yeah-tr "Payload update: fresh %s, asking for the branch head…")
                       yeah-update--branch)
     (yeah-update--fetch (yeah-update--feed-url)
                         meta-file
@@ -168,7 +169,7 @@ The first entry of the feed names the head commit of the branch."
   "Pin the head SHA of the feed, then fetch the manifest at that SHA."
   (if (/= status 0)
       (yeah-update--fail
-       (format "GitHub не отдал голову %s (curl %d%s)"
+       (format (yeah-tr "GitHub did not give the head of %s (curl %d%s)")
                yeah-update--branch status (yeah-update--curl-hint)))
     (let ((head (yeah-update--parse-feed
                  (with-temp-buffer
@@ -176,7 +177,7 @@ The first entry of the feed names the head commit of the branch."
                     (plist-get yeah-update--state :meta-file))
                    (buffer-string)))))
       (if (not head)
-          (yeah-update--fail "в ленте коммитов нет головы ветки")
+          (yeah-update--fail (yeah-tr "the commit feed holds no branch head"))
         (setq yeah-update--state
               (plist-put yeah-update--state :sha (car head))
               yeah-update--state
@@ -191,14 +192,14 @@ The first entry of the feed names the head commit of the branch."
   "Build the download queue of the manifest, then download."
   (if (/= status 0)
       (yeah-update--fail
-       (format "MANIFEST.sha256 не скачался (curl %d%s)"
+       (format (yeah-tr "MANIFEST.sha256 did not download (curl %d%s)")
                status (yeah-update--curl-hint)))
     (let ((entries (yeah-update--manifest-entries
                     (expand-file-name
                      "lib/MANIFEST.sha256"
                      (plist-get yeah-update--state :stage)))))
       (if (null entries)
-          (yeah-update--fail "манифест пуст или не читается")
+          (yeah-update--fail (yeah-tr "the manifest is empty or unreadable"))
         (let ((queue (mapcar (lambda (e) (list :rel (car e))) entries)))
           (setq yeah-update--state
                 (plist-put yeah-update--state :sizes queue)
@@ -207,7 +208,7 @@ The first entry of the feed names the head commit of the branch."
                 yeah-update--state
                 (plist-put yeah-update--state :total (length queue)))
           (yeah-update--log
-           "Обновление payload %s (%s) от %s: файлов %d"
+           (yeah-tr "Payload update %s (%s) of %s: %d files")
            (substring (plist-get yeah-update--state :sha) 0 7)
            yeah-update--branch
            (plist-get yeah-update--state :date)
@@ -233,12 +234,12 @@ The first entry of the feed names the head commit of the branch."
          (lambda (status)
            (if (/= status 0)
                (yeah-update--fail
-                (format "файл %s не скачался (curl %d%s)"
+                (format (yeah-tr "file %s did not download (curl %d%s)")
                         rel status (yeah-update--curl-hint)))
              (let ((done (1+ (plist-get yeah-update--state :done))))
                (plist-put yeah-update--state :done done)
                (when (zerop (mod done 25))
-                 (yeah-update--log "Обновление payload: %d/%d"
+                 (yeah-update--log (yeah-tr "Payload update: %d/%d")
                                    done (plist-get yeah-update--state :total)))
                (yeah-update--next-download)))))))))
 
@@ -262,7 +263,7 @@ The first entry of the feed names the head commit of the branch."
                            (when (memq (process-status proc) '(exit signal))
                              (if (/= (process-exit-status proc) 0)
                                  (yeah-update--fail
-                                  (format "sha256sum не прошёл (%d)"
+                                  (format (yeah-tr "sha256sum failed (%d)")
                                           (process-exit-status proc)))
                                (yeah-update--verify-hashes stage-lib))))))))))
 
@@ -274,7 +275,7 @@ The first entry of the feed names the head commit of the branch."
          (list (executable-find "busybox") "sha256sum"))
         (t
          (yeah-update--fail
-          "не найден sha256sum — проверка целостности невозможна")
+          (yeah-tr "sha256sum not found — integrity check impossible"))
          nil)))
 
 (defun yeah-update--manifest-entries (manifest-file)
@@ -312,10 +313,10 @@ The first entry of the feed names the head commit of the branch."
     (pcase-dolist (`(,rel . ,hash) expected)
       (let ((found (cdr (assoc rel actual #'equal))))
         (unless (equal found hash)
-          (push (list rel "хэш не сходится") bad))))
+          (push (list rel (yeah-tr "hash mismatch")) bad))))
     (pcase-dolist (`(,rel . ,_) actual)
       (unless (assoc rel expected #'equal)
-        (push (list rel "нет в манифесте") bad)))
+        (push (list rel (yeah-tr "not in the manifest")) bad)))
     (nreverse bad)))
 
 (defun yeah-update--verify-hashes (stage-lib)
@@ -327,7 +328,7 @@ The first entry of the feed names the head commit of the branch."
     (if (null bad)
         (yeah-update--swap)
       (yeah-update--fail
-       (format "sha256: не сошлись %d из %d: %s"
+       (format (yeah-tr "sha256: %d of %d mismatched: %s")
                (length bad) (length expected)
                (mapconcat (lambda (b) (car b)) bad ", "))))))
 
@@ -363,7 +364,7 @@ The first entry of the feed names the head commit of the branch."
          (ignore-errors
            (when (and (file-directory-p bak) (not (file-directory-p lib)))
              (rename-file bak lib)))
-         (yeah-update--fail (format "замена lib не прошла: %S" err)))))))
+         (yeah-update--fail (format (yeah-tr "the lib swap failed: %S") err)))))))
 
 (defun yeah-update--finish ()
   "Write the payload marker, reload the Elisp, redraw the splash."
@@ -383,11 +384,11 @@ The first entry of the feed names the head commit of the branch."
           yeah-update--state nil)
     (if failed
         (yeah-update--log
-         "Payload %s установлен, но не перечитался: %s"
+         (yeah-tr "Payload %s installed but not reloaded: %s")
          (substring sha 0 7)
          (mapconcat #'file-name-nondirectory failed ", "))
       (yeah-update--log
-       "Payload обновлён до %s (%s) от %s и перечитан"
+       (yeah-tr "Payload updated to %s (%s) of %s and reloaded")
        (substring sha 0 7) yeah-update--branch date)
       (when (fboundp 'yeah-splash-show)
         (yeah-splash-show)))))
@@ -442,13 +443,13 @@ The first entry of the feed names the head commit of the branch."
   "Update the payload from GitHub and re-read it, without the APK."
   (interactive)
   (when (process-live-p yeah-update--busy)
-    (user-error "Обновление уже идёт"))
+    (user-error (yeah-tr "An update is already running")))
   (setq yeah-update--timer
         (run-with-timer yeah-update-timeout nil
                         (lambda ()
                           (when (process-live-p yeah-update--busy)
                             (yeah-update--fail
-                             (format "лимит %d с истёк" yeah-update-timeout))))))
+                             (format (yeah-tr "the %d s limit expired") yeah-update-timeout))))))
   (yeah-update--start))
 
 (provide 'yeah-update)

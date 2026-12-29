@@ -1,6 +1,6 @@
 --- lib/yeah-product.el
 +++ payload/yeah-mobile/yeah/yeah-product.el
-@@ -25,7 +25,7 @@
+@@ -26,7 +26,7 @@
  (require 'yeah-input)
  (require 'yeah-journal)
  (require 'yeah-layout)
@@ -9,7 +9,7 @@
  (require 'yeah-skill)
  (require 'yeah-org)
  (require 'yeah-result)
-@@ -120,6 +120,44 @@
+@@ -121,6 +121,44 @@
  frozen thread the person was looking at.  Without this the phone
  named hours of stall on every return to the app (2026-12-21).")
  
@@ -54,7 +54,16 @@
  (defvar-local yeah-product--profile nil
    "Permission profile of the current Yeah session.")
  
-@@ -260,6 +298,7 @@
+@@ -247,7 +285,7 @@
+                                                  #'yeah-perm-rules-add)
+                            nil)
+                        (error (error-message-string err)))))
+-          (message (yeah-tr "Yeah: the answer was not remembered: %s" failure))
++          (message "Yeah: the answer was not remembered: %s" failure)
+           (setq scoped
+                 (list :effect :allow
+                       :reply :once
+@@ -261,22 +299,18 @@
                                failure)))))
        scoped)))
  
@@ -62,7 +71,46 @@
  (defun yeah-product-human-answerer (request)
    "Answer REQUEST through a one-key approval of the person.
  This is the answerer of the attached placement: the run lives in the
-@@ -388,19 +427,25 @@
+ Emacs of the person, so the person may answer."
+   (yeah-product--human-answerer request))
+ 
+-(defun yeah-product--view (control &optional profile root cache)
++(defun yeah-product--view (control &optional profile root)
+   "Return the journal view of CONTROL.
+-PROFILE and ROOT enrich the session metadata without changing the journal.
+-CACHE, when given, is the journal's incremental projection cache: the view
+-is continued from the last call instead of rebuilt from every record."
++PROFILE and ROOT enrich the session metadata without changing the journal."
+   (let* ((session (yeah-control-session control))
+-         (records (yeah-session-records session))
+-         (view (if cache
+-                   (yeah-ui-view-cached records cache)
+-                 (yeah-ui-view records)))
++         (view (yeah-ui-view (yeah-session-records session)))
+          (metadata (plist-put (copy-sequence (plist-get view :session))
+                               :placement "attached")))
+     (plist-put metadata :project (or root
+@@ -336,8 +370,7 @@
+           (yeah-journal-full-render
+            journal (yeah-product--view yeah-product--control
+                                          yeah-product--profile
+-                                         yeah-product--root
+-                                         (yeah-journal-ui-cache journal))))))))
++                                         yeah-product--root)))))))
+ 
+ (defun yeah-product--session-moved-p (session)
+   "Return non-nil when SESSION changed its records since the last view.
+@@ -383,8 +416,7 @@
+             (yeah-journal-update
+              journal (yeah-product--view control
+                                          yeah-product--profile
+-                                         yeah-product--root
+-                                         (yeah-journal-ui-cache journal))))))))
++                                         yeah-product--root)))))))
+ 
+ (defun yeah-product--note-beat ()
+   "Note one fire of this buffer's refresh timer.
+@@ -396,19 +428,25 @@
  before it suspended the process, so the silence is background time,
  not a frozen thread -- the phone wrote hours of stall on every return
  to the app (2026-12-21)."
@@ -92,7 +140,7 @@
       ;; A visible frame held its silence past the threshold: the
       ;; stall the kernel survived, with the number the report owes.
       ((and yeah-product--last-beat
-@@ -409,16 +454,24 @@
+@@ -417,16 +455,24 @@
        (when-let* ((session (and yeah-product--control
                                  (yeah-control-session
                                   yeah-product--control))))
@@ -107,9 +155,11 @@
 +                (and yeah-product--last-uptime up
 +                     (- up yeah-product--last-uptime))))
          (message
-          "Yeah: интерфейс молчал %.1f с — M-x yeah-debrief назовёт это"
-          (- now yeah-product--last-beat)))
+-         (yeah-tr "Yeah: the interface was silent for %.1f s — M-x yeah-debrief names it"
+-                  (- now yeah-product--last-beat))))
 -      (setq yeah-product--last-beat now))
++         (yeah-tr "Yeah: the interface was silent for %.1f s — M-x yeah-debrief names it")
++         (- now yeah-product--last-beat)))
 +      (setq yeah-product--last-beat now
 +            yeah-product--last-gc gc
 +            yeah-product--last-uptime up))
@@ -122,7 +172,7 @@
  
  (defun yeah-product-refresh ()
    "Refresh the current Yeah session buffer."
-@@ -563,9 +616,13 @@
+@@ -570,9 +616,13 @@
              (yeah-product-render existing)
              (yeah-sidebar-note-current (plist-get open-session :project)
                                         (plist-get open-session :id))
@@ -137,7 +187,7 @@
            existing)
        (let* ((nudges (or nudges yeah-turn-default-max-nudges))
               (session-root (yeah-product-session-root root))
-@@ -617,8 +674,21 @@
+@@ -624,18 +674,36 @@
                               (when (buffer-live-p (yeah-journal-buffer journal))
                                 (with-current-buffer
                                     (yeah-journal-buffer journal)
@@ -161,8 +211,11 @@
          ;; A fresh session has nothing to read yet: the composer is the
          ;; first screen.  A resumed session opens the transcript the
          ;; person left -- and an explicit COMPOSE opens the input over
-@@ -626,6 +696,14 @@
+         ;; any transcript.
          (yeah-layout-show (yeah-journal-buffer journal) t)
+-        ;; The Yeah UI owns its scroll: pixel-precision on a graphic
+-        ;; display, the way the touch layer of the phone sets it up.
+-        (yeah-presentation-setup-scroll)
          (when yeah-product-sidebar-on-open
            (yeah-sidebar-show root))
 +        ;; The marker of the new session must follow its own open:
@@ -176,7 +229,34 @@
          (when (yeah-product--compose-on-open-p session compose)
            (with-current-buffer (yeah-journal-buffer journal)
              (yeah-journal-ask-command)))
-@@ -735,5 +813,10 @@
+@@ -661,7 +729,7 @@
+ (defun yeah-product--current-control ()
+   "Return the controller of the current `yeah-mode' buffer."
+   (unless (and (derived-mode-p 'yeah-mode) yeah-product--control)
+-    (user-error (yeah-tr "Yeah: current buffer is not a Yeah session")))
++    (user-error "Yeah: current buffer is not a Yeah session"))
+   yeah-product--control)
+ 
+ (defun yeah-product-ask (&optional prompt)
+@@ -711,7 +779,7 @@
+                                    (plist-get input :id)))
+                            pending)))
+      (unless choices
+-       (user-error (yeah-tr "Yeah: no pending input")))
++       (user-error "Yeah: no pending input"))
+      (list (cdr (assoc (completing-read "Withdraw input: " choices nil t)
+                        choices)))))
+   (yeah-control-withdraw (yeah-product--current-control) id)
+@@ -737,7 +805,7 @@
+   (interactive "fDiff buffer with file: ")
+   (let ((buffer (find-buffer-visiting (expand-file-name path))))
+     (unless (buffer-live-p buffer)
+-      (user-error (yeah-tr "Yeah: no visiting buffer for %s" path)))
++      (user-error "Yeah: no visiting buffer for %s" path))
+     (diff-buffer-with-file buffer)))
+ 
+ (defun yeah-doctor ()
+@@ -745,5 +813,10 @@
    (interactive)
    (yeah-doctor-ui-open))
  

@@ -11,7 +11,7 @@
  
  ;;; Code:
  
-@@ -27,6 +27,9 @@
+@@ -28,6 +28,9 @@
  (require 'yeah-faces)
  (require 'yeah-layout)
  (require 'yeah-mode-line)
@@ -21,7 +21,7 @@
  
  (defgroup yeah-compose nil
    "Prompt composition for Yeah."
-@@ -68,6 +71,18 @@
+@@ -69,6 +72,15 @@
  (defvar-local yeah-compose--frame-overlay nil
    "The display-only frame around the prompt of this composer.")
  
@@ -34,13 +34,10 @@
 +(defvar-local yeah-compose--syncing nil
 +  "Non-nil while the composer rearranges its own control footer.")
 +
-+(defconst yeah-compose--placeholder "Введите сообщение для модели…"
-+  "The hint shown in the empty composer field.")
-+
  (defun yeah-compose--ensure-frame ()
    "Draw the display-only frame around the prompt of this composer.
  The frame is an overlay, not text: what the person copies keeps its
-@@ -81,40 +96,76 @@
+@@ -82,40 +94,76 @@
                          nil 'front-advance 'rear-advance))
      (overlay-put yeah-compose--frame-overlay 'face 'yeah-faces-frame)))
  
@@ -66,6 +63,29 @@
 +  "Return the prompt text, excluding the read-only field footer."
 +  (let ((end (or (yeah-compose--footer-start) (point-max))))
 +    (buffer-substring-no-properties (point-min) end)))
++
++(defun yeah-compose--sync-placeholder ()
++  "Show the input hint only while the prompt is completely empty."
++  (when (derived-mode-p 'yeah-compose-mode)
++    (let ((empty (string-empty-p (yeah-compose--prompt-text))))
++      (cond
++       (empty
++        (unless (and yeah-compose--placeholder-overlay
++                     (overlay-buffer yeah-compose--placeholder-overlay))
++          (setq yeah-compose--placeholder-overlay
++                (make-overlay (point-min) (point-min) nil 'front-advance nil))
++          (overlay-put yeah-compose--placeholder-overlay 'before-string
++                       (propertize (yeah-tr "Enter a message for the model…")
++                                   'face 'yeah-faces-metadata))))
++       (yeah-compose--placeholder-overlay
++        (delete-overlay yeah-compose--placeholder-overlay)
++        (setq yeah-compose--placeholder-overlay nil))))))
++
++(defun yeah-compose--after-change (&rest _)
++  "Keep the field frame and hint in step with the prompt."
++  (unless yeah-compose--syncing
++    (yeah-compose--sync-frame)
++    (yeah-compose--sync-placeholder)))
  
 -(defun yeah-compose--header-drag-stayed (event)
 -  "Return non-nil when the drag EVENT ended in the header line.
@@ -83,43 +103,6 @@
 -  (interactive "e")
 -  (when (yeah-compose--header-drag-stayed event)
 -    (yeah-compose-send)))
-+(defun yeah-compose--sync-placeholder ()
-+  "Show the input hint only while the prompt is completely empty."
-+  (when (derived-mode-p 'yeah-compose-mode)
-+    (let ((empty (string-empty-p (yeah-compose--prompt-text))))
-+      (cond
-+       (empty
-+        (unless (and yeah-compose--placeholder-overlay
-+                     (overlay-buffer yeah-compose--placeholder-overlay))
-+          (setq yeah-compose--placeholder-overlay
-+                (make-overlay (point-min) (point-min) nil 'front-advance nil))
-+          (overlay-put yeah-compose--placeholder-overlay 'before-string
-+                       (propertize yeah-compose--placeholder
-+                                   'face 'yeah-faces-metadata))))
-+       (yeah-compose--placeholder-overlay
-+        (delete-overlay yeah-compose--placeholder-overlay)
-+        (setq yeah-compose--placeholder-overlay nil))))))
-+
-+(defun yeah-compose--after-change (&rest _)
-+  "Keep the field frame and hint in step with the prompt."
-+  (unless yeah-compose--syncing
-+    (yeah-compose--sync-frame)
-+    (yeah-compose--sync-placeholder)))
- 
--(defvar yeah-compose--send-keymap
--  (let ((map (make-sparse-keymap)))
--    (define-key map [header-line mouse-1] #'yeah-compose-send)
--    ;; The stylus arrives as mouse-3, and a tap whose nib slid
--    ;; arrives as a drag: a button that answers only the clean click
--    ;; is a button the pen cannot press (the walks of 2026-12-21 and
--    ;; 2026-12-26).  The drag answers only when it stayed in the
--    ;; header line -- a swipe that began on the button runs nothing,
--    ;; and the press stays unbound (the walk of 2026-12-23).
--    (define-key map [header-line mouse-3] #'yeah-compose-send)
--    (define-key map [header-line drag-mouse-1] #'yeah-compose--send-drag)
--    (define-key map [header-line drag-mouse-3] #'yeah-compose--send-drag)
--    map)
--  "Keymap of the Send button in the composer's header line.")
 +(defun yeah-compose--keep-point ()
 +  "Keep point in the editable prompt, never inside the Send footer."
 +  (when (derived-mode-p 'yeah-compose-mode)
@@ -143,13 +126,27 @@
 +    (goto-char (or (yeah-compose--footer-start) (point-max)))
 +    (yeah-compose--sync-frame)
 +    (yeah-compose--sync-placeholder)))
-+
+ 
+-(defvar yeah-compose--send-keymap
+-  (let ((map (make-sparse-keymap)))
+-    (define-key map [header-line mouse-1] #'yeah-compose-send)
+-    ;; The stylus arrives as mouse-3, and a tap whose nib slid
+-    ;; arrives as a drag: a button that answers only the clean click
+-    ;; is a button the pen cannot press (the walks of 2026-12-21 and
+-    ;; 2026-12-26).  The drag answers only when it stayed in the
+-    ;; header line -- a swipe that began on the button runs nothing,
+-    ;; and the press stays unbound (the walk of 2026-12-23).
+-    (define-key map [header-line mouse-3] #'yeah-compose-send)
+-    (define-key map [header-line drag-mouse-1] #'yeah-compose--send-drag)
+-    (define-key map [header-line drag-mouse-3] #'yeah-compose--send-drag)
+-    map)
+-  "Keymap of the Send button in the composer's header line.")
 +(defvar-local yeah-compose--sent nil
 +  "Non-nil after this composer has sent its prompt.")
  
  (defun yeah-compose--buffer-name (session kind)
    "Return the buffer name of the SESSION composer of KIND."
-@@ -124,29 +175,44 @@
+@@ -125,29 +173,44 @@
        stem)))
  
  (defun yeah-compose--send-button ()
@@ -157,12 +154,12 @@
 -The button does what \\<yeah-compose-mode-map>\\[yeah-compose-send] does;
 -its label stays readable text when the icon package is absent, and
 -the key hint stays beside it."
--  (propertize (yeah-faces-label 'success "Send")
+-  (propertize (yeah-faces-label 'success (yeah-tr "Send"))
 -              'keymap yeah-compose--send-keymap
 -              'mouse-face 'highlight
--              'help-echo "Send the prompt (C-c C-c)"))
+-              'help-echo (yeah-tr "Send the prompt (C-c C-c)")))
 +  "Return the read-only Send button that sits inside the field."
-+  (yeah-faces-pressable "Отправить" #'yeah-compose-send
++  (yeah-faces-pressable (yeah-tr "Send") #'yeah-compose-send
 +                        'yeah-touch-button
 +                        'yeah-compose-control t))
 +
@@ -189,7 +186,8 @@
  
  (defun yeah-compose--header ()
    "Return the header line for the current composer."
-   (let ((kind (if (eq yeah-compose--kind :steering) "Steering" "New prompt"))
+-  (let ((kind (if (eq yeah-compose--kind :steering) (yeah-tr "Steering") (yeah-tr "New prompt")))
++  (let ((kind (if (eq yeah-compose--kind :steering) "Steering" "New prompt"))
          (file (plist-get yeah-compose--context :file))
          (buffer (plist-get yeah-compose--context :buffer)))
 -    (list
@@ -197,17 +195,68 @@
 +    (concat
       (propertize (format "Yeah %s" kind) 'face 'mode-line-emphasis)
       (when file
-        (concat "  " (yeah-compose--pill 'file "file" file)))
+-       (concat "  " (yeah-compose--pill 'file (yeah-tr "file") file)))
 -     (when buffer
-+      (when buffer
-        (concat "  " (yeah-compose--pill 'buffer "buffer" buffer)))
--     (concat "  " (propertize "C-c C-c send · C-c C-k cancel"
+-       (concat "  " (yeah-compose--pill 'buffer (yeah-tr "buffer") buffer)))
+-     (concat "  " (propertize (yeah-tr "C-c C-c send · C-c C-k cancel")
 -                               'face 'help-key-binding)))))
++       (concat "  " (yeah-compose--pill 'file "file" file)))
++      (when buffer
++       (concat "  " (yeah-compose--pill 'buffer "buffer" buffer)))
 +     (yeah-touch--close-button #'yeah-compose-cancel nil 5))))
  
  (defun yeah-compose--pill (kind label value)
    "Return one context pill: the semantic KIND, its LABEL and the VALUE.
-@@ -257,9 +323,8 @@
+@@ -215,13 +278,13 @@
+   "Add an existing project file to the current prompt context."
+   (interactive)
+   (unless (derived-mode-p 'yeah-compose-mode)
+-    (user-error (yeah-tr "Not in a Yeah composer")))
++    (user-error "Not in a Yeah composer"))
+   (let* ((path (expand-file-name
+-                (read-file-name (yeah-tr "Add file: ") default-directory))))
++                (read-file-name "Add file: " default-directory))))
+     (unless (file-exists-p path)
+-      (user-error (yeah-tr "File does not exist: %s" path)))
++      (user-error "File does not exist: %s" path))
+     (unless (file-readable-p path)
+-      (user-error (yeah-tr "File is not readable: %s" path)))
++      (user-error "File is not readable: %s" path))
+     (setq yeah-compose--context
+           (plist-put (copy-sequence yeah-compose--context)
+                      :file (file-truename path)))
+@@ -231,11 +294,11 @@
+   "Add a live Emacs buffer to the current prompt context."
+   (interactive)
+   (unless (derived-mode-p 'yeah-compose-mode)
+-    (user-error (yeah-tr "Not in a Yeah composer")))
++    (user-error "Not in a Yeah composer"))
+   (let ((name (completing-read
+-                (yeah-tr "Add buffer: ") (mapcar #'buffer-name (buffer-list)) nil t)))
++                "Add buffer: " (mapcar #'buffer-name (buffer-list)) nil t)))
+     (unless (get-buffer name)
+-      (user-error (yeah-tr "Buffer does not exist: %s" name)))
++      (user-error "Buffer does not exist: %s" name))
+     (setq yeah-compose--context
+           (plist-put (copy-sequence yeah-compose--context) :buffer name))
+     (yeah-compose--refresh-header)))
+@@ -244,7 +307,7 @@
+   "Remove all explicit context from the current prompt."
+   (interactive)
+   (unless (derived-mode-p 'yeah-compose-mode)
+-    (user-error (yeah-tr "Not in a Yeah composer")))
++    (user-error "Not in a Yeah composer"))
+   (setq yeah-compose--context nil)
+   (yeah-compose--refresh-header))
+ 
+@@ -252,42 +315,40 @@
+   "Insert the previous prompt from history."
+   (interactive)
+   (unless (derived-mode-p 'yeah-compose-mode)
+-    (user-error (yeah-tr "Not in a Yeah composer")))
++    (user-error "Not in a Yeah composer"))
+   (let* ((items (yeah-compose-history-list))
+          (index (or yeah-compose--history-index -1)))
      (when (> (length items) 0)
        (let ((next (min (1- (length items)) (1+ index))))
          (setq yeah-compose--history-index next)
@@ -219,7 +268,12 @@
  
  (defun yeah-compose-history-next ()
    "Insert the next prompt from history."
-@@ -271,17 +336,16 @@
+   (interactive)
+   (unless (derived-mode-p 'yeah-compose-mode)
+-    (user-error (yeah-tr "Not in a Yeah composer")))
++    (user-error "Not in a Yeah composer"))
+   (let* ((items (yeah-compose-history-list))
+          (index (or yeah-compose--history-index 0)))
      (when (> (length items) 0)
        (let ((next (min (length items) (1+ index))))
          (setq yeah-compose--history-index next)
@@ -236,13 +290,52 @@
  (defun yeah-compose-prompt ()
    "Return the current prompt text."
    (unless (derived-mode-p 'yeah-compose-mode)
-     (user-error "Not in a Yeah composer"))
+-    (user-error (yeah-tr "Not in a Yeah composer")))
 -  (buffer-string))
++    (user-error "Not in a Yeah composer"))
 +  (yeah-compose--prompt-text))
  
  (defun yeah-compose-context ()
    "Return the current explicit prompt context."
-@@ -349,6 +413,8 @@
+   (unless (derived-mode-p 'yeah-compose-mode)
+-    (user-error (yeah-tr "Not in a Yeah composer")))
++    (user-error "Not in a Yeah composer"))
+   yeah-compose--context)
+ 
+ (defun yeah-compose-send ()
+@@ -298,14 +359,14 @@
+ took the prompt."
+   (interactive)
+   (unless (derived-mode-p 'yeah-compose-mode)
+-    (user-error (yeah-tr "Not in a Yeah composer")))
++    (user-error "Not in a Yeah composer"))
+   (when yeah-compose--sent
+-    (user-error (yeah-tr "This prompt has already been sent")))
++    (user-error "This prompt has already been sent"))
+   (let ((text (string-trim (yeah-compose-prompt))))
+     (when (string-empty-p text)
+-      (user-error (yeah-tr "The prompt is empty")))
++      (user-error "The prompt is empty"))
+     (unless (functionp yeah-compose--target)
+-      (user-error (yeah-tr "This composer has no target")))
++      (user-error "This composer has no target"))
+     (let ((target yeah-compose--target)
+           (context (yeah-compose-context)))
+       (setf yeah-compose--sent t)
+@@ -323,10 +384,10 @@
+   "Cancel the current prompt, preserving an unsent draft after confirmation."
+   (interactive)
+   (unless (derived-mode-p 'yeah-compose-mode)
+-    (user-error (yeah-tr "Not in a Yeah composer")))
++    (user-error "Not in a Yeah composer"))
+   (if (and (not yeah-compose--sent)
+            (not (string-empty-p (string-trim (yeah-compose-prompt))))
+-           (not (y-or-n-p (yeah-tr "Discard the unsent prompt? "))))
++           (not (y-or-n-p "Discard the unsent prompt? ")))
+       nil
+     (kill-buffer (current-buffer))))
+ 
+@@ -350,6 +411,8 @@
    (setq-local comment-end nil)
    (yeah-compose--ensure-frame)
    (visual-line-mode 1)
@@ -251,7 +344,7 @@
    (add-hook 'completion-at-point-functions
              #'yeah-compose--completion-at-point nil t)
    (set (make-local-variable 'buffer-read-only) nil)
-@@ -359,14 +425,15 @@
+@@ -360,14 +423,15 @@
    (yeah-faces-adopt))
  
  ;;;###autoload
@@ -269,7 +362,7 @@
    (unless (functionp target)
      (signal 'user-error (list "yeah-compose-open: TARGET must be a function")))
    (setq kind (or kind :ask))
-@@ -383,7 +450,11 @@
+@@ -384,7 +448,11 @@
                     (with-current-buffer existing
                       ;; The draft keeps its words and its context pills;
                       ;; only the target follows the journal that asked.
@@ -282,7 +375,7 @@
                       (yeah-compose--refresh-header)
                       existing))
                    ((buffer-live-p existing)
-@@ -394,10 +465,12 @@
+@@ -395,10 +463,12 @@
        (with-current-buffer buffer
          (yeah-compose-mode)
          (setq yeah-compose--target target
