@@ -75,7 +75,7 @@ sed -i 's/package="org.gnu.emacs"/package="org.yeah.mobile"/; s/android:label="E
 # (Android 15+; the v0.69 audit).  The flag appended here rides
 # configure's @LDFLAGS@ whatever it carries.
 grep -q 'max-page-size' "$SRC/exec/Makefile.in" || \
-  sed -i 's|^LDFLAGS = @LDFLAGS@|LDFLAGS = @LDFLAGS@ -Wl,-z,max-page-size=16384|' \
+  sed -i 's|^\([ \t]*LDFLAGS = @LDFLAGS@\)|\1 -Wl,-z,max-page-size=16384|' \
     "$SRC/exec/Makefile.in"
 
 # The versionCode is Emacs's (30), hard-coded in the manifest template:
