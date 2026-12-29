@@ -256,6 +256,43 @@
             (default-value 'post-command-hook)))
  "the mode left its post-command hook behind")
 
+;; 10b. the hot path of a gesture: repeated scroll events slide the
+;; SAME timer instead of cancelling and rebuilding one (the
+;; measurement of 2026-12-29: cancel+run-with-timer allocated a
+;; timer per event, the reused timer allocates nothing).  The check
+;; reads the object identity of the armed timer across events.
+(let ((inhibit-message t)
+      (buffer (window-buffer (selected-window))))
+  (with-current-buffer buffer
+    (setq major-mode 'yeah-journal-mode))
+  (cl-letf (((symbol-function 'display-graphic-p) (lambda () t)))
+    (let ((this-command 'touch-screen-scroll))
+      (yeah-scroll-hints--post-command))
+    (yeah-check--assert (timerp yeah-scroll-hints--timer)
+                        "10b: the first scroll event armed no timer")
+    (let ((armed yeah-scroll-hints--timer))
+      (dotimes (_ 50)
+        (let ((this-command 'pixel-scroll-precision-scroll-down-page))
+          (yeah-scroll-hints--post-command)))
+      (yeah-check--assert (eq armed yeah-scroll-hints--timer)
+                          "10b: scroll events rebuilt the timer instead of sliding it -- one allocation per event is back")
+      ;; identity alone is not enough: a cancelled timer keeps its
+      ;; object and reveals nothing forever.  The sliding event must
+      ;; leave the same timer still scheduled.
+      (yeah-check--assert (memq armed timer-list)
+                          "10b: the armed timer left the timer list -- a slide that cancelled it would never reveal"))
+    ;; the reveal clears the slot so the next gesture arms a new one
+    (yeah-scroll-hints--reveal)
+    (yeah-check--assert (null yeah-scroll-hints--timer)
+                        "10b: the reveal left a dead timer in the slot")
+    (let ((this-command 'touch-screen-scroll))
+      (yeah-scroll-hints--post-command))
+    (yeah-check--assert (timerp yeah-scroll-hints--timer)
+                        "10b: a fresh gesture after the reveal armed nothing")
+    (yeah-scroll-hints--hide))
+  (with-current-buffer buffer
+    (setq major-mode 'fundamental-mode)))
+
 ;; 11. the journal gate: the hints ride the windows of
 ;; `yeah-scroll-hints-modes', the journal alone by default; a
 ;; window of any other buffer carries no arrows, and a dead window
