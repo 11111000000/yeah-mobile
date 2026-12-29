@@ -1013,6 +1013,35 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "install-gate-continuity",
+      "text": "The install-readiness gate refuses an APK that cannot install or update on the phones: a compressed resources.arsc, missing lib/arm64-v8a, a versionCode that does not grow past the previous release, and a changed signing certificate are each refused; the intact release APK passes.",
+      "scope": [ "scripts/" ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0001-install-gate-continuity.md",
+        "section": null,
+        "digest": "bcee79e77d4b06b252de31e655de69d51ecc329538e3137620a4f437ac12e405",
+        "review": null
+      },
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.71-arm64.apk scripts/current.apk; python3 scripts/break-install-readiness-control.py scripts/current.apk'"
+        }
+      ],
+      "falsifier": "a mutated APK (compressed arsc, dropped arm64 libs, same versionCode, rotated certificate) passes the gate unnoticed, or the intact release APK is refused",
+      "register": "fact",
+      "control": "sed -i 's/rc |= fail(\"resources.arsc is compressed/rc |= ok(\"resources.arsc is compressed/' scripts/check-install-readiness.py",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }
