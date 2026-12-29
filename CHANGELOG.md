@@ -19,7 +19,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A fling longer than the window scrolls the window instead of failing: the pixel-scroll page commands are clamped, so the swift swipe no longer swallows itself in a «wholenump» error.
 - The keyboard settles: C-\ flips the layout warm (the recursive-use refusal and the first dead Cyrillic letters came from the cold first activation asking a prompt), and a letter typed into the approval view answers with words instead of a read-only error.
 - The agent inside rides the kernel at f0c2047 (i274–i276).
-- Installs as a regular update over v0.69 — the key and the sessions stay.
+- **Signing key rotated (2026-12-29).** The previous key was destroyed by a git pull in a sibling checkout; no copy survived. v0.70 is signed with a new key and **cannot update over v0.69 or earlier** — Android will refuse the install (signature mismatch). Uninstall the old app first, then install v0.70 fresh. Sessions and API keys stored in the old app are lost; re-enter them after install.
+- The tracked `keystore` symlink is removed from git; the key directory is now a real ignored directory that git can never clobber again.
 
 ## v0.69 — 2026-12-28
 
