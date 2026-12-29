@@ -171,5 +171,95 @@
     (switch-to-buffer buffer)
     buffer))
 
+;;; The keyboard policy of the phone ----------------------------------
+;;
+;; The sections below carry the defects of the v0.69 journal:
+;; the layout switch (C-\) and the answer of a read-only surface to
+;; a keystroke.  Both are mobile-only by nature, so they ride this
+;; module -- which init loads on every start -- and reach an
+;; installed phone with a payload update, without the APK.
+
+(defgroup yeah-settings nil
+  "The keyboard and screen policy of the phone."
+  :group 'yeah)
+
+;;; The layout switch, preloaded --------------------------------------
+;;
+;; The journal of v0.69 (lines 17-18): «toggle-input-method:
+;; Recursive use of `toggle-input-method'» and «Loading
+;; quail/cyrillic...done», with the first Russian letters answering
+;; «undefined».
+;;
+;; The mechanism, read on the port's own lisp (build/emacs):
+;; `toggle-input-method' (international/mule-cmds.el:1551) sets the
+;; guard `toggle-input-method-active' and then, when no default names
+;; the layout, READS INPUT inside its own dynamic extent:
+;; `read-input-method-name' (mule-cmds.el:1579-1586) opens a
+;; completing prompt with `enable-recursive-minibuffers' bound to t
+;; (mule-cmds.el:1466-1476, the comment there names the minibuffer
+;; change of input method on purpose).  A second press of C-\ while
+;; that prompt waits -- the hardware auto-repeat of the phone, or a
+;; thumb that pressed again because nothing visibly happened --
+;; re-enters the command through the global "\C-\\"
+;; (mule-cmds.el:164), and the guard answers «Recursive use».  The
+;; activation never completed, so the layout stayed dead and the
+;; next Russian keys echoed «undefined»; a later press walked the
+;; cold road again and printed «Loading quail/cyrillic...done» after
+;; the error -- the order of the journal lines.
+;;
+;; The repair closes both roads the toggle walks cold: the Cyrillic
+;; package rides loaded from the start of the app, and
+;; `default-input-method' names the layout, so C-\ is a two-state
+;; flip -- activate, deactivate -- with no prompt and no load inside
+;; the guarded extent.  A flip cannot recurse through a road it no
+;; longer walks.  What the phone sends for the letters of the SYSTEM
+;; layout and why a special buffer echoes them as «undefined» is the
+;; roadmap's question, not this defect:
+;; docs/KEYBOARD-ROADMAP-2026-12-28.md names it.
+
+(defcustom yeah-settings-layout-method 'russian-computer
+  "The input method C-\\ switches to on the phone, or nil for the prompt.
+The value names a quail package of `input-method-alist'; the
+Cyrillic packs ride `leim/leim-list.el' of the port, and
+`russian-computer' is the ЙЦУКЕН computer layout."
+  :type '(choice (const :tag "no default (Emacs prompts)" nil)
+                 (symbol :tag "quail package"))
+  :group 'yeah-settings)
+
+(defun yeah-settings-prepare-layout ()
+  "Load the quail road of the layout switch before the first press.
+Idempotent: a `default-input-method' the person set in settings.el
+or by hand wins over the phone's default, and a second call loads
+nothing new.  On a system without the Cyrillic package (the checks
+run on the host too) the loads answer nil and the function says no
+more than that."
+  (let ((inhibit-message t))
+    (require 'quail nil t)
+    (when yeah-settings-layout-method
+      ;; the pack libraries the leim entry names for the method: the
+      ;; activation loads them anyway; loading them here is the whole
+      ;; of the difference between a cold first press and a warm
+      ;; flip.  When the leim list has not registered the method, the
+      ;; Cyrillic pack of the phone's default is the road it names.
+      (let ((slot (assoc (format "%s" yeah-settings-layout-method)
+                         input-method-alist)))
+        (if slot
+            (dolist (lib (nthcdr 5 slot))
+              (when (stringp lib)
+                (load lib t t)))
+          (load "quail/cyrillic" t t)))
+      (when (and (boundp 'default-input-method)
+                 (null default-input-method)
+                 (symbolp yeah-settings-layout-method)
+                 ;; only a method the leim list really registered: an
+                 ;; unregistered name would turn the flip into a
+                 ;; "Can't activate input method" error instead of a
+                 ;; prompt.
+                 (assoc (format "%s" yeah-settings-layout-method)
+                        input-method-alist))
+        (setq default-input-method yeah-settings-layout-method)))))
+
+(yeah-settings-prepare-layout)
+
 (provide 'yeah-settings)
 ;;; yeah-settings.el ends here
