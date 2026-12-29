@@ -74,6 +74,10 @@ sed -i 's/package="org.gnu.emacs"/package="org.yeah.mobile"/; s/android:label="E
 # loader and exec1 ship with 4 KB segments and die on 16 KB devices
 # (Android 15+; the v0.69 audit).  The flag appended here rides
 # configure's @LDFLAGS@ whatever it carries.
+# loader rides LOADERFLAGS (LD, not CC): the same 16 KB page flag.
+grep -q "LOADERFLAGS.*max-page-size" "$SRC/exec/Makefile.in" || \
+  sed -i 's|^\([ \t]*LOADERFLAGS = @LOADERFLAGS@\)|\1 -z max-page-size=16384|' \
+    "$SRC/exec/Makefile.in"
 grep -q 'max-page-size' "$SRC/exec/Makefile.in" || \
   sed -i 's|^\([ \t]*LDFLAGS = @LDFLAGS@\)|\1 -Wl,-z,max-page-size=16384|' \
     "$SRC/exec/Makefile.in"
