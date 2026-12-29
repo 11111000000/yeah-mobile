@@ -15,7 +15,7 @@
  
  (defun yeah-journal--render-tool (tool &optional level)
    "Return the rendered text of TOOL as an outline heading at LEVEL.
-@@ -1090,7 +1094,7 @@
+@@ -1126,7 +1130,7 @@
      (yeah-compose-open
       (lambda (text context)
         (yeah-journal-submit journal text context))
@@ -24,7 +24,7 @@
  
  (defun yeah-journal-steer-command ()
    "Compose steering for the current journal.
-@@ -1103,13 +1107,19 @@
+@@ -1139,13 +1143,19 @@
      (yeah-compose-open
       (lambda (text context)
         (yeah-journal-submit-steering journal text context))
@@ -49,7 +49,7 @@
    (interactive)
    (if (yeah-layout-hide-composer)
        nil
-@@ -1376,7 +1386,7 @@
+@@ -1412,7 +1422,7 @@
    "Transient menu for a Yeah journal."
    [["Session"]
     ("Ask" yeah-journal-ask-command :transient t)
@@ -58,7 +58,7 @@
     ("Steer" yeah-journal-steer-command :transient t)
     ("Cancel" yeah-journal-cancel-command :transient t)]
    [["View"]
-@@ -1393,7 +1403,7 @@
+@@ -1429,7 +1439,7 @@
  (defvar yeah-journal-mode-map
    (let ((map (make-sparse-keymap)))
      (define-key map (kbd "a") #'yeah-journal-ask-command)
@@ -67,7 +67,7 @@
      (define-key map (kbd "s") #'yeah-journal-steer-command)
      (define-key map (kbd "c") #'yeah-journal-cancel-command)
      (define-key map (kbd "d") #'yeah-journal-diff)
-@@ -1415,7 +1425,7 @@
+@@ -1451,7 +1461,7 @@
    "Menu for the Yeah journal."
    '("Yeah"
      ["Ask" yeah-journal-ask-command]
@@ -76,7 +76,7 @@
      ["Steer" yeah-journal-steer-command]
      ["Cancel" yeah-journal-cancel-command]
      "-"
-@@ -1439,12 +1449,7 @@
+@@ -1475,12 +1485,7 @@
      (if (and yeah-presentation-margins (display-graphic-p))
          (yeah-layout-center (selected-window)
                              yeah-presentation-body-width)
