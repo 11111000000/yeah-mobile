@@ -1190,6 +1190,32 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-qwen-preset-speaks-token-plan",
+      "text": "The provider wizard's Qwen preset names Alibaba Cloud Token Plan: the form prefills the host token-plan.ap-southeast-1.maas.aliyuncs.com, the chat completions endpoint and the plan's models (qwen4-max first), and the save writes those values into settings.el and loads them. The walk of 2026-12-29: the preset carried dashscope-intl.aliyuncs.com, and the server's Token Plan key was answered 401 invalid_api_key there.",
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-splash.el",
+        "scripts/check-wizard-qwen.el"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/gptel -l scripts/check-wizard-qwen.el"
+        }
+      ],
+      "falsifier": "the wizard prefills or saves the DashScope host, a foreign endpoint, or models outside the Token Plan list, or the loaded backend does not listen on the Token Plan host",
+      "register": "fact",
+      "control": "sed -i 's/token-plan.ap-southeast-1.maas.aliyuncs.com/dashscope-intl.aliyuncs.com/' payload/yeah-mobile/yeah/yeah-splash.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }
