@@ -39,9 +39,35 @@ if gh release view "$VER" >/dev/null 2>&1; then
   exit 2
 fi
 
+# The release gate: the new APK must pass install-readiness against
+# the previous release (scripts/current.apk) — versionCode grows and
+# the signing certificate stays.  The v0.70 rotation orphaned every
+# installed phone because nothing compared the two certificates; a
+# deliberate rotation is the flag below, said out loud in the notes.
+# After a release, refresh the anchor (scripts/current.apk) together
+# with the splash claim's version in spec.json — they move as one.
+PREVIOUS="$HERE/scripts/current.apk"
+GATE_ARGS=()
+ROTATION_NOTE=""
+if [ -f "$PREVIOUS" ]; then
+  GATE_ARGS=(--previous-apk "$PREVIOUS")
+  if [ "${YEAH_MOBILE_CERT_ROTATION:-0}" = "1" ]; then
+    GATE_ARGS+=(--allow-cert-rotation)
+    ROTATION_NOTE="- WARNING: the signing certificate rotated with this release — every installed phone must uninstall the old version first; the update cannot cross the key change"
+    echo "WARNING: YEAH_MOBILE_CERT_ROTATION=1 — every installed phone must uninstall first" >&2
+  fi
+else
+  echo "WARNING: no scripts/current.apk — versionCode/certificate continuity unchecked" >&2
+fi
+python3 "$HERE/scripts/check-install-readiness.py" "$APK" "${GATE_ARGS[@]}"
+
 SHA=$(sha256sum "$APK" | cut -d' ' -f1)
 SIZE_MIB=$(awk "BEGIN{printf \"%.0f\", $(stat -c%s "$APK")/1048576}")
 SHORT=$(git rev-parse --short "$COMMIT")
+# The checksum rides as its own asset: a person (or a script) can
+# verify the download without scraping the release notes.
+SHAFILE="$APK.sha256"
+printf '%s  %s\n' "$SHA" "$(basename "$APK")" > "$SHAFILE"
 
 # The certificate fingerprint lets a person tell «the key changed»
 # from «the download broke»: the v0.69 Android 17 refusal looked
@@ -82,10 +108,12 @@ Yeah Mobile $VER — arm64, signed APK.
 - ${SDK_INFO:-minSdk/targetSdk: see the APK}
 - source: the changelog commit $SHORT
 - build: \`YEAH_MOBILE_VERSION=$VER nix develop -c ./scripts/build-yeah-mobile.sh\`
+- install: over v0.70+ this is an update; over v0.69 or older uninstall first (the signing key rotated at v0.70)
+$ROTATION_NOTE
 NOTE
 )
 
-ASSETS=("$APK")
+ASSETS=("$APK" "$SHAFILE")
 [ -f "$IDSIG" ] && ASSETS+=("$IDSIG")
 
 if ! git rev-parse -q --verify "refs/tags/$VER" >/dev/null; then
