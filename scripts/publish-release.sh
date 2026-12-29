@@ -43,11 +43,24 @@ SHA=$(sha256sum "$APK" | cut -d' ' -f1)
 SIZE_MIB=$(awk "BEGIN{printf \"%.0f\", $(stat -c%s "$APK")/1048576}")
 SHORT=$(git rev-parse --short "$COMMIT")
 
+# The certificate fingerprint lets a person tell «the key changed»
+# from «the download broke»: the v0.69 Android 17 refusal looked
+# identical for both, and only this line answers which one it was.
+BT="${YEAH_MOBILE_BUILD_TOOLS:-${SDK_BUILD_TOOLS:-$HOME/android-toolchain/android-14}}"
+CERT_FP=$("$BT/apksigner" verify --print-certs "$APK" 2>/dev/null \
+          | grep -m1 "SHA-256 digest" | sed 's/.*: //' || echo "unavailable")
+SDK_INFO=$("$BT/aapt" dump badging "$APK" 2>/dev/null \
+           | grep -E "^sdkVersion|^targetSdkVersion" \
+           | sed "s/^sdkVersion:'\([0-9]*\)'/minSdk: \1/; s/^targetSdkVersion:'\([0-9]*\)'/targetSdk: \1" \
+           | tr '\n' ' ' || echo "")
+
 NOTES=$(cat <<NOTE
 Yeah Mobile $VER — arm64, signed APK.
 
 - sha256: \`$SHA\`
 - size: ${SIZE_MIB} MiB
+- signing cert (SHA-256): \`$CERT_FP\`
+- ${SDK_INFO:-minSdk/targetSdk: see the APK}
 - source: the changelog commit $SHORT
 - build: \`YEAH_MOBILE_VERSION=$VER nix develop -c ./scripts/build-yeah-mobile.sh\`
 NOTE

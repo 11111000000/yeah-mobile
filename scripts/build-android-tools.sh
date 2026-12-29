@@ -16,6 +16,11 @@ AR="$TC/llvm-ar"
 RANLIB="$TC/llvm-ranlib"
 STRIP="$TC/llvm-strip"
 HOST="aarch64-linux-android"
+# 16 KB page segments: Android 15+ devices with 16 KB kernels refuse
+# a 4 KB-aligned ELF, and the v0.69 audit caught every tool at 4096
+# while the Emacs core rode 16384.  Static archives (zlib, openssl)
+# need nothing — the flag acts at the final link of each executable.
+SOFLAGS="-Wl,-z,max-page-size=16384"
 mkdir -p "$TOOLS/bin" "$TOOLS/lib" "$TOOLS/include" "$SRC"
 
 fetch () { # fetch URL FILE
@@ -76,10 +81,10 @@ static inline int pthread_cancel(pthread_t thread) { return 0; }
 PH
   (cd "$SRC/git-$GIT_V" &&
    make -j4 git git-remote-http PTHREAD_LIBS= CC="$CC" CFLAGS="-O2 -I$TOOLS/include -include $SRC/git-pthread-compat.h" \
-     LDFLAGS="-L$TOOLS/lib" \
+     LDFLAGS="$SOFLAGS -L$TOOLS/lib" \
      ZLIB_PATH="$TOOLS/include" \
      CURL_CFLAGS="-I$TOOLS/include" \
-     CURL_LDFLAGS="-L$TOOLS/lib -lcurl -lssl -lcrypto -lz" \
+    CURL_LDFLAGS="$SOFLAGS -L$TOOLS/lib -lcurl -lssl -lcrypto -lz" \
      NO_PERL=YesPlease NO_PYTHON=YesPlease NO_GETTEXT=YesPlease \
      NO_TCLTK=YesPlease NO_EXPAT=YesPlease \
      NO_OPENSSL=YesPlease HAVE_SYNC_FILE_RANGE= NEEDS_LIBRT= \
@@ -204,7 +209,7 @@ if [ ! -x "$TOOLS/bin/ssh" ] || ! file "$TOOLS/bin/ssh" | grep -q "ARM aarch64";
   (cd "$SRC/openssh-$SSH_V" &&
    CC="$CC" AR="$AR" ./configure --host=$HOST --prefix="$TOOLS" \
      --with-cflags="-I$TOOLS/include -DHAVE_ATTRIBUTE__SENTINEL__=1" \
-     --with-ldflags="-L$TOOLS/lib" \
+     --with-ldflags="$SOFLAGS -L$TOOLS/lib" \
      --with-ssl-dir="$TOOLS" \
      --with-zlib="$TOOLS" \
      --without-pam --without-libedit --without-openssl-header-check \
@@ -235,7 +240,7 @@ if [ ! -x "$TOOLS/bin/curl" ] || grep -qa "libcurl.so" "$TOOLS/bin/curl" \
   (cd "$SRC/curl-$CURL_V" && make distclean >/dev/null 2>&1) || true
   (cd "$SRC/curl-$CURL_V" &&
    CC="$CC" AR="$AR" RANLIB="$RANLIB" \
-   CFLAGS="-O2 -I$TOOLS/include" LDFLAGS="-L$TOOLS/lib" \
+   CFLAGS="-O2 -I$TOOLS/include" LDFLAGS="$SOFLAGS -L$TOOLS/lib" \
    ./configure --host=$HOST --prefix="$TOOLS" \
      --with-openssl="$TOOLS" \
      --with-ca-bundle=/data/data/org.yeah.mobile/files/.emacs.d/yeah-mobile/lib/etc/cacert.pem \
