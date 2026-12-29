@@ -25,7 +25,10 @@ git fetch origin main -q
 # in the repository).
 COMMIT=$(git log -1 --format=%H -S "## $VER " -- CHANGELOG.md)
 [ -n "$COMMIT" ] || { echo "ERROR: no changelog commit carries $VER — write the section and commit it first" >&2; exit 2; }
-git show "$COMMIT:CHANGELOG.md" | grep -q "^## $VER " || {
+# grep without -q reads the stream to the end: under pipefail a -q that
+# exits at the first match lets git show die of SIGPIPE and turns a good
+# changelog into "lost the section" (the race of 2026-12-29, 46 KB file).
+git show "$COMMIT:CHANGELOG.md" | grep "^## $VER " >/dev/null || {
   echo "ERROR: the changelog commit $COMMIT lost the $VER section" >&2
   exit 2
 }
