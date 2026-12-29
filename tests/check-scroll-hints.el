@@ -221,11 +221,24 @@
      (null (and (frame-live-p yeah-scroll-hints--down)
                 (frame-visible-p yeah-scroll-hints--down)))
      "the reveal raised the arrow down on a buffer that ends in sight")
-    ;; any other command dismisses and cancels
+    ;; a fresh scroll arms the reveal
+    (let ((this-command 'touch-screen-scroll))
+      (yeah-scroll-hints--post-command))
+    (yeah-check--assert (timerp yeah-scroll-hints--timer)
+                        "a fresh scroll armed no reveal")
+    ;; a non-scroll command that STAYS in the journal window keeps the
+    ;; reveal armed: at rest the arrows hang so a tap can reach them,
+    ;; instead of blinking off on the next touch event (2026-12-29)
     (let ((this-command 'self-insert-command))
       (yeah-scroll-hints--post-command))
+    (yeah-check--assert (timerp yeah-scroll-hints--timer)
+                        "a non-scroll command in the journal window cancelled the reveal -- the arrows vanish at rest")
+    ;; leaving the journal window dismisses and cancels
+    (let ((this-command 'self-insert-command)
+          (yeah-scroll-hints--window nil))
+      (yeah-scroll-hints--post-command))
     (yeah-check--assert (null yeah-scroll-hints--timer)
-                        "a non-scroll command left the reveal armed")
+                        "leaving the journal window left the reveal armed")
     ;; a buffer outside the named modes must not arm anything
     (with-current-buffer buffer
       (setq major-mode 'fundamental-mode))
@@ -289,6 +302,34 @@
       (yeah-scroll-hints--post-command))
     (yeah-check--assert (timerp yeah-scroll-hints--timer)
                         "10b: a fresh gesture after the reveal armed nothing")
+    (yeah-scroll-hints--hide))
+  (with-current-buffer buffer
+    (setq major-mode 'fundamental-mode)))
+
+;; 10c. the reveal waits for the finger to lift: while a touch tool
+;; stands on the glass the gesture is not over, and the reveal
+;; reschedules instead of rising mid-drag between the finger's own
+;; events -- the flicker the owner reported again on 2026-12-29.
+(let ((inhibit-message t)
+      (buffer (window-buffer (selected-window))))
+  (with-current-buffer buffer
+    (setq major-mode 'yeah-journal-mode))
+  (cl-letf (((symbol-function 'display-graphic-p) (lambda () t)))
+    (let ((this-command 'touch-screen-scroll))
+      (yeah-scroll-hints--post-command))
+    (yeah-check--assert (timerp yeah-scroll-hints--timer)
+                        "10c: the scroll armed no reveal")
+    (cl-letf (((symbol-function 'yeah-scroll-hints--finger-down-p)
+               (lambda () t)))
+      (yeah-scroll-hints--reveal)
+      (yeah-check--assert (timerp yeah-scroll-hints--timer)
+                          "10c: the reveal rose mid-gesture instead of waiting for the finger to lift"))
+    ;; once the finger lifts the reveal proceeds and clears the slot
+    (cl-letf (((symbol-function 'yeah-scroll-hints--finger-down-p)
+               (lambda () nil)))
+      (yeah-scroll-hints--reveal))
+    (yeah-check--assert (null yeah-scroll-hints--timer)
+                        "10c: the reveal after the lift left its timer waiting")
     (yeah-scroll-hints--hide))
   (with-current-buffer buffer
     (setq major-mode 'fundamental-mode)))
