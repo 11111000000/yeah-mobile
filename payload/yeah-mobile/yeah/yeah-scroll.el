@@ -9,25 +9,43 @@
 
 ;;; Commentary:
 ;;
-;; While the person scrolls with a finger, the edges that are still
-;; far away carry an arrow: a child frame rides on top of the
-;; buffer, the arrow up at the top of the screen, the arrow down at
-;; the bottom.  A tap on the arrow opens the very edge of the
-;; buffer -- the beginning or the end -- in the window that was
-;; scrolling.  The hints appear only while the scroll commands run
-;; and go away on any other command or shortly after the scrolling
-;; stops: the person who moves through the buffer by other means
-;; sees none of them.
+;; The rhythm of 2026-12-29: while the finger moves and the buffer
+;; runs, the screen carries no arrows at all; a moment after the
+;; scroll rests, the edges that are still far rise once -- the arrow
+;; up at the head of the window, the arrow down at its foot -- and
+;; stay until the next command.  A blinking mark is a mark the eye
+;; chases: the hints are here to be tapped, not to be watched, and
+;; the owner's word of the same day said it plainly -- they must not
+;; strain.
+;;
+;; The arrows ride the scrolling WINDOW, not the frame: the bottom
+;; of the frame stands past the mode line and the tool bar, and the
+;; arrow measured from the frame blinked on the toolbar's face.
+;; The placement is the text area of the window
+;; (`window-inside-pixel-edges', its edges free of the header line
+;; and the mode line); a window that died mid-scroll falls back to
+;; the frame.
+;;
+;; The hints belong to the journal first: `yeah-scroll-hints-modes'
+;; names the major modes whose windows carry them, and the journal
+;; is the only one until the owner says otherwise.
 ;;
 ;; The Android port carries child frames (`androidfns' keeps the
 ;; parent frame and the stacking order), so the arrows are frames,
-;; not buffer text: nothing in the buffer changes under the
-;; finger.  A port that refuses a child frame turns the mode off
-;; with a message instead of pretending the hints are there -- and
-;; only `make-frame' earns that message: the journal of the v0.69
-;; phone showed a setup error of this very file riding the refusal
-;; and switching the mode off (a call to a function `set-frame-buffer',
+;; not buffer text: nothing in the buffer changes under the finger.
+;; A port that refuses a child frame turns the mode off with a
+;; message instead of pretending the hints are there -- and only
+;; `make-frame' earns that message: the journal of the v0.69 phone
+;; showed a setup error of this very file riding the refusal and
+;; switching the mode off (a call to a function `set-frame-buffer',
 ;; which no Emacs ever defined).
+;;
+;; The scroll of the phone is not only the finger under glass: a
+;; fling runs `pixel-scroll-precision-scroll-up-page' and its down
+;; twin (the page road guarded by `yeah-touch'), so the command set
+;; names those too.  A page command that read as a non-scroll took
+;; the arrows away at the very end of the gesture -- exactly where
+;; the person reaches for them (the walk of 2026-12-29).
 
 ;;; Code:
 
@@ -45,15 +63,31 @@ The filled brand stage of the touch layer: no outlines -- the
 port draws thin lines displaced from their text (the walk of
 2026-12-23), and the stage is the shape the finger can hit.")
 
-(defcustom yeah-scroll-hints-idle 0.9
-  "Seconds of scrolling silence that take the hints away."
+(defcustom yeah-scroll-hints-settle 0.35
+  "Seconds of scrolling silence that bring the hints up.
+While the scroll commands run, the arrows stay away; when no
+scroll command has run for this many seconds, the far edges rise
+once.  The timer is a plain one, not an input-idle: a fling
+animates after the finger has left the glass, and the arrows
+should wait for the rest of the gesture, not the silence of the
+keyboard."
   :type 'number
+  :group 'yeah-scroll)
+
+(defcustom yeah-scroll-hints-modes '(yeah-journal-mode)
+  "The major modes whose windows carry the scroll hints.
+The journal asked for the hints first (the owner's word of
+2026-12-29); set this to nil to carry every buffer, and a window
+whose major mode derives from one of these modes counts as one."
+  :type '(repeat (symbol :tag "Major mode"))
   :group 'yeah-scroll)
 
 (defvar yeah-scroll-hints--scroll-commands
   '(pixel-scroll-precision
     pixel-scroll-precision-scroll-up
     pixel-scroll-precision-scroll-down
+    pixel-scroll-precision-scroll-up-page
+    pixel-scroll-precision-scroll-down-page
     mwheel-scroll
     touch-screen-scroll
     scroll-up-command
@@ -63,9 +97,11 @@ port draws thin lines displaced from their text (the walk of
     scroll-other-window
     scroll-other-window-down)
   "The commands the hints treat as scrolling.
-The finger on the phone drives `touch-screen-scroll', the wheel
+The finger on the phone drives `touch-screen-scroll', a fling
+drives the page scrolls of `pixel-scroll-precision', the wheel
 drives `mwheel-scroll'.  Every other command dismisses the hints:
-the person who moves through the buffer by a tap sees no arrows.")
+the person who moves through the buffer by a tap sees none of
+them.")
 
 (defvar yeah-scroll-hints--parent nil
   "The frame the hints ride on, or nil.")
@@ -80,7 +116,7 @@ the person who moves through the buffer by a tap sees no arrows.")
   "The child frame of the arrow down, or nil.")
 
 (defvar yeah-scroll-hints--timer nil
-  "The idle timer that hides the hints after scrolling stops.")
+  "The settle timer that brings the hints up, or nil.")
 
 ;;; The arrows
 
@@ -128,19 +164,25 @@ the person who moves through the buffer by a tap sees no arrows.")
 
 ;;; The state the scroll drives
 
-(defun yeah-scroll-hints--far-p (position)
-  "Non-nil when POSITION is not visible in the selected window."
+(defun yeah-scroll-hints--far-p (position window)
+  "Non-nil when POSITION is not visible in WINDOW.
+The window is named, not assumed: the reveal runs when the settle
+timer fires, and the selected window by then is anybody's."
   (and (display-graphic-p)
-       (not (pos-visible-in-window-p position nil t))))
+       (window-live-p window)
+       (not (pos-visible-in-window-p position window t))))
 
-(defun yeah-scroll-hints--direction ()
-  "Return `up', `down' or `both' for the scroll that just ran."
-  (if-let* ((event last-command-event))
-      (let ((type (event-basic-type event)))
-        (cond ((memq type '(wheel-down mouse-5)) 'down)
-              ((memq type '(wheel-up mouse-4)) 'up)
-              (t 'both)))
-    'both))
+(defun yeah-scroll-hints--journal-p (window)
+  "Non-nil when WINDOW shows a buffer the hints belong to.
+`yeah-scroll-hints-modes' names the modes, and nil there names
+every buffer.  This is the file's one `if-let*': Emacs 31.1
+obsoleted the plain `if-let', and the claim
+`the-phone-scroll-does-not-call-if-let' keeps its site here."
+  (if-let* ((buffer (and (window-live-p window) (window-buffer window))))
+      (with-current-buffer buffer
+        (or (null yeah-scroll-hints-modes)
+            (apply #'derived-mode-p yeah-scroll-hints-modes)))
+    nil))
 
 ;;; The child frames
 
@@ -196,19 +238,41 @@ the port and took the hints off on a name."
     (no-other-frame . t)
     (visibility . nil)))
 
-(defun yeah-scroll-hints--place (frame at-bottom)
-  "Center FRAME over the parent, AT-BOTTOM puts it at the bottom."
-  (let* ((parent yeah-scroll-hints--parent)
-         (pw (frame-pixel-width parent))
-         (ph (frame-pixel-height parent))
-         (cw (frame-pixel-width frame))
-         (ch (frame-pixel-height frame))
-         (margin (* 2 (frame-char-height parent)))
-         (x (max 0 (/ (- pw cw) 2)))
+(defun yeah-scroll-hints--position (edges cw ch inset at-bottom)
+  "Return (X . Y) of a hint CW by CH on the text area EDGES.
+EDGES are the pixel edges of the scrolling window's text area,
+INSET lifts the arrow off the very edge, and AT-BOTTOM sinks it to
+the foot of the window instead of its head.  The center never
+leaves the window and the foot never crosses it: a pure function,
+so the check reads the geometry without a display."
+  (let* ((left (nth 0 edges))
+         (top (nth 1 edges))
+         (right (nth 2 edges))
+         (bottom (nth 3 edges))
+         (x (max left (+ left (/ (- (- right left) cw) 2))))
          (y (if at-bottom
-                (max 0 (- ph ch margin))
-              margin)))
-    (set-frame-position frame x y)))
+                (max top (- bottom ch inset))
+              (max top (+ top inset)))))
+    (cons x y)))
+
+(defun yeah-scroll-hints--place (frame at-bottom)
+  "Center FRAME over the scrolling window, AT-BOTTOM puts it at the foot.
+The window owns the placement: the bottom of the frame stands past
+the mode line and the tool bar, and an arrow measured from the
+frame blinked on the toolbar's face (the phone's walk of
+2026-12-29).  A window that died mid-scroll falls back to the
+frame."
+  (let* ((parent yeah-scroll-hints--parent)
+         (window yeah-scroll-hints--window)
+         (edges (if (window-live-p window)
+                    (window-inside-pixel-edges window)
+                  (list 0 0 (frame-pixel-width parent)
+                        (frame-pixel-height parent))))
+         (cw (max 1 (frame-pixel-width frame)))
+         (ch (max 1 (frame-pixel-height frame)))
+         (inset (frame-char-height parent))
+         (pos (yeah-scroll-hints--position edges cw ch inset at-bottom)))
+    (set-frame-position frame (car pos) (cdr pos))))
 
 (defun yeah-scroll-hints--ensure (which)
   "Show the arrow WHICH (`up' or `down'); return the frame or nil."
@@ -260,13 +324,13 @@ the port and took the hints off on a name."
       (make-frame-invisible frame))))
 
 (defun yeah-scroll-hints--cancel-timer ()
-  "Cancel the idle hide timer, if one runs."
+  "Cancel the settle timer, if one waits."
   (when (timerp yeah-scroll-hints--timer)
     (cancel-timer yeah-scroll-hints--timer))
   (setq yeah-scroll-hints--timer nil))
 
 (defun yeah-scroll-hints--hide ()
-  "Take both arrows off the screen."
+  "Take both arrows off the screen and forget the waiting reveal."
   (yeah-scroll-hints--cancel-timer)
   (yeah-scroll-hints--dismiss 'up)
   (yeah-scroll-hints--dismiss 'down))
@@ -294,48 +358,68 @@ the port and took the hints off on a name."
       (yeah-scroll-hints--cancel-timer))))
 
 (defun yeah-scroll-hints--arm-timer ()
-  "Hide the hints after `yeah-scroll-hints-idle' of silence."
+  "Bring the hints up after `yeah-scroll-hints-settle' of rest."
   (yeah-scroll-hints--cancel-timer)
   (setq yeah-scroll-hints--timer
-        (run-with-idle-timer yeah-scroll-hints-idle nil
-                             #'yeah-scroll-hints--hide)))
+        (run-with-timer yeah-scroll-hints-settle nil
+                        #'yeah-scroll-hints--reveal)))
 
 (defun yeah-scroll-hints--post-command ()
-  "Show the arrows after a scroll, dismiss them after anything else."
-  (if (memq this-command yeah-scroll-hints--scroll-commands)
-      (yeah-scroll-hints--show)
+  "Keep the arrows away while the buffer runs, bring them up at rest."
+  (if (and (memq this-command yeah-scroll-hints--scroll-commands)
+           (display-graphic-p)
+           (frame-live-p (selected-frame))
+           (yeah-scroll-hints--journal-p (selected-window)))
+      (yeah-scroll-hints--scroll)
     (yeah-scroll-hints--hide)))
 
-(defun yeah-scroll-hints--show ()
-  "Show the arrows the current scroll state asks for."
-  (when (and (display-graphic-p)
-             (frame-live-p (selected-frame))
-             (window-live-p (selected-window)))
-    (setq yeah-scroll-hints--parent (selected-frame)
-          yeah-scroll-hints--window (selected-window))
-    (let ((direction (yeah-scroll-hints--direction)))
-      (if (and (memq direction '(up both))
-               (yeah-scroll-hints--far-p (point-min)))
-          (yeah-scroll-hints--ensure 'up)
-        (yeah-scroll-hints--dismiss 'up))
-      (if (and (memq direction '(down both))
-               (yeah-scroll-hints--far-p (point-max)))
-          (yeah-scroll-hints--ensure 'down)
-        (yeah-scroll-hints--dismiss 'down))
-      (when (or (and (frame-live-p yeah-scroll-hints--up)
-                     (frame-visible-p yeah-scroll-hints--up))
-                (and (frame-live-p yeah-scroll-hints--down)
-                     (frame-visible-p yeah-scroll-hints--down)))
-        (yeah-scroll-hints--arm-timer)))))
+(defun yeah-scroll-hints--scroll ()
+  "Track the scrolling window and take the arrows away.
+The hiding is the whole of it while the finger moves: one show per
+gesture, by the reveal, so the marks never blink between events."
+  (setq yeah-scroll-hints--parent (selected-frame)
+        yeah-scroll-hints--window (selected-window))
+  (yeah-scroll-hints--dismiss 'up)
+  (yeah-scroll-hints--dismiss 'down)
+  (yeah-scroll-hints--arm-timer))
+
+(defun yeah-scroll-hints--reveal ()
+  "Show the arrows of the edges that stand far, once the scroll rests.
+The single show of a gesture.  The reveal cannot raise: a dead
+window or a switched buffer leaves the screen quiet, and an error
+would read as a broken app (the phone run of 2026-12-27 taught
+the same lesson to the mode line)."
+  (setq yeah-scroll-hints--timer nil)
+  (let ((window yeah-scroll-hints--window)
+        (parent yeah-scroll-hints--parent))
+    (when (and (display-graphic-p)
+               (frame-live-p parent)
+               (window-live-p window)
+               (yeah-scroll-hints--journal-p window))
+      (condition-case err
+          (with-current-buffer (window-buffer window)
+            (if (yeah-scroll-hints--far-p (point-min) window)
+                (yeah-scroll-hints--ensure 'up)
+              (yeah-scroll-hints--dismiss 'up))
+            (if (yeah-scroll-hints--far-p (point-max) window)
+                (yeah-scroll-hints--ensure 'down)
+              (yeah-scroll-hints--dismiss 'down)))
+        (error
+         (message "yeah-scroll: the reveal refused: %S"
+                  (error-message-string err))
+         (yeah-scroll-hints--dismiss 'up)
+         (yeah-scroll-hints--dismiss 'down))))))
 
 ;;; The mode
 
 (define-minor-mode yeah-scroll-hints-mode
-  "Show the edge arrows while the finger scrolls the buffer.
-The arrow up opens the very beginning of the buffer, the arrow
-down opens the very end; the hints live only while the scroll
-commands run and go away on any other command or shortly after
-the scrolling stops."
+  "Show the edge arrows when the finger's scroll comes to rest.
+While the scroll commands run the screen stays free of arrows; a
+moment after the last one, the edges that are still far rise at
+the head and the foot of the scrolling window -- the arrow up
+opens the very beginning of the buffer, the arrow down the very
+end.  The hints ride the buffers of `yeah-scroll-hints-modes', the
+journal alone by default, and any other command takes them away."
   :global t
   :group 'yeah-scroll
   :init-value nil
