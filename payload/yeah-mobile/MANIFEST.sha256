@@ -129,7 +129,7 @@ c7e3b60cd8afe7dfefe49ac28314d0bd6adfd517a027cd121ddf1ebbea2e7e71  ./yeah/yeah-pr
 87991b2602061c7697a6d45aea8d65cc2f7a502d1175e4e8a0dbae8627984bc3  ./yeah/yeah-presentation.el
 6c10f7deb15a05db600ab9a76d081fa986a96051eee4e8469fffaabff8aa0b48  ./yeah/yeah-proc.el
 7b98adc2c15dd133ccd6f08e722fac2aae7c7c9b786779c3505a5d9fed93cd83  ./yeah/yeah-process.el
-2ba5a6fc5d34d71e982f791b14264008967a1701ca922587d9b5a4f941a3ad73  ./yeah/yeah-product.el
+f9fe91839d4520eade83473f094dbbd2acc8aa0951ffd1dad26a39fafaf6dfb1  ./yeah/yeah-product.el
 15a4956083fe41ace1be5377e9990fd5603653c5dde4fb9f77eaf69d25350fb5  ./yeah/yeah-refactor.el
 6f324d7cb40160b85b762f6bd8aec5e5ebb6a9bcbbeee359c82a4fadffdf9d0e  ./yeah/yeah-result.el
 cca55cd9ef38c51a7a8ffa834df6cfe6dcfdbb21f80f12ee077da0c596d58349  ./yeah/yeah-risk.el
@@ -142,7 +142,7 @@ b2fe4fc88aa30ab82f2b22e7e0a883ed2921252a29deebeafcbbe71259c62d80  ./yeah/yeah-sa
 3bc8330c4be3814ff4cd6f64e4b6bc0a9699d7bbf9d4d14351cb9d503d1c2aa8  ./yeah/yeah-scroll.el
 f28d6cab22002817372575bc40f658e7fe41868e593fa16f8861b5dbbda9c962  ./yeah/yeah-selftest.el
 9a5baec39792f59b42481a046c1658cce36b828ac26d0fde796ae9298aca6849  ./yeah/yeah-service-log.el
-723ebb589ef7c71202282454e9604b78c204b99b3598474bd2af4b577bcf3f99  ./yeah/yeah-service-ui.el
+fbd5dce6577f2c620385e640380599f0ca570f855aaca086104d4a31c1656e79  ./yeah/yeah-service-ui.el
 e6bfa17f1b3bf9a07c7e351a52d4037d98cfb10501b851867e00524de399ee8d  ./yeah/yeah-service.el
 b3beaafcadf9c5905ece24465915b21ab2a9a33d374a01d0e9dba5dc4d96ab5d  ./yeah/yeah-session-list.el
 c5ce1ab88c7713e9496cf4743167690eff76e899838dbaf25ad67c8f78753d0c  ./yeah/yeah-session-mcp.el

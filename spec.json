@@ -1167,6 +1167,29 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-phone-opens-the-service-placement",
+      "text": "yeah-product-placement defaults to service on Android; yeah-product-open routes to yeah-service-open and returns the service-ui buffer with a live child Emacs process",
+      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -L payload/yeah-mobile/gptel -l tests/check-product-service-placement.el"
+        }
+      ],
+      "falsifier": "the product keeps running the agent loop in the UI Emacs and the service placement is never opened",
+      "register": "fact",
+      "control": "sed -i \"s/(if (eq yeah-product-placement 'service)/(if nil/\" payload/yeah-mobile/yeah/yeah-product.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }

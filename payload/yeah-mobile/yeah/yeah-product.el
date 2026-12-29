@@ -47,6 +47,18 @@
   "Interactive Yeah product layer."
   :group 'yeah)
 
+(defcustom yeah-product-placement
+  (if (featurep 'android) 'service 'attached)
+  "Where the agent loop of the product runs.
+`attached' runs the loop in this Emacs (the interactive placement).
+`service' starts the loop in a separate Emacs process (the service
+placement, wave F): this UI only renders the journal and reads the
+finger, so a long turn cannot freeze it.  The Android build defaults
+to `service'; a station keeps `attached'."
+  :type '(choice (const :tag "Attached (same Emacs)" attached)
+                 (const :tag "Service (separate Emacs)" service))
+  :group 'yeah-product)
+
 (defcustom yeah-data-home
   (expand-file-name "yeah/"
                     (or (getenv "XDG_DATA_HOME")
@@ -624,6 +636,30 @@ The tree is a map, not a task: read the files it names.
 " tree)
               ""))))
 
+(defun yeah-product--open-service (root session-id profile compose)
+  "Open ROOT's session in the service placement and return its buffer.
+The agent loop runs in a separate clean child Emacs (wave F), so the UI
+never shares its main thread with a turn.  SESSION-ID, when given,
+reloads the session through `session/load'; PROFILE names the standing
+permissions; COMPOSE opens the composer on the fresh buffer."
+  (require 'yeah-service-ui)
+  (let* ((rules (and (fboundp 'yeah-service-ui--rules)
+                     (yeah-service-ui--rules (or profile "build"))))
+         (settings (and (boundp 'yeah-mobile-home)
+                        (stringp yeah-mobile-home)
+                        (expand-file-name "settings.el" yeah-mobile-home)))
+         (buffer (yeah-service-open
+                  :name "mobile"
+                  :root root
+                  :rules rules
+                  :init-file (and settings (file-exists-p settings) settings)
+                  :session-id session-id
+                  :data-home yeah-data-home)))
+    (when (and compose (buffer-live-p buffer))
+      (with-current-buffer buffer
+        (yeah-journal-ask-command)))
+    buffer))
+
 (defun yeah-product-open (&optional project-root transport answerer budget nudges frozen profile session-id compose)
   "Open or create an interactive Yeah session for PROJECT-ROOT with BUDGET.
 TRANSPORT and ANSWERER are optional kernel inputs used by tests and callers;
@@ -636,7 +672,10 @@ journal it reads -- one session, one window, no twin buffers.
 COMPOSE, when non-nil, opens the composer of the session whatever its age:
 the gesture that picked the session -- the pick in the sidebar -- asked for
 input, and the input is what opens."
-  (let* ((root (or project-root (yeah-product-project-root)))
+  (if (eq yeah-product-placement 'service)
+      (yeah-product--open-service (or project-root (yeah-product-project-root))
+                                  session-id profile compose)
+    (let* ((root (or project-root (yeah-product-project-root)))
          (existing (yeah-product--live-session-buffer session-id)))
     (if (buffer-live-p existing)
         ;; The session is already open: its journal is the session's
@@ -732,7 +771,7 @@ input, and the input is what opens."
         (when (yeah-product--compose-on-open-p session compose)
           (with-current-buffer (yeah-journal-buffer journal)
             (yeah-journal-ask-command)))
-        (yeah-journal-buffer journal)))))
+        (yeah-journal-buffer journal))))))
 
 (defun yeah-product--fresh-session-p (session)
   "Return non-nil when SESSION has no person message yet."
