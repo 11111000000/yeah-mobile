@@ -612,6 +612,28 @@ while its run is live."
   (when (fboundp 'tool-bar--flush-cache)
     (tool-bar--flush-cache)))
 
+(defvar yeah-touch--winner-last nil
+  "The last screen-history action the wrappers took: `undo' or `redo'.
+`winner-undo' continues a back run only when `last-command' is
+`winner-undo', and `winner-redo' refuses to run unless it was.  The
+phone reaches both through wrappers -- the toolbar buttons and the
+edge swipe inside `touch-screen-scroll' -- so the command loop never
+puts the winner name into `last-command'; `yeah-touch--winner-call'
+binds it from this state around the call.  A command that intervenes
+clears the state: a redo after another command would cancel an undo
+sequence whose ring has already moved.")
+
+(defun yeah-touch--winner-call (command)
+  "Call winner COMMAND with the sequence state it expects.
+`winner-undo' continues an undo run only when `last-command' is
+`winner-undo', and `winner-redo' refuses to run unless it was.  This
+wrapper `let'-binds `last-command' from `yeah-touch--winner-last'
+around the call; the command loop still sees the real command name."
+  (let ((last-command (if (eq yeah-touch--winner-last 'undo)
+                          'winner-undo
+                        last-command)))
+    (funcall command)))
+
 (defun yeah-touch--winner-back ()
   "Step one screen back in the window history, naming an empty one.
 `winner-undo' signals when the history has nothing behind it, and
@@ -622,7 +644,9 @@ edge gesture, on the road the person can actually reach when the
 system gesture eats the screen edge."
   (interactive)
   (condition-case err
-     (winner-undo)
+     (progn
+       (yeah-touch--winner-call #'winner-undo)
+       (setq yeah-touch--winner-last 'undo))
     (error
      (message (yeah-tr "Yeah: nowhere back — the window history is empty (%.60s)"
                        (error-message-string err))))))
@@ -634,7 +658,11 @@ only after a back step has left history ahead, and a tap that finds
 nothing says it without ringing."
   (interactive)
   (condition-case err
-     (winner-redo)
+     (if (eq yeah-touch--winner-last 'undo)
+         (progn
+           (yeah-touch--winner-call #'winner-redo)
+           (setq yeah-touch--winner-last 'redo))
+       (user-error "No further window configuration forward"))
     (error
      (message (yeah-tr "Yeah: nowhere forward — the window history is empty (%.60s)"
                        (error-message-string err))))))
@@ -1211,7 +1239,21 @@ from the history, and the person read it as a buffer switch."
                 (yeah-touch--edge-history-or-scroll origin arg set-margin)))
   (advice-add 'scroll-right :around
               (lambda (origin &optional arg set-margin)
-                (yeah-touch--edge-history-or-scroll origin arg set-margin))))
+                (yeah-touch--edge-history-or-scroll origin arg set-margin)))
+  (add-hook 'post-command-hook #'yeah-touch--winner-post-command))
+
+(defun yeah-touch--winner-post-command ()
+  "Forget an open winner sequence when another command intervenes.
+`winner-redo' cancels the undo sequence only as the very next
+command: an intervening scroll or tap can move the winner ring, and
+the redo would then restore the wrong configuration.  The events of
+the edge gesture that stepped the history keep the state."
+  (unless (or (memq this-command '(yeah-touch--winner-back
+                                   yeah-touch--winner-forward))
+              (and (eq this-command 'touch-screen-scroll)
+                   (boundp 'touch-screen-current-tool)
+                   (eq touch-screen-current-tool yeah-touch--winner-gesture)))
+    (setq yeah-touch--winner-last nil)))
 
 (defun yeah-touch--winner-step (command)
   "Run COMMAND once per gesture, and name an empty history honestly.
@@ -1229,7 +1271,10 @@ road."
                (not (eq tool yeah-touch--winner-gesture)))
       (setq yeah-touch--winner-gesture tool)
       (condition-case nil
-          (funcall command)
+          (progn
+            (yeah-touch--winner-call command)
+            (setq yeah-touch--winner-last
+                  (if (eq command #'winner-undo) 'undo 'redo)))
         (error nil)))))
 
 (defun yeah-touch--ensure-composer (buffer &optional _select)
