@@ -9,6 +9,14 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.72 — 2026-12-29
+
+- The APK installs on modern Android: the build rides build-tools 35 with 16 KB zipalign (`-P`), so the native libraries align for the 16 KB-page devices of Android 15+ — the refusal the v0.69 build met on GrapheneOS and LineageOS is gone.
+- Every release passes an install-readiness gate before it publishes: a compressed `resources.arsc`, a missing `lib/arm64-v8a`, a `versionCode` that does not grow past the previous release, and a changed signing certificate are each refused. The gate's negative control is proven — every mutation refused, the intact APK passes (claim `install-gate-continuity`, ADR 0001).
+- The download is verifiable: the release carries a `.sha256` asset and the signing-certificate fingerprint, so «the key changed» tells apart from «the download broke» — the two looked identical in the v0.69 Android 17 refusal.
+- A device smoke script (clean install / over-previous / launch, naming the `INSTALL_FAILED_*` cause) and a reporter template (error, sha256, model/ROM, `PAGE_SIZE`, abilist, previous version) ship for the phone walk.
+- Installs as a regular update over v0.70+ — the key and the sessions stay.
+
 ## v0.71 — 2026-12-29
 
 - The endless buzz is dead: the sidebar pointer follower passed a frame where `window-list' names a window, and its repeating idle timer rang the bell — the phone's vibrator — on every tick until a force stop (2026-12-29).  The follower asks for windows now, a broken tick disarms it instead of ringing, and the session list header answers Обновить and Закрыть without the error.
