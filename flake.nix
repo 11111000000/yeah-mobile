@@ -20,6 +20,9 @@
       includeSources = false;
       includeSystemImages = false;
     };
+    # The composed ndk-bundle keeps the NDK under libexec as well;
+    # its root carries only the bin/ndk-build wrapper (2026-12-29).
+    ndkRoot = android.ndk-bundle + "/libexec/android-sdk/ndk/27.2.12479018";
   in {
     packages.${system} = {
       sdk = android.platform-tools;
@@ -40,10 +43,12 @@
         pkgs.gnutar
         pkgs.gzip
       ];
-      ANDROID_JAR = (builtins.head android.platforms) + "/android-36/android.jar";
-      ANDROID_CC = "${android.ndk-bundle}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android22-clang";
-      SDK_BUILD_TOOLS = (builtins.head android.build-tools) + "/35.0.0";
-      ANDROID_NDK = android.ndk-bundle;
+      ANDROID_JAR = (builtins.head android.platforms) + "/libexec/android-sdk/platforms/android-36/android.jar";
+      ANDROID_CC = "${ndkRoot}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android22-clang";
+      # The composed derivation keeps the tools under libexec, not at
+      # its root: <drv>/35.0.0 does not exist (measured 2026-12-29).
+      SDK_BUILD_TOOLS = (builtins.head android.build-tools) + "/libexec/android-sdk/build-tools/35.0.0";
+      ANDROID_NDK = ndkRoot;
     };
   };
 }
