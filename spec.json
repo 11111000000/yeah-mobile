@@ -80,7 +80,7 @@
     {
       "id": "the-payload-update-verifies-content",
       "text": "the payload update pins the head of main, downloads at the pinned commit, and refuses a staged file whose sha256 differs from the payload manifest",
-      "scope": [ "payload/", "scripts/" ],
+      "scope": [ "payload/", "scripts/", "forks/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
