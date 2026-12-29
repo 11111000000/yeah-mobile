@@ -1,0 +1,25 @@
+{
+  "id": "M5",
+  "title": "the service transport reaches the child from the phone: ask, steer, cancel and the permission question",
+  "intent": "Wave F, stage 3 (transport wiring) of docs/AGENT-IN-CHILD-DESIGN.md. The kernel's yeah-service-ui already drives the child over the ACP socket: the driver sends session/prompt, session/steer and session/cancel, and session/request_permission answers through the shared approval view. On the phone the touch layer still gated the toolbar's Stop and the composer auto-open on yeah-product--control, which only the attached placement holds: a service-ui run lives in the child, so Stop never appeared for a service turn and the composer did not open for a service-ui journal. yeah-touch--context-live-p now reads a service-ui buffer from its busy flag and its live view state, and yeah-touch--ensure-composer treats a service-ui journal as a session; the child's permission question reaches the UI prompter and the person's answer returns through respond, proven by tests/check-service-transport-ui.el in the payload.",
+  "touches": [
+    "payload/yeah-mobile/yeah/yeah-touch.el",
+    "tests/check-service-transport-ui.el",
+    "docs/AGENT-IN-CHILD-DESIGN.md",
+    "spec.json",
+    "waves/wave-M5.json"
+  ],
+  "checks": [
+    "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-service-transport-ui.el",
+    "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-product-service-placement.el",
+    "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-compose-field.el"
+  ],
+  "claims": [
+    "the-service-transport-reaches-the-child-from-the-phone"
+  ],
+  "objection": "The first objection: the kernel's yeah-service-ui already tests ask / steer / cancel, so the mobile check duplicates it. The answer: the kernel tests the service-ui module in the host Emacs; the phone adds the touch layer's own gates (the Stop in the toolbar and the strip, the composer auto-open) which read yeah-product--control and were dead for a service-ui journal -- the check drives those gates with the real driver and the real handle-request in the payload. The second objection: a busy flag is not the active turn, a projection can lag. The answer: the handler sets the busy flag for the whole prompt (set before session/prompt leaves, cleared on its outcome), and the view's live state covers a turn reopened from another screen; both are read, and the idle case is asserted false. The third objection: in batch the run-at-time 0 handler never fires. The answer: the check runs the scheduled thunk synchronously for the permission round trip, which is the same code the event loop runs on the phone.",
+  "refuted_by": "sed -i \"s/(and (derived-mode-p 'yeah-service-ui-mode)/(and nil (derived-mode-p 'yeah-service-ui-mode)/\" payload/yeah-mobile/yeah/yeah-touch.el -> check-service-transport-ui answers exit 1 naming the busy/running service-ui journal, the toolbar Stop and the strip Stop; restored byte-identical, green (2026-12-29).",
+  "note": "2026-12-29 (UTC): check-service-transport-ui green; control red then restored green; check-product-service-placement, check-compose-field, check-menu-bottom-window, check-toolbar-logs-winner, check-journal-continues-the-projection, check-user-paths, check-header-press, check-sidebar-touch green; yeah-touch byte-compiles with no new warnings over the main baseline.",
+  "made_by": "codex",
+  "allocated_by": "owner"
+}
