@@ -9,6 +9,35 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.74 — 2026-12-29
+
+- The agent runs in a separate process by default: the app opens the
+  agent in a clean child Emacs (the service placement, wave F stage 1)
+  and the UI only renders the journal and reads the finger, so a long
+  turn no longer shares the main thread with input and cursor. Sessions
+  resume through `session/load`; the wiring rides the new kernel
+  `yeah-service-open`.
+- The journal keeps up with the run: the fork carries the kernel's
+  incremental projection, the render-only-moved-blocks cache and the
+  tail follow again (the drift that reverted them is gone), so a long
+  session no longer pays a full O(N) fold every half second; a record
+  appended to a session pushes a refresh, so a sent message appears at
+  once instead of waiting for the poll; and a stall record with the
+  phone's gc/awake/sleep breakdown is accepted by the schema, so the
+  refresh timer no longer dies silently after the first stall.
+- Icons: `yeah-look` locates the bundled `NFM.ttf` the APK ships (the
+  kernel also names `SymbolsNerdFontMono-Regular.ttf`), so the icon
+  gate can open on the real display; the probe `scripts/probe-icons.el`
+  names what the display actually carries.
+- Header buttons: the close keymap answers a raw touchscreen tap beside
+  the mouse road, so a finger tap the port does not translate still
+  fires the button; the probe `scripts/probe-buttons.el` separates a
+  dead tap from a dead command.
+- The kernel rides v0.21.0 (waves i286–i304): the person's language,
+  the responsive journal, the usage that attests the served model, and
+  `yeah-service-open`. The Qwen preset speaks the Token Plan endpoint
+  the key actually belongs to.
+
 ## v0.73 — 2026-12-29
 
 - The interface and the agent speak English by default. A new
