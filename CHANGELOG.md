@@ -9,6 +9,16 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.71 — 2026-12-29
+
+- The endless buzz is dead: the sidebar pointer follower passed a frame where `window-list' names a window, and its repeating idle timer rang the bell — the phone's vibrator — on every tick until a force stop (2026-12-29).  The follower asks for windows now, a broken tick disarms it instead of ringing, and the session list header answers Обновить and Закрыть without the error.
+- *Yeah Sessions* leads with «+ Новая» — a new session is the first verb of the list, not a hunt through the sidebar; the refresh rides its registry glyph; the close is the cross of every touch screen at the right border, and it always answers: back to the origin, out of a closable window, or aside.  The sidebar closes with the same cross, not the word.
+- The tool bar carries three new buttons: «Логи» opens one list with Сообщения, Ошибки and Предупреждения — the whole journal and its error and warning lines, read the way Emacs itself marks them; «Назад» and «Вперёд» walk the window history through winner, the road the Android system gesture will not hand over at the screen edge.
+- The waiting approval in the dressed mode line keeps its tap: the kernel's state icon moved the road off index zero, and the phone lost the raise on the dress (check-look reddened on both the host and the 31.1 stand).
+- The scroll hints rest while you scroll and rise over the window when it stops, and the scroll event itself allocates nothing and touches no frame — the fling runs clean.
+- Icons ride by default: the kernel at 8677e98 (i274–i281) decorates the journal lines, the session states and the header verbs, and the icon gate asks a character, not a string.
+- Installs as a regular update over v0.70 — the key and the sessions stay.
+
 ## v0.70 — 2026-12-29
 
 - The finger's scroll shows the edge arrows at last: the port's own `touch-screen-scroll` command is named in the hint set, and the arrow frames bind their buffer through a function that exists — the ghost `set-frame-buffer` silently killed the hints on every phone (the message log of 2026-12-28).
