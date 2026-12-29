@@ -990,6 +990,29 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-doctor-carries-tappable-feature-probes",
+      "text": "The doctor header carries tappable «Тесты» and «Шрифт» buttons: the self-test runs on-device probes of the recent significant features (menu bottom window, single cross, session-list body button, toolbar Логи/Назад/Вперёд, logs views, scroll hints, composer Send, approval tap, icon font readiness, delegate presets) and renders a copyable report with pass/fail/unknown plus manual checkpoints; the copy button puts the report in the kill ring; the font diagnostic names every icon gate.",
+      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-doctor-selftest.el"
+        }
+      ],
+      "falsifier": "the doctor header misses the Тесты or Шрифт button bound to the self-test/font diagnostic, or the self-test report names no probe or no verdict, or the copy button leaves the kill ring empty, or the font report omits the font-family-list / android-font-ready-p gates",
+      "register": "fact",
+      "control": "sed -i \"s/#'yeah-selftest-run/#'ignore/\" payload/yeah-mobile/yeah/yeah-doctor-ui.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }

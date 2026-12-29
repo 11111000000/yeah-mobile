@@ -87,7 +87,7 @@ ac6207b23e70d03a2899dbde8949e2c16eef3222ed2b8064c269439df4509e83  ./yeah/yeah-de
 f3fad8c11e04f4a0015d23fa82c2b7bdc710ea80299eff293fadcd1aa749ea1e  ./yeah/yeah-diff.el
 ff7d0edcbb511ae6f911b49f7baeffbb31e36ee636295cef3fdbcc38e58dca15  ./yeah/yeah-digest.el
 88ba76eb45f44ab5af9070688f46c3b3f02993e5e6e9ded0b97efa64a13cae45  ./yeah/yeah-disciplines.el
-857e10139946ce712ea8ff6863e1bb33fdc3dc39aa67ed4f15ed4251f3525c76  ./yeah/yeah-doctor-ui.el
+ce3ed061b2cee68091b5f232933045dbb395bd8b83c23a1aacc7ed878f464b0d  ./yeah/yeah-doctor-ui.el
 faa2b61f93d55e8aa0cba219bec5e670c746f5a3a8589b68c18a7adb7a2ddec4  ./yeah/yeah-edit.el
 c39e16892df64e20b8aa2eaf29616dee5b8f4c9ab424e1a0c815bd29c420bab7  ./yeah/yeah-emacs.el
 251c3b7a59afe342aa05294fbabba2d6cd970517507f278975bac071424d37b9  ./yeah/yeah-emcp.el
@@ -137,6 +137,7 @@ be7e8a9140cffe6618da2180de6ad88a1e5281cc07e9fa7ec31118b244a0f59b  ./yeah/yeah-ru
 4c79695058a11dbc05b46a913b217de0820b14c50cf89c73671b0427498a5c29  ./yeah/yeah-say.el
 8c32b10d9480d534eaf3847bf5a685c5dc3a427a0720c94136f2f708d65664e4  ./yeah/yeah-scheduler.el
 f83fdf33e1cf337c09d56ae4952db66451899fad3e07dd23cb8c821d1be4b23e  ./yeah/yeah-scroll.el
+9d7f84ff0f646368eda9c539b4f2e8838187ef55c26fb5f480cf9574f1f37a9b  ./yeah/yeah-selftest.el
 9a5baec39792f59b42481a046c1658cce36b828ac26d0fde796ae9298aca6849  ./yeah/yeah-service-log.el
 d7100ba99c355902ec5665b611e056e055dc83f00f2a2623b6054441f4b8de9e  ./yeah/yeah-service-ui.el
 e6bfa17f1b3bf9a07c7e351a52d4037d98cfb10501b851867e00524de399ee8d  ./yeah/yeah-service.el

@@ -21,6 +21,7 @@
 (require 'yeah-service)
 (require 'yeah-service-ui)
 (require 'yeah-touch)
+(require 'yeah-selftest)
 
 (defgroup yeah-doctor-ui nil
   "The Yeah diagnostic interface."
@@ -222,11 +223,18 @@ Each check has `:name', `:status', `:detail' and optional `:action'."
                (plist-get report :status)
                (plist-get report :detail)
                (plist-get report :action))))
-      (add "Icons"
-           :ok
-           (if (or (featurep 'nerd-icons) (locate-library "nerd-icons"))
-               "Optional nerd-icons are available"
-             "Text labels will be used; nerd-icons is optional"))
+      ;; The icons check names the real gate on the phone: the journal
+      ;; icons draw only when the bundled decoration family registered
+      ;; (the owner walk of 2026-12-29).  «Шрифт» opens every gate.
+      (let* ((nerd (or (featurep 'nerd-icons) (locate-library "nerd-icons")))
+             (ready (ignore-errors (yeah-faces--android-font-ready-p))))
+        (add "Icons"
+             (if (and (featurep 'android) (not ready)) :warning :ok)
+             (format "nerd-icons %s · decoration font %s"
+                     (if nerd "available" "absent")
+                     (if ready "ready" "not in font-family-list"))
+             (and (featurep 'android) (not ready)
+                  "Tap «Шрифт» in the header for the full readiness report")))
       (let* ((map (default-value 'tool-bar-map))
              (items 0))
         (when (keymapp map)
@@ -356,6 +364,14 @@ CHECKS are the diagnostics that were run."
                      (propertize "Диагностика" 'face 'mode-line-emphasis)
                      (yeah-touch--header-button "Обновить"
                                                 #'yeah-doctor-ui-refresh)
+                     ;; The on-device feature probes and the font gate
+                     ;; (the owner request of 2026-12-29): a tap runs the
+                     ;; battery / the font diagnostic, and the report is
+                     ;; copyable into the chat.
+                     (yeah-touch--header-button "Тесты"
+                                                #'yeah-selftest-run)
+                     (yeah-touch--header-button "Шрифт"
+                                                #'yeah-selftest-font)
                      (when closeable
                        (yeah-touch--close-button
                         #'yeah-doctor-ui-close nil 5)))))
