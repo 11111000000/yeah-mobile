@@ -304,7 +304,11 @@ zip -qr "$OUT/yeah-mobile-$VER-arm64.apk" . -x resources.arsc -x assets/director
 # = true), so -P guards the road to extractNativeLibs=false.
 # -P exists only in build-tools 35+; the old android-14 fallback (34)
 # died here with a usage dump.  Refuse early, naming the road out.
-if ! "$BT/zipalign" 2>&1 | grep -q -- '-P'; then
+# zipalign with no arguments prints its usage and exits 1; under
+# `set -o pipefail' that exit poisons the pipeline and the check reads
+# "no -P" even when the usage lists -P.  Let grep alone decide: swallow
+# zipalign's usage exit so the pipeline carries grep's verdict.
+if ! { "$BT/zipalign" 2>&1 || true; } | grep -q -- '-P'; then
   echo "ERROR: $BT/zipalign knows no -P (build-tools < 35)." >&2
   echo "Point YEAH_MOBILE_BUILD_TOOLS at build-tools 35.0.0+ or run inside 'nix develop'." >&2
   exit 1
