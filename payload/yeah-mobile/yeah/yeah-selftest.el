@@ -1,0 +1,398 @@
+;;; yeah-selftest.el --- on-device feature probes of Yeah Mobile -*- lexical-binding: t; -*-
+;;
+;; Copyright (C) 2026  Petr Kosov
+;;
+;; This file is part of Yeah.
+
+;;; Commentary:
+;;
+;; The doctor answers "can Yeah run"; this module answers "do the
+;; features of the last week actually work on this phone".  Each probe
+;; exercises the Elisp road of one recent, significant feature and
+;; reports pass / fail / unknown, or names a manual checkpoint the
+;; finger must confirm.  The whole report is copyable with one tap so
+;; the person can paste it into the chat and the road can be finished
+;; from the evidence (the owner request of 2026-12-29).
+;;
+;; Honest limit: a probe proves the Elisp road, not the glass.  A tap,
+;; a fling, a vibration are named as manual checkpoints, never faked
+;; green.  The font diagnostic names every gate of the icon policy so a
+;; phone that draws no icon says which gate refused.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'subr-x)
+(require 'yeah-faces)
+(require 'yeah-layout)
+(require 'yeah-touch)
+
+;; The probes read modules that load at runtime on the phone; declare
+;; them so the byte-compiler knows they are not free.
+(defvar yeah-session-list--root)
+(declare-function yeah-session-list-mode "yeah-session-list" ())
+(declare-function yeah-session-list--populate "yeah-session-list" (sessions))
+(declare-function yeah-look--state-props "yeah-look" (state pending))
+(declare-function yeah-version-file "yeah-version" (path))
+
+(defgroup yeah-selftest nil
+  "On-device feature probes of Yeah Mobile."
+  :group 'yeah)
+
+;;;; The font diagnostic
+
+(defun yeah-selftest--font-report ()
+  "Return the Nerd Font readiness diagnostic as text.
+The journal/menu icons ride the bundled decoration family only when
+the display carries it by name (`yeah-faces--android-font-ready-p');
+this report names every gate so a phone that draws no icon says which
+one refused (the owner walk of 2026-12-29)."
+  (let* ((fam yeah-faces--icon-font-family)
+         (home (and (boundp 'yeah-mobile-home) yeah-mobile-home))
+         (p (lambda (fn &rest a) (ignore-errors (apply fn a))))
+         (rows
+          (list
+           (cons "android feature" (featurep 'android))
+           (cons "yeah-icons" (and (boundp 'yeah-icons) yeah-icons))
+           (cons "graphic-display" (display-graphic-p))
+           (cons "multi-font" (display-multi-font-p))
+           (cons "android-build-p" (funcall p #'yeah-faces--android-build-p))
+           (cons "family in font-family-list"
+                 (and (member fam (font-family-list)) t))
+           (cons "available-p" (funcall p #'yeah-faces--available-p fam))
+           (cons "android-font-ready-p"
+                 (funcall p #'yeah-faces--android-font-ready-p))
+           (cons "nerd-icons loadable" (and (require 'nerd-icons nil t) t))
+           (cons "codicon fn bound" (fboundp 'nerd-icons-codicon))
+           (cons "tool icon glyph"
+                 (funcall p #'yeah-faces-icon 'tool 'yeah-faces-tool-name))
+           (cons "char-displayable-p codicon"
+                 (ignore-errors (char-displayable-p #xeab2)))
+           (cons "NFM.ttf in home/fonts"
+                 (and home (file-exists-p
+                            (expand-file-name "fonts/NFM.ttf" home))))
+           (cons "agent version"
+                 (and home (funcall p #'yeah-version-file
+                                    (expand-file-name "lib/yeah/version.el"
+                                                      home)))))))
+    (concat
+     (propertize "Yeah font diagnostic\n\n" 'face 'yeah-faces-user-heading)
+     (mapconcat (lambda (r) (format "%-26s %S\n" (car r) (cdr r))) rows "")
+     "\nfont-family-list:\n"
+     (format "%S\n" (font-family-list)))))
+
+;;;; The probes
+
+(defun yeah-selftest--pass (detail) (list :status 'pass :detail detail))
+(defun yeah-selftest--fail (detail) (list :status 'fail :detail detail))
+(defun yeah-selftest--unknown (detail) (list :status 'unknown :detail detail))
+(defun yeah-selftest--manual (detail) (list :status 'manual :detail detail))
+
+(defun yeah-selftest--probe-menu-window ()
+  "The menu opens below the origin and never replaces it."
+  (let* ((origin (get-buffer-create "*scratch*"))
+         (ow (selected-window)))
+    (set-window-buffer ow origin)
+    (unwind-protect
+        (progn
+          (yeah-touch--command-menu-open
+           "Меню" '(("Тест" . (("Проба" . ignore)))) origin)
+          (let ((menu (get-buffer "*Yeah меню*")))
+            (cond
+             ((not (buffer-live-p menu))
+              (yeah-selftest--fail "menu buffer was not created"))
+             ((not (eq (window-buffer ow) origin))
+              (yeah-selftest--fail "menu replaced the origin window"))
+             ((let ((mw (get-buffer-window menu)))
+                (and (window-live-p mw)
+                     (eq (window-parameter mw 'window-side) 'bottom)
+                     (not (eq mw ow))))
+              (yeah-selftest--pass "menu is a bottom side window; origin kept"))
+             (t (yeah-selftest--fail "menu is not a bottom side window")))))
+      (yeah-touch--menu-close)
+      (when (get-buffer "*Yeah меню*") (kill-buffer "*Yeah меню*")))))
+
+(defun yeah-selftest--probe-menu-cross ()
+  "The menu header carries one cross bound to the window close."
+  (yeah-touch--command-menu-open
+   "Меню" '(("Тест" . (("Проба" . ignore)))) nil)
+  (unwind-protect
+      (let* ((menu (get-buffer "*Yeah меню*"))
+             (hs (with-current-buffer menu
+                   (if (listp header-line-format)
+                       (apply #'concat
+                              (mapcar (lambda (p) (if (stringp p) p ""))
+                                      header-line-format))
+                     header-line-format)))
+             (text (substring-no-properties hs))
+             (bound nil) (i 0))
+        (while (< i (length hs))
+          (let ((km (get-text-property i 'keymap hs)))
+            (when (and km (keymapp km)
+                       (eq (lookup-key km [header-line mouse-1])
+                           #'yeah-touch--menu-close))
+              (setq bound t)))
+          (setq i (1+ i)))
+        (cond
+         ((string-match-p "Закрыть" text)
+          (yeah-selftest--fail "header carries the word Закрыть"))
+         ((not bound)
+          (yeah-selftest--fail "cross is not bound to the menu close"))
+         (t (yeah-selftest--pass "one cross, bound to the window close"))))
+    (yeah-touch--menu-close)
+    (when (get-buffer "*Yeah меню*") (kill-buffer "*Yeah меню*"))))
+
+(defun yeah-selftest--probe-session-list ()
+  "The session list creates a session from a body button, not a header plus."
+  (require 'yeah-session-list nil t)
+  (if (not (fboundp 'yeah-session-list--populate))
+      (yeah-selftest--unknown "session list is not loaded")
+    (let ((buf (get-buffer-create "*selftest-sessions*"))
+          (result nil))
+      (with-current-buffer buf
+        (yeah-session-list-mode)
+        (setq yeah-session-list--root "/tmp")
+        (yeah-session-list--populate
+         (list (list :id "s" :title "T" :status 'completed :mtime nil)))
+        (let ((body (buffer-substring-no-properties (point-min) (point-max)))
+              (header (if (listp header-line-format)
+                          (mapconcat (lambda (p) (if (stringp p) p ""))
+                                     header-line-format "")
+                        header-line-format)))
+          (setq result
+                (cond
+                 ((not (string-match-p "Новая сессия" body))
+                  (yeah-selftest--fail "body misses the Новая сессия button"))
+                 ((string-match-p "Новая" header)
+                  (yeah-selftest--fail "header still carries the new button"))
+                 (t (yeah-selftest--pass
+                     "new-session is a body button; header refresh+cross"))))))
+      (kill-buffer buf)
+      result)))
+
+(defun yeah-selftest--probe-toolbar ()
+  "The bar carries Логи, Назад and Вперёд."
+  (let ((map (yeah-touch--build-tool-bar-map)))
+    (if (and (lookup-key map [logs])
+             (lookup-key map [back])
+             (lookup-key map [forward]))
+        (yeah-selftest--pass "bar carries Логи, Назад, Вперёд")
+      (yeah-selftest--fail "bar misses one of Логи/Назад/Вперёд"))))
+
+(defun yeah-selftest--probe-logs ()
+  "The logs button opens three views: Сообщения, Ошибки, Предупреждения."
+  (require 'yeah-logs nil t)
+  (if (and (boundp 'yeah-logs--kinds)
+           (= 3 (length yeah-logs--kinds))
+           (fboundp 'yeah-logs-show))
+      (yeah-selftest--pass "Сообщения, Ошибки, Предупреждения")
+    (yeah-selftest--fail "the three logs views are missing")))
+
+(defun yeah-selftest--probe-scroll-hints ()
+  "The hint set names the finger's scroll command; no ghost function."
+  (require 'yeah-scroll nil t)
+  (cond
+   ((not (boundp 'yeah-scroll-hints--scroll-commands))
+    (yeah-selftest--unknown "scroll hints are not loaded"))
+   ((and (memq 'touch-screen-scroll yeah-scroll-hints--scroll-commands)
+         (not (fboundp 'set-frame-buffer)))
+    (yeah-selftest--pass "finger scroll named; no ghost set-frame-buffer"))
+   (t (yeah-selftest--fail "hint set misses touch-screen-scroll"))))
+
+(defun yeah-selftest--probe-composer ()
+  "The composer's Send is a real button inside the field."
+  (require 'yeah-compose nil t)
+  (let ((send (and (fboundp 'yeah-compose--send-button)
+                   (yeah-compose--send-button))))
+    (if (and (stringp send) (string-match-p "Отправить" send))
+        (yeah-selftest--pass "Send is a button in the field")
+      (yeah-selftest--fail "composer Send button is missing"))))
+
+(defun yeah-selftest--probe-approval-tap ()
+  "The dressed approval state keeps its tap road off index zero."
+  (require 'yeah-look nil t)
+  (if (not (fboundp 'yeah-look--state-props))
+      (yeah-selftest--unknown "the dressed mode line is not loaded")
+    (let ((props (ignore-errors (yeah-look--state-props 'awaiting-approval 1))))
+      (cond
+       ((null props)
+        (yeah-selftest--unknown "no live run to read the state from"))
+       ((plist-get props 'keymap)
+        (yeah-selftest--pass "approval state keeps its tap road"))
+       (t (yeah-selftest--fail "approval state lost its keymap"))))))
+
+(defun yeah-selftest--probe-icons ()
+  "The decoration font is registered so the journal icons draw."
+  (let ((ready (ignore-errors (yeah-faces--android-font-ready-p))))
+    (cond
+     ((not (featurep 'android))
+      (yeah-selftest--unknown "not an Android build"))
+     (ready (yeah-selftest--pass "decoration font registered; icons draw"))
+     (t (yeah-selftest--fail
+         "font NOT in font-family-list; open «Шрифт» for the gates")))))
+
+(defun yeah-selftest--probe-agents ()
+  "The delegate presets ride the payload."
+  (require 'yeah-agent nil t)
+  (let ((dirs (and (boundp 'yeah-agent-directories) yeah-agent-directories)))
+    (if (and dirs (cl-some (lambda (d)
+                             (file-directory-p (expand-file-name d)))
+                           dirs))
+        (yeah-selftest--pass "agent preset directories present")
+      (yeah-selftest--unknown "no agent preset directory found"))))
+
+(defvar yeah-selftest--probes
+  '(("Меню: нижнее окно, не заменяет экран" . yeah-selftest--probe-menu-window)
+    ("Меню: один крестик, без «Закрыть»" . yeah-selftest--probe-menu-cross)
+    ("Список сессий: «Новая сессия» в теле" . yeah-selftest--probe-session-list)
+    ("Тулбар: Логи, Назад, Вперёд" . yeah-selftest--probe-toolbar)
+    ("Логи: три вида" . yeah-selftest--probe-logs)
+    ("Scroll hints: команда пальца" . yeah-selftest--probe-scroll-hints)
+    ("Composer: Send в поле" . yeah-selftest--probe-composer)
+    ("Approval: тап из слова" . yeah-selftest--probe-approval-tap)
+    ("Иконки: готовность шрифта" . yeah-selftest--probe-icons)
+    ("Delegate: пресеты агентов" . yeah-selftest--probe-agents))
+  "The auto probes: a name and the function that answers for it.")
+
+(defvar yeah-selftest--manual
+  '(("Раскладка C-\\ и кириллица"
+     . "Набери русский текст в композере: первые буквы не должны быть мёртвыми.")
+    ("Плавность fling"
+     . "Сделай длинный свайп по журналу: окно должно скроллиться, без ошибки.")
+    ("Сайдбар: без вибрации"
+     . "Открой список сессий и подвигай пальцем: телефон не должен жужжать."))
+  "Manual checkpoints the finger confirms; never faked green.")
+
+(defun yeah-selftest--run (fn)
+  "Run probe FN, turning any error into a fail with its message."
+  (condition-case err
+      (funcall fn)
+    (error (yeah-selftest--fail
+            (format "error: %s" (error-message-string err))))))
+
+(defun yeah-selftest--status-word (status)
+  (pcase status
+    ('pass "OK  ")
+    ('fail "FAIL")
+    ('unknown "?   ")
+    ('manual "РУЧН")
+    (_ "?   ")))
+
+(defun yeah-selftest--report ()
+  "Run every probe and return the copyable report text."
+  (let ((results (mapcar (lambda (p)
+                           (cons (car p) (yeah-selftest--run (cdr p))))
+                         yeah-selftest--probes))
+        (pass 0) (fail 0))
+    (dolist (r results)
+      (pcase (plist-get (cdr r) :status)
+        ('pass (setq pass (1+ pass)))
+        ('fail (setq fail (1+ fail)))))
+    (concat
+     (propertize "Yeah self-test\n" 'face 'yeah-faces-user-heading)
+     (format "%s · Emacs %s\n"
+             (format-time-string "%Y-%m-%d %H:%M") emacs-version)
+     (format "auto: %d OK, %d FAIL из %d\n\n"
+             pass fail (length results))
+     (mapconcat
+      (lambda (r)
+        (format "[%s] %s\n    %s\n"
+                (yeah-selftest--status-word (plist-get (cdr r) :status))
+                (car r) (plist-get (cdr r) :detail)))
+      results "\n")
+     "\nРучные проверки:\n"
+     (mapconcat (lambda (m) (format "[РУЧН] %s\n    %s\n" (car m) (cdr m)))
+                yeah-selftest--manual "\n")
+     "\nНажми «Копировать» и пришли отчёт в чат.\n")))
+
+;;;; The screens
+
+(defvar-local yeah-selftest--origin nil
+  "The buffer a self-test screen was opened over.")
+
+(defun yeah-selftest--render (buffer title refresh insert-fn)
+  "Render BUFFER as a read-only screen titled TITLE.
+INSERT-FN returns the report text; it runs isolated from the screen's
+window and buffer so the probes' window traffic cannot disturb the
+screen.  REFRESH re-runs it; a cross returns to the origin."
+  (let ((text (save-window-excursion
+                (save-current-buffer (funcall insert-fn)))))
+    (with-current-buffer buffer
+      (special-mode)
+      (yeah-faces-adopt)
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert text))
+      (setq-local header-line-format
+                  (concat
+                   (propertize title 'face 'mode-line-emphasis)
+                   (yeah-touch--header-button "Обновить" refresh)
+                   (yeah-touch--header-button "Копировать" #'yeah-selftest-copy)
+                   (yeah-touch--close-button #'yeah-selftest-close nil 5)))
+      (goto-char (point-min))))
+  (yeah-layout-show buffer t)
+  buffer)
+
+(defun yeah-selftest-copy ()
+  "Copy the current self-test report to the kill ring for the chat."
+  (interactive)
+  (kill-new (buffer-string))
+  (message "Отчёт скопирован — вставь его в чат"))
+
+(defun yeah-selftest-close ()
+  "Return from a self-test screen to the screen that opened it."
+  (interactive)
+  (let ((origin yeah-selftest--origin)
+        (self (current-buffer)))
+    (if (and (buffer-live-p origin) (not (eq origin self)))
+        (progn (yeah-layout-show origin t) (kill-buffer self))
+      (bury-buffer))))
+
+(defun yeah-selftest-refresh ()
+  "Re-run the probes in the current self-test buffer."
+  (interactive)
+  (let ((text (save-window-excursion
+                (save-current-buffer (yeah-selftest--report)))))
+    (let ((inhibit-read-only t))
+      (erase-buffer)
+      (insert text)
+      (goto-char (point-min))))
+  (message "Тесты обновлены"))
+
+;;;###autoload
+(defun yeah-selftest-run ()
+  "Run the on-device feature probes and show the copyable report."
+  (interactive)
+  (let* ((buffer (get-buffer-create "*Yeah тесты*"))
+         (origin (unless (equal (buffer-name (current-buffer)) "*Yeah тесты*")
+                   (current-buffer))))
+    (with-current-buffer buffer
+      (setq-local yeah-selftest--origin origin))
+    (yeah-selftest--render buffer "Тесты" #'yeah-selftest-refresh
+                         #'yeah-selftest--report)))
+
+(defun yeah-selftest-font-refresh ()
+  "Recompute the font diagnostic in the current buffer."
+  (interactive)
+  (let ((text (save-window-excursion
+                (save-current-buffer (yeah-selftest--font-report)))))
+    (let ((inhibit-read-only t))
+      (erase-buffer)
+      (insert text)
+      (goto-char (point-min))))
+  (message "Диагностика шрифта обновлена"))
+
+;;;###autoload
+(defun yeah-selftest-font ()
+  "Open the Nerd Font readiness diagnostic as a tappable screen."
+  (interactive)
+  (let* ((buffer (get-buffer-create "*Yeah шрифт*"))
+         (origin (unless (equal (buffer-name (current-buffer)) "*Yeah шрифт*")
+                   (current-buffer))))
+    (with-current-buffer buffer
+      (setq-local yeah-selftest--origin origin))
+    (yeah-selftest--render buffer "Шрифт" #'yeah-selftest-font-refresh
+                         #'yeah-selftest--font-report)))
+
+(provide 'yeah-selftest)
+;;; yeah-selftest.el ends here
