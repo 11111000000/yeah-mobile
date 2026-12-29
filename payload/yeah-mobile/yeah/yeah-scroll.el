@@ -45,6 +45,21 @@
 ;; and the mode line); a window that died mid-scroll falls back to
 ;; the frame.
 ;;
+;; The frame is the arrow picture and nothing else: Emacs inflates a
+;; child frame to the window-safe minimum (10 columns by 4 lines,
+;; 82x70 px on the walk of 2026-12-29) unless the frame names its
+;; own `min-width'/`min-height', and that box covered four lines of
+;; the journal, swallowed the taps beside the arrow and blinked the
+;; hints (the owner's walk of 2026-12-29).  The hint buffer carries
+;; no mode line, header line or truncation, the frame borders are
+;; zero, and the frame is resized to the measured pixel box of the
+;; arrow text before it is mapped.  `no-focus-on-map' and
+;; `no-accept-focus' keep the child from taking the focus on Android:
+;; the port calls `view.requestFocus' on a mapped child frame, the
+;; selected frame moves to the hint, and the next command reads the
+;; journal as left and hides the arrows -- the flicker that repeated
+;; on every scroll after the first reveal.
+;;
 ;; The hints belong to the journal first: `yeah-scroll-hints-modes'
 ;; names the major modes whose windows carry them, and the journal
 ;; is the only one until the owner says otherwise.
@@ -199,12 +214,16 @@ the live symbol costs one hash lookup, not a mode walk.")
 (defvar yeah-scroll-hints--up-map
   (let ((map (make-sparse-keymap)))
     (define-key map [mouse-1] #'yeah-scroll-hints--click-up)
+    ;; A link under the pointer is translated to mouse-2; the arrow
+    ;; is one picture, so both tap roads answer the same jump.
+    (define-key map [mouse-2] #'yeah-scroll-hints--click-up)
     map)
   "The keymap of the arrow up.")
 
 (defvar yeah-scroll-hints--down-map
   (let ((map (make-sparse-keymap)))
     (define-key map [mouse-1] #'yeah-scroll-hints--click-down)
+    (define-key map [mouse-2] #'yeah-scroll-hints--click-down)
     map)
   "The keymap of the arrow down.")
 
@@ -251,13 +270,17 @@ keeps its site here."
   (let* ((name (concat " *yeah-scroll-hint-" (symbol-name which) "*"))
          (buffer (get-buffer name)))
     (unless (buffer-live-p buffer)
-      (setq buffer (get-buffer-create name))
-      (with-current-buffer buffer
-        (setq mode-line-format nil
-              header-line-format nil
-              cursor-type nil)))
+      (setq buffer (get-buffer-create name)))
     (let ((inhibit-read-only t))
       (with-current-buffer buffer
+        ;; The buffer is the picture: no mode line, no header line, no
+        ;; cursor and no truncation.  Asserted on every call, because a
+        ;; buffer that outlived an older build must not keep the mode
+        ;; line it was born with (the owner's walk of 2026-12-29).
+        (setq mode-line-format nil
+              header-line-format nil
+              cursor-type nil
+              truncate-lines t)
         (erase-buffer)
         (insert (propertize
                  (if (eq which 'up) "  ↑  " "  ↓  ")
@@ -281,20 +304,33 @@ the port and took the hints off on a name."
                      (yeah-scroll-hints--buffer which)))
 
 (defun yeah-scroll-hints--frame-parameters ()
-  "The frame alist of a hint: a bare child of the parent frame."
+  "The frame alist of a hint: a bare child the size of the arrow.
+`min-width' and `min-height' are 1 so Emacs does not stretch the
+child to the window-safe 10x4 minimum, the borders are zero so no
+band stands between the picture and the frame edge, and the focus
+parameters keep the child from stealing the selection when Android
+maps it.  The size itself comes from `yeah-scroll-hints--fit' once
+the arrow text is in the buffer."
   `((parent-frame . ,yeah-scroll-hints--parent)
     (minibuffer . nil)
     (undecorated . t)
     (skip-taskbar . t)
     (border-width . 0)
+    (child-frame-border-width . 0)
+    (internal-border-width . 0)
     (line-spacing . 0)
     (menu-bar-lines . 0)
     (tool-bar-lines . 0)
+    (tab-bar-lines . 0)
     (vertical-scroll-bars . nil)
     (left-fringe . 0)
     (right-fringe . 0)
-    (width . 6)
+    (min-width . 1)
+    (min-height . 1)
+    (width . 1)
     (height . 1)
+    (no-focus-on-map . t)
+    (no-accept-focus . t)
     (no-other-frame . t)
     (visibility . nil)))
 
@@ -334,6 +370,30 @@ frame."
          (pos (yeah-scroll-hints--position edges cw ch inset at-bottom)))
     (set-frame-position frame (car pos) (cdr pos))))
 
+(defun yeah-scroll-hints--fit (frame)
+  "Resize FRAME to the exact pixel box of its arrow text.
+The frame is the picture and nothing else: the text pixel size
+comes from `window-text-pixel-size', measured with no X limit so a
+truncated line is not mistaken for a narrow arrow, and the frame is
+resized pixelwise before it is mapped.  The bounds are `let'-bound,
+not set globally: exact pixels belong to this child frame, not to
+the person's frames.  When the frame already stands at the exact
+box the resize is skipped -- a visible child waits for a configure
+event on Android, and a reveal that changed nothing has no reason
+to pay for one."
+  (let* ((root (frame-root-window frame))
+         (buffer (window-buffer root)))
+    (when (buffer-live-p buffer)
+      (let* ((size (with-current-buffer buffer
+                     (window-text-pixel-size root (point-min) (point-max)
+                                             t nil nil nil)))
+             (width (max 1 (car size)))
+             (height (max 1 (cdr size))))
+        (unless (and (= (frame-text-width frame) width)
+                     (= (frame-text-height frame) height))
+          (let ((frame-resize-pixelwise t))
+            (set-frame-size frame width height t)))))))
+
 (defun yeah-scroll-hints--ensure (which)
   "Show the arrow WHICH (`up' or `down'); return the frame or nil."
   (let* ((slot (if (eq which 'up) 'up 'down))
@@ -369,6 +429,7 @@ frame."
          (yeah-scroll-hints-mode -1)
          (setq frame nil)))
       (when (frame-live-p frame)
+        (yeah-scroll-hints--fit frame)
         (yeah-scroll-hints--place frame (eq slot 'down))
         (make-frame-visible frame)))
     frame))
@@ -445,7 +506,12 @@ allocates nothing; a gesture builds exactly one."
   (if (and (memq this-command yeah-scroll-hints--scroll-commands)
            (display-graphic-p)
            (frame-live-p (selected-frame))
-           (yeah-scroll-hints--journal-p (selected-window)))
+           ;; A scroll that began on the arrow itself is still a
+           ;; scroll: the small picture is the only part of the journal
+           ;; it covers, and the arrows must not stand while the
+           ;; finger moves over them (the walk of 2026-12-29).
+           (or (yeah-scroll-hints--journal-p (selected-window))
+               (yeah-scroll-hints--hint-window-p (selected-window))))
       (yeah-scroll-hints--scroll)
     ;; A command that is not a scroll no longer takes the arrows away
     ;; while the person stays in the journal window they scrolled in:
@@ -460,10 +526,21 @@ allocates nothing; a gesture builds exactly one."
 The arrows hang at rest while the person reads the journal they
 scrolled in; a command that leaves that window -- another buffer,
 another window -- takes them away, but a command that stays (a tap,
-a touch event, a keystroke in the same buffer) leaves them standing."
+a touch event, a keystroke in the same buffer) leaves them standing.
+The hint child frame counts as still here: a port that focused it on
+map selects the arrow window, and that is not the person leaving the
+journal."
   (and (window-live-p yeah-scroll-hints--window)
-       (eq yeah-scroll-hints--window (selected-window))
+       (let ((selected (selected-window)))
+         (or (eq selected yeah-scroll-hints--window)
+             (yeah-scroll-hints--hint-window-p selected)))
        (yeah-scroll-hints--journal-p yeah-scroll-hints--window)))
+
+(defun yeah-scroll-hints--hint-window-p (window)
+  "Non-nil when WINDOW is the root window of a hint child frame."
+  (and (window-live-p window)
+       (memq (window-frame window)
+             (list yeah-scroll-hints--up yeah-scroll-hints--down))))
 
 (defun yeah-scroll-hints--finger-down-p ()
   "Non-nil while a touch tool stands on the glass: the gesture is live.
@@ -483,8 +560,12 @@ the arrows stand hidden -- which is most of a gesture."
     (setq yeah-scroll-hints--shown nil)
     (yeah-scroll-hints--dismiss 'up)
     (yeah-scroll-hints--dismiss 'down))
-  (setq yeah-scroll-hints--parent (selected-frame)
-        yeah-scroll-hints--window (selected-window))
+  ;; A scroll that started on the arrow runs in the hint child frame;
+  ;; that window is not the journal, so the stored window stays the
+  ;; one the person scrolled before the arrows rose.
+  (when (yeah-scroll-hints--journal-p (selected-window))
+    (setq yeah-scroll-hints--parent (selected-frame)
+          yeah-scroll-hints--window (selected-window)))
   (yeah-scroll-hints--arm-timer))
 
 (defun yeah-scroll-hints--reveal ()

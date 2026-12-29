@@ -1216,6 +1216,32 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-scroll-hint-frame-is-the-arrow",
+      "text": "The scroll-hint child frame is exactly the pixel box of its arrow and nothing else: the window-safe 10x4 frame minimum is waived through the frame's own min-width/min-height, the buffer carries no mode line, header line or truncation, the frame has no border and is resized pixelwise to the measured text box before it is mapped, and the child never takes the focus (no-focus-on-map, no-accept-focus), so an Android map does not move the selection to the hint. The walk of 2026-12-29: a 6x1 request became an 82x70 frame that covered four lines, stole the focus and flickered.",
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-scroll.el",
+        "scripts/check-scroll-hint-frame.el"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-scroll-hint-frame.el"
+        }
+      ],
+      "falsifier": "the frame parameters do not waive the window-safe minimum, the hint buffer keeps a mode line or truncates the arrow, the fit misses the text box or the reveal maps before the fit, the child takes focus on map, a hint child frame selected reads as leaving the journal, or a tap road is unbound",
+      "register": "fact",
+      "control": "sed -i '/(min-width . 1)/d' payload/yeah-mobile/yeah/yeah-scroll.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }
