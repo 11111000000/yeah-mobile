@@ -12,7 +12,7 @@ PAYLOAD="$HERE/payload/yeah-mobile"
 # $HOME paths are the last resort of a bare shell.  Before this order
 # `nix develop -c' pinned nothing: the build used whatever sat in
 # $HOME/android-toolchain regardless of the flake.
-BT="${YEAH_MOBILE_BUILD_TOOLS:-${SDK_BUILD_TOOLS:-$HOME/android-toolchain/android-14}}"
+BT="${YEAH_MOBILE_BUILD_TOOLS:-${SDK_BUILD_TOOLS:-$HOME/android-toolchain/android-15}}"
 NDK="${YEAH_MOBILE_NDK:-${ANDROID_NDK:-$HOME/android-toolchain/android-ndk-r27c}}"
 JAR="${YEAH_MOBILE_JAR:-${ANDROID_JAR:-$HOME/android-toolchain/android-36/android.jar}}"
 CC="${YEAH_MOBILE_CC:-${ANDROID_CC:-$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android22-clang}}"
@@ -302,6 +302,13 @@ zip -qr "$OUT/yeah-mobile-$VER-arm64.apk" . -x resources.arsc -x assets/director
 # 16 KB-page devices (Android 15+); the 4 keeps resources.arsc at its
 # stock alignment.  The libs ride compressed today (extractNativeLibs
 # = true), so -P guards the road to extractNativeLibs=false.
+# -P exists only in build-tools 35+; the old android-14 fallback (34)
+# died here with a usage dump.  Refuse early, naming the road out.
+if ! "$BT/zipalign" 2>&1 | grep -q -- '-P'; then
+  echo "ERROR: $BT/zipalign knows no -P (build-tools < 35)." >&2
+  echo "Point YEAH_MOBILE_BUILD_TOOLS at build-tools 35.0.0+ or run inside 'nix develop'." >&2
+  exit 1
+fi
 "$BT/zipalign" -f -P 16 4 "$OUT/yeah-mobile-$VER-arm64.apk" "$OUT/aligned.apk"
 "$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass "pass:$KEYPASS" --out "$OUT/yeah-mobile-$VER-arm64.apk" "$OUT/aligned.apk" >/dev/null
 "$BT/apksigner" verify "$OUT/yeah-mobile-$VER-arm64.apk" >/dev/null
