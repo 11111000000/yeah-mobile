@@ -96,10 +96,45 @@
             (error "a foreign window rides the strip: %S" strip))))
       (with-temp-buffer
         (yeah-sidebar-mode)
-        (let ((header (format "%s" header-line-format)))
-          (unless (and (string-match-p "Закрыть" header)
-                       (string-match-p "Обновить" header))
+        ;; The header of the sidebar: the refresh word and the cross
+        ;; of every touch screen (the owner's law of 2026-12-29 — a
+        ;; window that closes with the word Закрыть where every other
+        ;; window closes with a cross is a different act in the same
+        ;; place).  The plain text is what the eye reads, so the
+        ;; properties — the help-echo among them — are stripped.
+        (let ((header (mapconcat (lambda (part)
+                                   (if (stringp part) part ""))
+                                 (if (listp header-line-format)
+                                     header-line-format
+                                   (list header-line-format))
+                                 "")))
+          (unless (and (string-match-p "Обновить" header)
+                       (or (string-match-p "×" header)
+                           (string-match-p "✕" header))
+                       (not (string-match-p "Закрыть" header)))
             (error "the sidebar header misses its buttons: %S" header))))
+      ;; The pointer follower runs in an idle timer and asks
+      ;; `window-list' for the windows of the frame the pointer
+      ;; stands on.  `window-list' takes (FRAME MINIBUF WINDOW): the
+      ;; phone error of 2026-12-29 — «Error running timer:
+      ;; (wrong-type-argument windowp #<frame *Yeah: files* ...>)»,
+      ;; ringing on every idle tick while a person read any screen —
+      ;; came from the frame riding the third slot.  A batch with no
+      ;; pointer never reached the call, so the stub hands the
+      ;; follower a pointer that stands on the frame, and the leg
+      ;; runs the road the phone runs.
+      (let ((buffer (get-buffer-create "*Yeah Sidebar follower*")))
+        (with-current-buffer buffer
+          (yeah-sidebar-mode)
+          (let ((inhibit-read-only t))
+            (insert "probe line\n"))
+          (cl-letf (((symbol-function 'mouse-pixel-position)
+                     (lambda () (cl-list* (selected-frame) 5 5))))
+            (yeah-sidebar--hover-follow))
+          (cl-letf (((symbol-function 'mouse-pixel-position)
+                     (lambda () (cl-list* (selected-frame) 100000 100000))))
+            (yeah-sidebar--hover-follow)))
+        (kill-buffer buffer))
       ;; The tap without an event: the phone log of 2026-12-28 saw
       ;; `must be bound to an event' where a person had pressed a
       ;; line -- an opened tap that opens nothing is the complaint of

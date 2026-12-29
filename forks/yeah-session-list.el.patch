@@ -149,10 +149,14 @@
      (tabulated-list-print t)
 +    ;; The tabulated header carries the columns; the verbs ride beside
 +    ;; them because the phone has no `g' and no `q' (the complaint of
-+    ;; 2026-12-28 asked *Yeah Sessions* for the same Обновить and
-+    ;; Закрыть the sidebar header already answers).  They re-attach
-+    ;; here -- `init-header' overwrote the line -- so a refresh does
-+    ;; not lose the buttons it just served.
++    ;; 2026-12-28 asked *Yeah Sessions* for the same verbs the sidebar
++    ;; header already answers).  They re-attach here -- `init-header'
++    ;; overwrote the line -- so a refresh does not lose the buttons it
++    ;; just served.  The owner's walk of 2026-12-29 set the shape: the
++    ;; first button creates a session (a person who came to the list
++    ;; may want none of the old ones), the refresh rides its registry
++    ;; icon, and the close is the cross of every touch screen at the
++    ;; right border -- always there, never the word Закрыть.
 +    (let ((base (if (listp header-line-format)
 +                    header-line-format
 +                  (list header-line-format))))
@@ -160,23 +164,47 @@
 +            (append base
 +                    (list "  "
 +                          (yeah-touch--header-button
++                           (yeah-touch--new-label)
++                           #'yeah-session-list-new-session)
++                          " "
++                          (yeah-touch--header-button
 +                           (concat (or (yeah-touch--verb-icon 'refresh) "")
 +                                   "Обновить")
 +                           #'yeah-session-list-refresh)
-+                          " "
-+                          (yeah-touch--header-button
-+                           (concat (or (yeah-touch--verb-icon 'close) "")
-+                                   "Закрыть")
-+                           #'yeah-session-list-close))
-+                    (when (and (buffer-live-p yeah-session-list--origin)
-+                               (not (eq yeah-session-list--origin
-+                                        (current-buffer))))
-+                      (list (yeah-touch--close-button
-+                             #'yeah-session-list-close nil 5))))))
++                          (yeah-touch--close-button
++                           #'yeah-session-list-close nil 5)))))
      (when (null sessions)
        (goto-char (point-max))
        (insert (propertize
-@@ -154,9 +259,28 @@
+@@ -149,14 +254,63 @@
+                        (file-truename yeah-session-list--root))
+                'face 'yeah-faces-metadata)))))
+ 
++(defun yeah-session-list-new-session ()
++  "Open a new Yeah session in the project of this list.
++The first button of the header (the request of 2026-12-29): the
++list of old journals is one question, and «start a new one» is the
++other.  The road is the sidebar's own — the profile question, then
++the composer of the fresh session — taken over the list buffer so
++a keyboard caller standing elsewhere still opens the project the
++list shows."
++  (interactive)
++  (if-let* ((buffer (get-buffer "*Yeah Sessions*")))
++      (with-current-buffer buffer
++        (unless yeah-session-list--root
++          (user-error "No Yeah project is under this session list"))
++        (require 'yeah-product nil t)
++        (if (fboundp 'yeah-product-open)
++            (yeah-product-open
++             yeah-session-list--root nil nil nil nil nil
++             (and (fboundp 'yeah-product--choose-profile)
++                  (yeah-product--choose-profile))
++             nil t)
++          (user-error "No session opener is available")))
++    (user-error "No session list is open")))
++
+ (defun yeah-session-list-refresh ()
+   "Re-read the session index of this list's project.
  The empty state promises `g refreshes'; this command is the promise
  kept."
    (interactive)
@@ -192,7 +220,13 @@
 +       (yeah-sessions-index yeah-session-list--root)))))
 +
 +(defun yeah-session-list-close ()
-+  "Return from the session list to the screen that opened it."
++  "Return from the session list to the screen that opened it.
++The cross of the header runs this: the origin comes back when the
++list was opened over a screen, the window goes away when the list
++owns a closable window of its own, and the buffer is buried when
++neither road leaves a screen — the cross always answers something
++(the owner's law of 2026-12-29: every window's header carries the
++cross, and the cross closes that window)."
 +  (interactive)
 +  (let ((origin yeah-session-list--origin)
 +        (self (current-buffer)))
@@ -201,14 +235,15 @@
 +        (progn
 +          (yeah-layout-show origin t)
 +          (kill-buffer self))
-+      ;; No origin to return to: the list was the screen, so it steps
-+      ;; aside -- `bury' shows the buffer the window held before, and
-+      ;; the Закрыть button always answers something on the phone.
-+      (bury-buffer))))
++      ;; No origin to return to: the list was the screen.  The cross
++      ;; deletes the window when that leaves a screen behind, and
++      ;; `bury' steps the buffer aside when the window must stay.
++      (or (yeah-touch--close-window (get-buffer-window self))
++          (bury-buffer)))))
  
  ;;;###autoload
  (defun yeah-session-list-open (root &optional on-open)
-@@ -166,7 +290,12 @@
+@@ -166,7 +320,12 @@
    (unless (stringp root)
      (signal 'user-error (list "yeah-session-list-open: ROOT must be a string")))
    (let* ((buffer (get-buffer-create "*Yeah Sessions*"))

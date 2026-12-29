@@ -184,8 +184,15 @@ creates nothing at all."
         (yeah-sidebar--hover-clear)
       ;; The window under the pixel, the text area only: a pointer
       ;; on the header line wears no row and claims no line.
+      ;; `window-list' takes (FRAME MINIBUF WINDOW): the third slot
+      ;; is a window, and a frame there is the phone error of
+      ;; 2026-12-29 — «Error running timer: (wrong-type-argument
+      ;; windowp #<frame *Yeah: files* ...>)» rang on every idle
+      ;; tick while a person read any screen.  The second slot is
+      ;; the minibuffer answer: any value that is neither nil nor t
+      ;; never includes it, which is exactly what the follower wants.
       (let ((window (cl-loop
-                      for candidate in (window-list frame 'no-minibuf frame)
+                      for candidate in (window-list frame 'no-minibuf)
                       when (eq (window-buffer candidate) (current-buffer))
                       when (let ((edges (window-absolute-pixel-edges candidate)))
                              (and (>= x (nth 0 edges)) (< x (nth 2 edges))
@@ -213,23 +220,39 @@ never arms it and creates nothing."
       (cancel-timer yeah-sidebar--hover-timer))
     (setq yeah-sidebar--hover-timer
           (run-with-idle-timer
-           yeah-sidebar-hover-interval t
-           (lambda ()
-             ;; One tick, two roads: the focus road moves the marker
-             ;; of the current session with the window the person
-             ;; selected (the complaint of 2026-12-28 kept the »
-             ;; behind), and the pointer road follows the stylus with
-             ;; the single hover overlay.  The follower watches the
-             ;; pointer and the selection, never a journal -- the
-             ;; no-poll promise of this file stands.
-             (if-let* ((buffer (get-buffer "*Yeah Sidebar*"))
-                       (window (get-buffer-window buffer)))
-                 (with-current-buffer buffer
-                   (yeah-sidebar--note-journal-current)
-                   (yeah-sidebar--hover-follow))
+          yeah-sidebar-hover-interval t
+          (lambda ()
+            ;; One tick, two roads: the focus road moves the marker
+            ;; of the current session with the window the person
+            ;; selected (the complaint of 2026-12-28 kept the »
+            ;; behind), and the pointer road follows the stylus with
+            ;; the single hover overlay.  The follower watches the
+            ;; pointer and the selection, never a journal -- the
+            ;; no-poll promise of this file stands.
+            ;;
+            ;; A repeating timer that signals rings the bell on every
+            ;; fire, and on the phone the bell is the vibrator: the
+            ;; `window-list' frame-as-window error of 2026-12-29 turned
+            ;; one bad tick into an endless buzz that outlived swiping
+            ;; the app away and stopped only at a force kill.  The tick
+            ;; is now guarded: any error disarms the follower instead
+            ;; of ringing, so a pointer peek that broke goes quiet
+            ;; rather than buzzing.
+            (condition-case err
+                (if-let* ((buffer (get-buffer "*Yeah Sidebar*"))
+                          (window (get-buffer-window buffer)))
+                    (with-current-buffer buffer
+                      (yeah-sidebar--note-journal-current)
+                      (yeah-sidebar--hover-follow))
+                  (when yeah-sidebar--hover-timer
+                    (cancel-timer yeah-sidebar--hover-timer)
+                    (setq yeah-sidebar--hover-timer nil)))
+              (error
                (when yeah-sidebar--hover-timer
-                 (cancel-timer yeah-sidebar--hover-timer)
-                 (setq yeah-sidebar--hover-timer nil))))))))
+                 (cancel-timer yeah-sidebar--hover-timer))
+               (setq yeah-sidebar--hover-timer nil)
+               (message "yeah-sidebar: the pointer follower stopped: %S"
+                        (error-message-string err)))))))))
 
 (defun yeah-sidebar--note-journal-current ()
   "Move the marker to the journal the person last selected.
@@ -558,14 +581,18 @@ profile question through the placement and opens the composer."
               (yeah-sidebar--header-button
                (concat (or (yeah-touch--verb-icon 'refresh) "") "Обновить")
                #'yeah-sidebar-refresh)
-              " "
-              (yeah-sidebar--header-button
-               (concat (or (yeah-touch--verb-icon 'close) "") "Закрыть")
-               #'yeah-sidebar-toggle)
               "  "
               (propertize "RET open · g · q"
                           'face 'shadow
-                          'help-echo "RET open · g refresh · q close")))
+                          'help-echo "RET open · g refresh · q close")
+              ;; The close is the cross of every touch screen, not a
+              ;; word (the owner's law of 2026-12-29, restated after
+              ;; the phone walk: every window's header carries the
+              ;; same `yeah-touch--close-button' mark, and a word
+              ;; where the other screens wear a cross reads as a
+              ;; different act).  The act is the sidebar's own: the
+              ;; cross takes the strip off the screen.
+              (yeah-touch--close-button #'yeah-sidebar-toggle)))
   (yeah-faces-adopt))
 
 (provide 'yeah-sidebar)
