@@ -108,7 +108,13 @@ def main():
         rewrite(apk, m, lambda i, d: (
             True, zipfile.ZIP_DEFLATED if i.filename == "resources.arsc" else None))
         rc, out = run_gate(m)
-        if rc != 0 and "resources.arsc" in out:
+        # The bite must come from the check under test, not from any
+        # refusal: a zip rewrite strips the APK Signing Block, so the
+        # signature checks refuse every rewritten APK, and a loose
+        # substring test would mask a disabled check (measured
+        # 2026-12-29: the sed control bit nothing while the gate still
+        # answered «every mutation refused»).
+        if rc != 0 and "FAIL: resources.arsc is compressed" in out:
             print("bite: compressed resources.arsc refused")
         else:
             print("FAIL: compressed resources.arsc not refused")
@@ -119,7 +125,7 @@ def main():
         rewrite(apk, m, lambda i, d: (
             not i.filename.startswith("lib/arm64-v8a/"), None))
         rc, out = run_gate(m)
-        if rc != 0 and "arm64-v8a" in out:
+        if rc != 0 and "FAIL: no lib/arm64-v8a" in out:
             print("bite: missing lib/arm64-v8a refused")
         else:
             print("FAIL: missing lib/arm64-v8a not refused")
@@ -127,7 +133,7 @@ def main():
 
         # 3. the APK as its own previous: versionCode cannot grow
         rc, out = run_gate(apk, "--previous-apk", str(apk))
-        if rc != 0 and "versionCode" in out:
+        if rc != 0 and "must exceed previous" in out:
             print("bite: same versionCode as previous refused")
         else:
             print("FAIL: same versionCode as previous not refused")
@@ -150,7 +156,7 @@ def main():
                   "cert_offset is out of step with the gate parser")
             failures += 1
         rc, out = run_gate(apk, "--previous-apk", str(m))
-        if rc != 0 and "certificate changed" in out:
+        if rc != 0 and "FAIL: signing certificate changed" in out:
             print("bite: a rotated signing certificate refused")
         else:
             print("FAIL: a rotated signing certificate not refused")
