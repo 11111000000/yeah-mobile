@@ -28,6 +28,7 @@
 
 (require 'cl-lib)
 (require 'subr-x)
+(require 'yeah-i18n)
 (require 'yeah-faces)
 (require 'yeah-layout)
 
@@ -44,14 +45,16 @@
   "Message, error and warning views of the phone."
   :group 'yeah)
 
-(defconst yeah-logs--kinds
-  '((messages :title "Сообщения" :buffer "*Yeah: messages*"
-              :intro "Журнал сообщений Emacs — последние записи *Messages*.")
-    (errors :title "Ошибки" :buffer "*Yeah: errors*"
-            :intro "Строки журнала, помеченные ошибкой или словом Error.")
-    (warnings :title "Предупреждения" :buffer "*Yeah: warnings*"
-              :intro "Строки журнала, помеченные предупреждением или словом Warning."))
-  "The three views the logs button opens: plist per kind.")
+(defun yeah-logs--kinds ()
+  "Return the three views the logs button opens: plist per kind.
+The titles and intros are literal keys of the catalog, translated
+at render time, never at load."
+  (list (list 'messages :title (yeah-tr "Messages") :buffer "*Yeah: messages*"
+              :intro (yeah-tr "The Emacs message log — the latest *Messages* entries."))
+        (list 'errors :title (yeah-tr "Errors") :buffer "*Yeah: errors*"
+              :intro (yeah-tr "Journal lines marked as an error or the word Error."))
+        (list 'warnings :title (yeah-tr "Warnings") :buffer "*Yeah: warnings*"
+              :intro (yeah-tr "Journal lines marked as a warning or the word Warning."))))
 
 (defconst yeah-logs--error-patterns
   '("^Error\\b" "\\berror:" "Wrong type argument" "Wrong value type"
@@ -137,7 +140,7 @@ entries the classifier names so."
 
 (defun yeah-logs--render (kind)
   "Fill the buffer of KIND with its entries and return the buffer."
-  (let* ((spec (cdr (assq kind yeah-logs--kinds)))
+  (let* ((spec (cdr (assq kind (yeah-logs--kinds))))
          (title (plist-get spec :title))
          (buffer-name (plist-get spec :buffer))
          (intro (plist-get spec :intro))
@@ -158,7 +161,7 @@ entries the classifier names so."
                                         (t 'default)))
                       "\n\n"))
           (insert (propertize
-                   (format "Пусто: %s в журнале не найдено.\n"
+                   (format (yeah-tr "Empty: no %s found in the journal.\n")
                            (downcase title))
                    'face 'yeah-faces-metadata)))
         (goto-char (point-min))
@@ -169,7 +172,7 @@ entries the classifier names so."
                       (yeah-touch--header-button
                        (concat (or (and (fboundp 'yeah-touch--verb-icon)
                                         (yeah-touch--verb-icon 'refresh)) "")
-                               "Обновить")
+                               (yeah-tr "Refresh"))
                        (lambda () (interactive) (yeah-logs-show kind))))
                     (when (fboundp 'yeah-touch--close-button)
                       (yeah-touch--close-button #'yeah-logs-close)))))
@@ -181,7 +184,7 @@ entries the classifier names so."
   (interactive
    (list (intern (completing-read "Logs view: " '("messages" "errors" "warnings")
                                   nil t))))
-  (unless (assq kind yeah-logs--kinds)
+  (unless (assq kind (yeah-logs--kinds))
     (user-error "yeah-logs: unknown view %S" kind))
   (let ((buffer (yeah-logs--render kind)))
     (yeah-layout-show buffer t)
@@ -225,10 +228,11 @@ and warnings are three answers of one question, not three buttons."
     (require 'yeah-touch nil t))
   (if (fboundp 'yeah-touch--command-menu-open)
       (yeah-touch--command-menu-open
-       "Логи"
-       '(("Журнал" . (("Сообщения" . yeah-logs-messages)
-                      ("Ошибки" . yeah-logs-errors)
-                      ("Предупреждения" . yeah-logs-warnings))))
+       (yeah-tr "Logs")
+       (list (cons (yeah-tr "Journal")
+                   (list (cons (yeah-tr "Messages") #'yeah-logs-messages)
+                         (cons (yeah-tr "Errors") #'yeah-logs-errors)
+                         (cons (yeah-tr "Warnings") #'yeah-logs-warnings))))
        nil)
     (yeah-logs-messages)))
 

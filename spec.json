@@ -1042,6 +1042,62 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-mobile-catalog-covers-the-payload-call-sites",
+      "text": "Every user-facing string of the mobile payload goes through yeah-tr with a literal English key, and the merged Russian catalog (the kernel data file plus yeah-i18n-ru-mobile) carries every key the payload names: the audit of the payload answers no missing entry, no format-letter mismatch, no dynamic key and no unreadable file, and names its call sites. The dead direction is scoped to the catalog this repository owns: a mobile entry no payload call site names is red; a kernel entry whose call site a fork dropped belongs to the parent's completeness claim. The language row of the settings screen persists yeah-language into settings.el and rebuilds the tool bar by the one proven order.",
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-i18n-ru-mobile.el",
+        "payload/yeah-mobile/yeah/yeah-settings.el",
+        "payload/yeah-mobile/yeah/yeah-touch.el",
+        "scripts/check-i18n-mobile-catalog.el"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-i18n-mobile-catalog.el"
+        }
+      ],
+      "falsifier": "a payload call site whose key the merged Russian catalog lacks, a mobile catalog entry no payload call site names, a translation whose format letters differ from its key, a non-literal key, or an audit report that names no call sites",
+      "register": "fact",
+      "control": "sed -i '/(\"Home\" . \"Домой\")/d' payload/yeah-mobile/yeah/yeah-i18n-ru-mobile.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-language-setting-switches-the-phone-surfaces",
+      "text": "With the default setting the splash, the settings screen and the menu of the phone render English and carry no Cyrillic; with yeah-language ru the same surfaces render their Russian labels; the language row of the settings persists the choice into settings.el and cycles back; and the product prompt of the phone names the configured answer language on both settings. The surfaces read the setting at render time, and the tool bar rebuilds by the one proven order when the row cycles.",
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-settings.el",
+        "payload/yeah-mobile/yeah/yeah-splash.el",
+        "payload/yeah-mobile/yeah/yeah-touch.el",
+        "scripts/check-i18n-language-flow.el"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l scripts/check-i18n-language-flow.el"
+        }
+      ],
+      "falsifier": "a surface that stays in the wrong language under a setting, a language row that does not persist or cycle, or a product prompt that does not name the configured language",
+      "register": "fact",
+      "control": "sed -i 's/(setq yeah-language next)/(ignore next)/' payload/yeah-mobile/yeah/yeah-settings.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }

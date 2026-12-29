@@ -44,7 +44,7 @@ cell carries the whole menu-item: (permission menu-item LABEL COMMAND)."
                (label (check-permission-toolbar--label cell))
                (command (check-permission-toolbar--command cell)))
           (unless (and (consp cell)
-                       (equal label "Разрешение")
+                       (equal label (yeah-tr "Permission"))
                        (eq command 'yeah-approval-ui-raise))
             (error "the bar misses the permission button: %S" cell))
           ;; the button stands first in the bar: the builder adds it
@@ -59,7 +59,7 @@ cell carries the whole menu-item: (permission menu-item LABEL COMMAND)."
           (let* ((map (yeah-touch--build-tool-bar-map))
                  (cell (check-permission-toolbar--cell map))
                  (label (check-permission-toolbar--label cell)))
-            (unless (equal label "Разрешение ·2")
+            (unless (equal label (yeah-tr "Permission ·%d" 2))
               (error "the label lost the count: %S" label))
             ;; more than one question opens the list the person picks
             ;; from; one question takes the view
@@ -107,7 +107,7 @@ cell carries the whole menu-item: (permission menu-item LABEL COMMAND)."
         (with-temp-buffer
           (setq major-mode 'yeah-journal-mode)
           (let ((strip (yeah-touch--header-strip)))
-            (unless (string-match-p "Разрешение ·2" strip)
+            (unless (string-match-p (yeah-tr "Permission ·%d" 2) strip)
               (error "the strip lost the count: %S" strip)))))
       ;; the answer buttons wear the touch stage the bar wears
       (yeah-touch--style-approval-buttons)

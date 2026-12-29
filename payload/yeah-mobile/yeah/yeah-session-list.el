@@ -13,6 +13,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'yeah-i18n)
 (require 'tabulated-list)
 (require 'yeah-faces)
 (require 'yeah-layout)
@@ -228,7 +229,7 @@ searched when the project holds no sessions yet."
     (save-excursion
       (goto-char (point-min))
       (yeah-touch--insert-button
-       "  Новая сессия  "
+       (yeah-tr "  New session  ")
        'face '(:inherit yeah-touch-button :height 1.2)
        'mouse-face 'highlight
        'action (lambda (_button) (yeah-session-list-new-session)))
@@ -250,7 +251,7 @@ searched when the project holds no sessions yet."
                     (list "  "
                           (yeah-touch--header-button
                            (concat (or (yeah-touch--verb-icon 'refresh) "")
-                                   "Обновить")
+                                   (yeah-tr "Refresh"))
                            #'yeah-session-list-refresh)
                           (yeah-touch--close-button
                            #'yeah-session-list-close nil 5)))))

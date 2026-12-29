@@ -1,14 +1,6 @@
 --- lib/yeah-doctor-ui.el
 +++ payload/yeah-mobile/yeah/yeah-doctor-ui.el
-@@ -12,7 +12,6 @@
- ;;; Code:
- 
- (require 'cl-lib)
--(require 'yeah-i18n)
- (require 'subr-x)
- (require 'yeah-faces)
- (require 'yeah-gptel)
-@@ -21,6 +20,8 @@
+@@ -21,6 +21,8 @@
  (require 'yeah-result)
  (require 'yeah-service)
  (require 'yeah-service-ui)
@@ -17,7 +9,7 @@
  
  (defgroup yeah-doctor-ui nil
    "The Yeah diagnostic interface."
-@@ -105,38 +106,38 @@
+@@ -105,38 +107,38 @@
      (cond
       ((not (and path current))
        (list :status :unavailable
@@ -66,7 +58,7 @@
  
  (defun yeah-doctor-ui--report ()
    "Return every diagnostic of the doctor as a list of plists.
-@@ -150,7 +151,7 @@
+@@ -150,7 +152,7 @@
             (if (yeah-doctor-ui--version-ok-p) :ok :action)
             (format "Emacs: %s" emacs-version)
             (and (not (yeah-doctor-ui--version-ok-p))
@@ -75,7 +67,7 @@
        (let ((gptel
               (condition-case err
                   (if (yeah-gptel-check-contract) :ok :action)
-@@ -158,93 +159,145 @@
+@@ -158,93 +160,145 @@
          (add "gptel"
               (if (eq gptel :ok) :ok :action)
               (if (eq gptel :ok)
@@ -193,7 +185,7 @@
 +                     (if nerd "available" "absent")
 +                     (if ready "ready" "not in font-family-list"))
 +             (and (featurep 'android) (not ready)
-+                  "Tap «Шрифт» in the header for the full readiness report")))
++                  (yeah-tr "Tap \"Font\" in the header for the full readiness report"))))
 +      (let* ((map (default-value 'tool-bar-map))
 +             (items 0))
 +        (when (keymapp map)
@@ -272,7 +264,7 @@
           "\n")))
      checks
      "\n")))
-@@ -259,16 +312,69 @@
+@@ -259,16 +313,69 @@
    (visual-line-mode 1)
    (yeah-faces-adopt))
  
@@ -294,7 +286,7 @@
 +  (unless (derived-mode-p 'yeah-doctor-ui-mode)
 +    (user-error "Not in the Yeah Doctor buffer"))
 +  (yeah-doctor-ui--render-buffer (current-buffer))
-+  (message "Диагностика обновлена"))
++  (message (yeah-tr "Diagnostics refreshed")))
 +
 +(defun yeah-doctor-ui-close ()
 +  "Return from the doctor report to the screen that opened it."
@@ -306,7 +298,7 @@
 +        (progn
 +          (yeah-layout-show origin t)
 +          (kill-buffer self))
-+      (message "Диагностика открыта без предыдущего экрана"))))
++      (message (yeah-tr "Diagnostics opened without a previous screen")))))
 +
  ;;;###autoload
  (defun yeah-doctor-ui-open ()
@@ -328,16 +320,16 @@
 +                            (not (eq yeah-doctor-ui--origin buffer)))))
 +        (setq-local header-line-format
 +                    (concat
-+                     (propertize "Диагностика" 'face 'mode-line-emphasis)
-+                     (yeah-touch--header-button "Обновить"
++                     (propertize (yeah-tr "Diagnostics") 'face 'mode-line-emphasis)
++                     (yeah-touch--header-button (yeah-tr "Refresh")
 +                                                #'yeah-doctor-ui-refresh)
 +                     ;; The on-device feature probes and the font gate
 +                     ;; (the owner request of 2026-12-29): a tap runs the
 +                     ;; battery / the font diagnostic, and the report is
 +                     ;; copyable into the chat.
-+                     (yeah-touch--header-button "Тесты"
++                     (yeah-touch--header-button (yeah-tr "Tests")
 +                                                #'yeah-selftest-run)
-+                     (yeah-touch--header-button "Шрифт"
++                     (yeah-touch--header-button (yeah-tr "Font")
 +                                                #'yeah-selftest-font)
 +                     (when closeable
 +                       (yeah-touch--close-button

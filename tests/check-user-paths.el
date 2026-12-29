@@ -33,6 +33,13 @@
 (require 'yeah-layout)
 (require 'yeah-compose)
 
+;; This walk exercises the Russian road of the interface: every tap
+;; and label below is the ru catalog's answer.  The default-English
+;; road and the switch itself are proven by the language-flow check
+;; and the catalog audits; a walk that taps one language proves the
+;; roads of that language end to end.
+(setq yeah-language 'ru)
+
 (defvar yeah-check--failures nil)
 
 (defun yeah-check--note-true (what value)
@@ -149,18 +156,13 @@ Return non-nil when the tap happened."
     (unless (file-exists-p yeah-mobile-settings)
       (copy-file (expand-file-name "lib/settings-template.el" yeah-mobile-home)
                  yeah-mobile-settings t)
-      (find-file yeah-mobile-settings)
-      (goto-char (point-max))
-      (insert "\n;; Заполните ключ и нажмите кнопку:\n"))
+      (yeah-splash--first-run-settings-hint yeah-mobile-settings))
     (load yeah-mobile-settings nil t)
     (when (stringp gptel-api-key)
       (setq gptel-api-key (string-trim gptel-api-key)))
-    (if (and gptel-api-key (not (string-match-p "ВСТАВЬТЕ" gptel-api-key)))
+    (if (yeah-mobile--key-configured-p)
         (yeah-attached)
-      (with-current-buffer (get-buffer-create "*Yeah Mobile*")
-        (erase-buffer)
-        (insert "Yeah Mobile\n\nЗаполните настройки (settings.el).\n")
-        (switch-to-buffer-other-window "*Yeah Mobile*")))))
+      (yeah-mobile--first-run-screen))))
 
 ;; P1: the fresh splash of a phone without a key.
 (let ((splash (yeah-check--splash)))

@@ -113,7 +113,7 @@
        (and (eq (check-mobile-windows--header-command doctor)
                 #'yeah-doctor-ui-close)
             (with-current-buffer doctor
-              (string-match-p "Обновить" (format "%s" header-line-format))))
+              (string-match-p (yeah-tr "Refresh") (format "%s" header-line-format))))
        "the doctor lost its refresh or close target")
       (yeah-doctor-ui-refresh)
       (check-mobile-windows--note

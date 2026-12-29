@@ -20,6 +20,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'yeah-i18n)
 (require 'yeah-update)
 (require 'yeah-settings)
 (require 'yeah-touch)
@@ -106,11 +107,59 @@ stamp."
       (concat ";;; settings.el --- Yeah Mobile settings -*- lexical-binding: t; -*-\n"
               content))))
 
-(defun yeah-splash--key-present-p ()
-  "Non-nil when a non-empty API key is already configured."
+(defun yeah-mobile--key-configured-p ()
+  "Return non-nil when the settings carry a key the agent can use.
+An empty key is not configured; the legacy placeholder of the
+pre-i18n template is not configured either -- a phone that upgrades
+keeps its old settings.el, and the sentinel check retires with the
+last such phone.  One implementation answers for the bootstrap, the
+splash and the walk test."
   (and (boundp 'gptel-api-key)
        (stringp gptel-api-key)
-       (not (string-empty-p gptel-api-key))))
+       (not (string-empty-p gptel-api-key))
+       (not (string-match-p "ВСТАВЬТЕ" gptel-api-key))))
+
+(defun yeah-splash--key-present-p ()
+  "Non-nil when a non-empty API key is already configured."
+  (yeah-mobile--key-configured-p))
+
+(defun yeah-splash--first-run-settings-hint (settings)
+  "Append the first-run hint and its save button to the SETTINGS file.
+The bootstrap creates settings.el from the template and opens it;
+this hint is the one road a fresh phone needs: paste the key, press
+the button, the agent opens.  The strings live here, in the catalog,
+not in the Java that generates the init."
+  (with-current-buffer (find-file-noselect settings)
+    (goto-char (point-max))
+    (insert (yeah-tr "\n;; Paste the key and press the button:\n"))
+    (insert-button (yeah-tr "[Save and open the agent]")
+                   'action
+                   (lambda (_)
+                     (save-buffer)
+                     (if (condition-case nil
+                             (progn (load settings nil t) t)
+                           (error nil))
+                         (yeah-attached)
+                       (message (yeah-tr "settings.el: fix the syntax first")))))
+    (insert "\n")))
+
+(defun yeah-mobile--first-run-screen ()
+  "Show the first-run screen of a phone without a configured key.
+The two roads: open the settings, or open the agent anyway.  The
+strings live in the catalog; the Java bootstrap only calls this."
+  (with-current-buffer (get-buffer-create "*Yeah Mobile*")
+    (erase-buffer)
+    (insert "Yeah Mobile\n\n")
+    (insert (yeah-tr "Fill in the settings (settings.el) and press:\n"))
+    (insert-button (yeah-tr "[Open settings]")
+                   'action (lambda (_) (find-file yeah-mobile-settings))
+                   'face 'link)
+    (insert "  ")
+    (insert-button (yeah-tr "[Open the agent]")
+                   'action (lambda (_) (yeah-attached))
+                   'face 'link)
+    (insert "\n")
+    (switch-to-buffer-other-window (current-buffer))))
 
 (defun yeah-splash--version-line ()
   "One line of reference: the build, the agent, its date, Emacs and the machine."
@@ -121,16 +170,16 @@ stamp."
   ;; the fallback.  The line names the Agent too: the person sees
   ;; which kernel the payload carries without opening the doctor.
   (load (expand-file-name "lib/yeah/version.el" yeah-mobile-home) t)
-  (format "Сборка %s%s · Агент %s · Emacs %s · %s%s"
+  (yeah-tr "Build %s%s · Agent %s · Emacs %s · %s%s"
           (if (boundp 'yeah-mobile-version)
               yeah-mobile-version
             "dev")
           (if (boundp 'yeah-mobile-built)
-              (format " от %s" yeah-mobile-built)
+              (yeah-tr " of %s" yeah-mobile-built)
             "")
           (if (boundp 'yeah-agent-version)
               yeah-agent-version
-            "неизвестно")
+            (yeah-tr "unknown"))
           emacs-version
           (nth 0 (split-string system-configuration "-"))
           (let* ((id (and (fboundp 'yeah-update--installed-id)
@@ -138,7 +187,7 @@ stamp."
                             (yeah-update--installed-id))))
                  (parts (and id (split-string id))))
             (if (and parts (>= (length (car parts)) 7))
-                (format " · payload %s от %s"
+                (yeah-tr " · payload %s of %s"
                         (substring (car parts) 0 7)
                         (mapconcat #'identity (cdr parts) " "))
               ""))))
@@ -176,7 +225,7 @@ a person stranded where the splash used to be has nowhere to tap
   (condition-case err
       (yeah-mobile--setup)
     (error
-     (message "Yeah: настройка не прошла (%s)" (error-message-string err))
+     (message (yeah-tr "Yeah: setup failed (%s)" (error-message-string err)))
      (let ((buffer (get-buffer "*splash*")))
        (if buffer
            (progn
@@ -234,8 +283,8 @@ rewrites its block, but the key line lives only in the old file."
       (let ((bak (concat settings ".broken-"
                          (format-time-string "%Y%m%d-%H%M%S"))))
         (rename-file settings bak t)
-        (message "Старые настройки сохранены в %s"
-                 (file-name-nondirectory bak))))
+        (message (yeah-tr "The old settings were saved to %s"
+                          (file-name-nondirectory bak)))))
     (copy-file template settings t)
     (yeah-splash--wizard-open)))
 
@@ -250,19 +299,19 @@ rewrites its block, but the key line lives only in the old file."
     (erase-buffer)
     (setq-local text-conversion-style t)
     (setq-local touch-screen-display-keyboard t)
-    (insert (propertize "Ключ API z.ai\n\nВставьте ключ в строку ниже и нажмите кнопку:\n\n"
+    (insert (propertize (yeah-tr "z.ai API key\n\nPaste the key into the line below and press the button:\n\n")
                         'read-only t 'front-sticky t 'rear-sticky t))
     (setq yeah-splash--key-start (point-marker))
     (insert (or key ""))
     (setq yeah-splash--key-end (point-marker))
     (insert "\n\n")
     (yeah-splash--insert-button
-     "  Сохранить и открыть агента  "
+     (yeah-tr "  Save and open the agent  ")
      #'yeah-splash--key-form-save
      t)
     (insert "\n\n")
     (yeah-touch--insert-button
-     "  Файл настроек…  "
+     (yeah-tr "  Settings file…  ")
      'face yeah-splash--button-face
      'action (lambda (_) (yeah-splash--settings)))
     (setq buffer-read-only nil)))
@@ -275,7 +324,7 @@ rewrites its block, but the key line lives only in the old file."
                yeah-splash--key-start yeah-splash--key-end)
               "[ \t\n\r]+\"'`" "[ \t\n\r]+\"'`")))
     (if (string-empty-p key)
-        (message "Ключ пустой")
+        (message (yeah-tr "The key is empty"))
       (yeah-mobile--settings-replace-line
        "^(setq gptel-api-key .*)$"
        (format "(setq gptel-api-key %S)" key))
@@ -290,19 +339,19 @@ rewrites its block, but the key line lives only in the old file."
 	(load-theme 'modus-operandi t)
 	(yeah-mobile--settings-replace-line
 	 "^(load-theme .*)$" "(load-theme 'modus-operandi t)")
-	(message "Светлая тема (Modus Operandi)"))
+	(message (yeah-tr "Light theme (Modus Operandi)")))
     (mapc #'disable-theme custom-enabled-themes)
     (load-theme 'modus-vivendi t)
     (yeah-mobile--settings-replace-line
      "^(load-theme .*)$" "(load-theme 'modus-vivendi t)")
-    (message "Тёмная тема (Modus Vivendi)")))
+    (message (yeah-tr "Dark theme (Modus Vivendi)"))))
 
 (defun yeah-splash--doctor ()
   "Open the diagnostics of the local Yeah runtime."
   (interactive)
   (if (fboundp 'yeah-doctor-ui-open)
       (yeah-doctor-ui-open)
-    (message "Doctor недоступен в этой сборке")))
+    (message (yeah-tr "Doctor is unavailable in this build"))))
 
 (defun yeah-splash--backup-dir ()
   "Return the person's granted backup directory, or nil.
@@ -328,14 +377,14 @@ under /content/storage."
         (settings (expand-file-name "settings.el" yeah-mobile-home)))
     (cond
      ((null dir)
-      (message "Сначала выберите папку резервных копий"))
+      (message (yeah-tr "Choose the backup folder first")))
      ((not (file-exists-p settings))
-      (message "settings.el ещё не создан"))
+      (message (yeah-tr "settings.el does not exist yet")))
      (t
       (copy-file settings
                  (expand-file-name "yeah-mobile-settings-backup.el" dir)
                  t)
-      (message "Копия сохранена в выбранную папку")))))
+      (message (yeah-tr "The copy was saved to the chosen folder"))))))
 
 (defun yeah-splash--backup-restore ()
   "Restore settings.el from the granted backup directory."
@@ -356,9 +405,9 @@ under /content/storage."
                    "/content/storage/none"))))
     (cond
      ((null dir)
-      (message "Сначала выберите папку резервных копий"))
+      (message (yeah-tr "Choose the backup folder first")))
      ((not (file-exists-p backup))
-      (message "В папке нет yeah-mobile-settings-backup.el"))
+      (message (yeah-tr "The folder holds no yeah-mobile-settings-backup.el")))
      (t
       (copy-file backup settings t)
       (when (condition-case nil
@@ -368,7 +417,7 @@ under /content/storage."
           (setq gptel-api-key (string-trim gptel-api-key)))
         (when (and gptel-backend (fboundp 'gptel-backend-key))
           (setf (gptel-backend-key gptel-backend) gptel-api-key))
-        (message "Настройки восстановлены и загружены"))))))
+        (message (yeah-tr "The settings were restored and loaded")))))))
 
 (defun yeah-splash--backup-open ()
   "Open the backup dashboard."
@@ -376,22 +425,22 @@ under /content/storage."
   (switch-to-buffer (get-buffer-create "*Backup*"))
   (let ((inhibit-read-only t))
     (erase-buffer)
-    (insert "Резервная копия ключа и настроек\n\n")
-    (insert "settings.el переезжает вместе с приложением при\n")
-    (insert "обновлениях, но удаляется при uninstall. Папка\n")
-    (insert "резервных копий переживает всё.\n\n")
-    (yeah-splash--insert-button "  1. Выбрать папку  "
+    (insert (yeah-tr "Backup of the key and the settings\n\n"))
+    (insert (yeah-tr "settings.el moves with the app across\n"))
+    (insert (yeah-tr "updates, but uninstall removes it. The\n"))
+    (insert (yeah-tr "backup folder survives everything.\n\n"))
+    (yeah-splash--insert-button (yeah-tr "  1. Choose a folder  ")
                                 #'yeah-splash--backup-request)
     (insert "\n\n")
-    (yeah-splash--insert-button "  2. Сохранить копию  "
+    (yeah-splash--insert-button (yeah-tr "  2. Save a copy  ")
                                 #'yeah-splash--backup-save)
     (insert "\n\n")
-    (yeah-splash--insert-button "  3. Восстановить из папки  "
+    (yeah-splash--insert-button (yeah-tr "  3. Restore from the folder  ")
                                 #'yeah-splash--backup-restore)
     (insert "\n\n")
-    (insert "Выбранная папка появится в /content/storage.\n")
-    (insert "Папку стоит выбрать одну и ту же на всю жизнь\n")
-    (insert "устройства — например, Downloads/YeahMobile.\n"))
+    (insert (yeah-tr "The chosen folder appears in /content/storage.\n"))
+    (insert (yeah-tr "Choose one folder for the whole life of the\n"))
+    (insert (yeah-tr "device — for example, Downloads/YeahMobile.\n")))
   (setq buffer-read-only t))
 
 ;;; The wizard: provider, models and key from the splash.
@@ -468,7 +517,7 @@ the wizard replaces it whole.")
      :endpoint "/v1/chat/completions"
      :models "MiniMax-M2.5,MiniMax-M2")
     (ollama
-     :label "Ollama (локально)"
+     :label (yeah-tr "Ollama (local)")
      :feature gptel-ollama
      :constructor gptel-make-ollama
      :host "localhost:11434"
@@ -526,7 +575,7 @@ the echo area said «провайдер записан» (the walk of 2026-12-27
     (concat
      (when closeable
        (concat (yeah-touch--header-button
-                "← Назад" #'yeah-splash--wizard-return)
+                (yeah-tr "← Back") #'yeah-splash--wizard-return)
                " "))
      (yeah-touch--header-strip)
      (when closeable
@@ -545,18 +594,18 @@ the echo area said «провайдер записан» (the walk of 2026-12-27
     (erase-buffer)
     (setq-local text-conversion-style t)
     (setq-local touch-screen-display-keyboard t)
-    (insert (propertize "Мастер провайдера\n\n"
+    (insert (propertize (yeah-tr "Provider wizard\n\n")
                         'face '(:height 1.6 :weight bold)
                         'read-only t 'front-sticky t))
-    (insert "Выберите провайдера API:\n\n")
+    (insert (yeah-tr "Choose the API provider:\n\n"))
     (dolist (preset yeah-splash--wizard-presets)
       (yeah-splash--insert-button
        (format "  %s  " (plist-get (cdr preset) :label))
        (lambda () (yeah-splash--wizard-form (car preset)))
        t)
       (insert "\n\n"))
-    (insert "Мастер напишет выбор в settings.el: хост, эндпоинт,\n")
-    (insert "модели и ключ -- код, который можно прочитать.\n"))
+    (insert (yeah-tr "The wizard writes the choice into settings.el: host, endpoint,\n"))
+    (insert (yeah-tr "models and key -- code you can read.\n")))
   (setq buffer-read-only t))
 
 (defun yeah-splash--wizard-field (label value)
@@ -604,29 +653,29 @@ fence answers as (BEGIN . END)."
       (erase-buffer)
       (setq-local text-conversion-style t)
       (setq-local touch-screen-display-keyboard t)
-      (insert (propertize "Мастер провайдера\n\n"
+      (insert (propertize (yeah-tr "Provider wizard\n\n")
                           'face '(:height 1.6 :weight bold)
                           'read-only t 'front-sticky t))
-      (insert (propertize (format "Провайдер: %s\n\n" (plist-get preset :label))
+      (insert (propertize (yeah-tr "Provider: %s\n\n" (plist-get preset :label))
                           'read-only t))
       (push (cons :host (yeah-splash--wizard-field
-                         "Хост" (plist-get preset :host)))
+                         (yeah-tr "Host") (plist-get preset :host)))
             yeah-splash--wizard-fields)
       (push (cons :endpoint (yeah-splash--wizard-field
-                             "Эндпоинт" (plist-get preset :endpoint)))
+                             (yeah-tr "Endpoint") (plist-get preset :endpoint)))
             yeah-splash--wizard-fields)
       (push (cons :models (yeah-splash--wizard-field
-                           "Модели (через запятую)"
+                           (yeah-tr "Models (comma-separated)")
                            (plist-get preset :models)))
             yeah-splash--wizard-fields)
-      (push (cons :key (yeah-splash--wizard-field "Ключ" key))
+      (push (cons :key (yeah-splash--wizard-field (yeah-tr "Key") key))
             yeah-splash--wizard-fields)
-      (yeah-splash--insert-button "  Сохранить  "
+      (yeah-splash--insert-button (yeah-tr "  Save  ")
                                   #'yeah-splash--wizard-save t)
       (insert "\n\n")
-      (insert (propertize "Мастер перезаписывает свой блок в settings.el;\n"
+      (insert (propertize (yeah-tr "The wizard rewrites its own block in settings.el;\n")
                           'face '(:height 0.9) 'read-only t))
-      (insert (propertize "вне блока файл остаётся вашим.\n"
+      (insert (propertize (yeah-tr "outside the block the file stays yours.\n")
                           'face '(:height 0.9) 'read-only t))
       ;; the form stays writable: the fields are the point of the
       ;; screen, and a read-only buffer answered every tap with
@@ -684,11 +733,11 @@ not load is an error named, never a pretend success."
          (models (yeah-splash--wizard-read :models)))
     (cond
      ((and key-required (string-empty-p key))
-      (message "Ключ пустой"))
+      (message (yeah-tr "The key is empty")))
      ((or (string-empty-p host) (string-empty-p endpoint))
-      (message "Хост и эндпоинт обязательны"))
+      (message (yeah-tr "Host and endpoint are required")))
      ((string-empty-p models)
-      (message "Назовите хотя бы одну модель"))
+      (message (yeah-tr "Name at least one model")))
      (t
       (let* ((settings (expand-file-name "settings.el" yeah-mobile-home))
              (content (if (file-exists-p settings)
@@ -731,7 +780,7 @@ not load is an error named, never a pretend success."
                 (copy-file settings (concat settings ".bak") t))
               (rename-file tmp settings t)
               (load settings nil t)
-              (message "Мастер: провайдер записан и загружен")
+              (message (yeah-tr "Wizard: the provider was written and loaded"))
               (yeah-splash--wizard-return))
           ;; The candidate does not read.  When the base itself is
           ;; broken, the wizard is the repair road, not a dead end: a
@@ -768,16 +817,16 @@ not load is an error named, never a pretend success."
                                            "%Y%m%d-%H%M%S"))))
                       (rename-file settings broken t)
                       (message
-                       "Мастер: старый файл был битым -- сохранён как %s"
-                       (file-name-nondirectory broken))))
+                       (yeah-tr "Wizard: the old file was broken -- saved as %s"
+                                (file-name-nondirectory broken)))))
                   (rename-file tmp settings t)
                   (load settings nil t)
                   (when (stringp gptel-api-key)
                     (setq gptel-api-key (string-trim gptel-api-key)))
-                  (message "Мастер: ключ записан в новый файл и загружен"))
+                  (message (yeah-tr "Wizard: the key was written into a new file and loaded")))
               (ignore-errors (delete-file tmp))
               (message
-               "Мастер: содержимое не читается -- файл не менялся")))))))))
+               (yeah-tr "Wizard: the content does not read -- the file was not changed"))))))))))
 
 (defun yeah-splash-show (&optional error-text)
   "Display the Yeah Mobile dashboard in the selected window.
@@ -802,27 +851,27 @@ the agent setup failed, on the screen the person returns to."
 			'face '(:height 2.2 :weight bold
 				:family "Fira Sans"))
 	    "\n")
-    (insert "Yeah — событийно-протоколируемая среда исполнения LLM-агента: Лисп-машина с оракулом, Unix-окружение и гид настройки в одном приложении.\n\n")
+    (insert (yeah-tr "Yeah — an event-journaled LLM-agent runtime: a Lisp machine with an oracle, a Unix environment and a setup guide in one app.\n\n"))
     (insert (yeah-splash--version-line) "\n")
     (when error-text
-      (insert (propertize (format "Настройка не прошла: %s" error-text)
+      (insert (propertize (yeah-tr "Setup failed: %s" error-text)
                           'face 'warning)
               "\n"))
     (when (and error-text (string-match-p "stringp" error-text))
       ;; a settings.el key line holding a symbol (an auth-source name
       ;; copied from the gptel manual) breaks the startup load: name
       ;; the road out instead of the bare lisp error
-      (insert (propertize "Ключ должен быть строкой. Нажмите «Настроить ключ»\nи впишите его заново.\n\n"
+      (insert (propertize (yeah-tr "The key must be a string. Press \"Set up the key\"\nand enter it again.\n\n")
                           'face 'warning)))
     (insert (if key
-                "Ключ API: настроен"
-              (propertize "Ключ API: не настроен — вставьте его в настройках"
+                (yeah-tr "API key: configured")
+              (propertize (yeah-tr "API key: not configured — paste it in the settings")
                           'face 'warning))
             "\n\n")
     (if key
-        (yeah-splash--insert-button "  Открыть агента  "
+        (yeah-splash--insert-button (yeah-tr "  Open the agent  ")
                                     #'yeah-splash--continue t)
-      (yeah-splash--insert-button "  Настроить ключ  "
+      (yeah-splash--insert-button (yeah-tr "  Set up the key  ")
                                   #'yeah-splash--wizard-open t))
     (insert "\n\n")
     ;; Every label on the screen names a different action: a row that
@@ -830,26 +879,26 @@ the agent setup failed, on the screen the person returns to."
     ;; dead twin ate the taps (the walk of 2026-12-21, v0.41).
     (if key
         (yeah-splash--button-row
-         "  Настройки  " #'yeah-settings-open
-         "  Провайдер и модели  " #'yeah-splash--wizard-open)
+         (yeah-tr "  Settings  ") #'yeah-settings-open
+         (yeah-tr "  Provider and models  ") #'yeah-splash--wizard-open)
       (yeah-splash--button-row
-       "  Открыть агента  " #'yeah-splash--continue
-       "  Настройки  " #'yeah-settings-open))
+       (yeah-tr "  Open the agent  ") #'yeah-splash--continue
+       (yeah-tr "  Settings  ") #'yeah-settings-open))
     (insert "\n\n")
     (yeah-splash--button-row
-     "  Тема  " #'yeah-mobile--theme-toggle
-     "  Обновить агент  " #'yeah-update-run)
+     (yeah-tr "  Theme  ") #'yeah-mobile--theme-toggle
+     (yeah-tr "  Update the agent  ") #'yeah-update-run)
     (insert "\n\n")
     (yeah-splash--button-row
-     "  Диагностика  " #'yeah-splash--doctor
-     "  Резервная копия  " #'yeah-splash--backup-open)
+     (yeah-tr "  Diagnostics  ") #'yeah-splash--doctor
+     (yeah-tr "  Backup  ") #'yeah-splash--backup-open)
     (insert "\n\n")
-    (yeah-splash--insert-button "  Проект  "
+    (yeah-splash--insert-button (yeah-tr "  Project  ")
                                 #'yeah-splash--open-project)
     (insert "\n\n")
-    (insert (propertize "Ключ хранится в settings.el и никуда не отправляется."
+    (insert (propertize (yeah-tr "The key lives in settings.el and is sent nowhere.")
 			'face '(:height 0.9)) "\n")
-    (insert (propertize "© 2026 Пётр Косов · Yeah · Apache 2.0"
+    (insert (propertize (yeah-tr "© 2026 Petr Kosov · Yeah · Apache 2.0")
 			'face '(:height 0.9))))
   ;; The dashboard opens at its top: the logo is the first thing
   ;; the person names, and a small screen that starts at the bottom

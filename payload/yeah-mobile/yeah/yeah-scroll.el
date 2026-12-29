@@ -69,6 +69,7 @@
 ;;; Code:
 
 (require 'subr-x)
+(require 'yeah-i18n)
 
 (defgroup yeah-scroll nil
   "Touch scroll hints of the Yeah Mobile UI."
@@ -263,8 +264,8 @@ keeps its site here."
                  'face 'yeah-scroll-hint
                  'pointer 'hand
                  'help-echo (if (eq which 'up)
-                                "В начало буфера"
-                              "В конец буфера")
+                                (yeah-tr "To the beginning of the buffer")
+                              (yeah-tr "To the end of the buffer"))
                  'local-map (if (eq which 'up)
                                 yeah-scroll-hints--up-map
                               yeah-scroll-hints--down-map)))))

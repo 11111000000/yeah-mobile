@@ -7,5 +7,5 @@ set -u
 
 root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 "$root/scripts/check-update-manifest.sh" || exit 1
-emacs -Q --batch -l "$root/scripts/check-update-verify.el" || exit 1
+emacs -Q --batch -L "$root/payload/yeah-mobile/yeah" -l "$root/scripts/check-update-verify.el" || exit 1
 echo "update: the manifest and the comparator are green"

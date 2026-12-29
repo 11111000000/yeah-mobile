@@ -19,6 +19,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'yeah-i18n)
 (require 'yeah-touch)
 
 (declare-function yeah-mobile--settings-replace-line "yeah-splash" (pattern new-line))
@@ -27,12 +28,16 @@
 (declare-function yeah-splash--settings-reset "yeah-splash" ())
 (declare-function yeah-splash--open-project "yeah-splash" ())
 
-(defvar yeah-settings--rows
-  '(("Тема" yeah-settings--theme-value yeah-mobile--theme-toggle)
-    ("Клавиши C-SPC" yeah-settings--cspc-value yeah-settings--cspc-cycle)
-    ("Long-press (с)" yeah-settings--delay-value yeah-settings--delay-cycle)
-    ("Уведомления о ходе" yeah-settings--notify-value yeah-settings--notify-cycle))
-  "The rows of the settings screen: label, value reader, cycler.")
+(defun yeah-settings--rows ()
+  "Return the rows of the settings screen: label, value reader, cycler.
+The labels are literal keys of the catalog, translated at render
+time, never at load; the value readers answer translated labels of
+their own."
+  (list (list (yeah-tr "Theme") 'yeah-settings--theme-value 'yeah-mobile--theme-toggle)
+        (list (yeah-tr "C-SPC keys") 'yeah-settings--cspc-value 'yeah-settings--cspc-cycle)
+        (list (yeah-tr "Long-press (s)") 'yeah-settings--delay-value 'yeah-settings--delay-cycle)
+        (list (yeah-tr "Progress notifications") 'yeah-settings--notify-value 'yeah-settings--notify-cycle)
+        (list (yeah-tr "Language") 'yeah-settings--language-value 'yeah-settings--language-cycle)))
 
 (defvar yeah-settings--origin nil
   "The buffer the settings screen was opened over.")
@@ -40,13 +45,13 @@
 (defun yeah-settings--theme-value ()
   "Return the label of the active theme."
   (if (member 'modus-vivendi custom-enabled-themes)
-      "тёмная" "светлая"))
+      (yeah-tr "dark") (yeah-tr "light")))
 
 (defun yeah-settings--cspc-value ()
   "Return the label of the C-SPC owner."
   (if (and (boundp 'android-intercept-control-space)
            (eq android-intercept-control-space nil))
-      "система: язык" "Emacs: set-mark"))
+      (yeah-tr "system: layout") (yeah-tr "Emacs: set-mark")))
 
 (defun yeah-settings--cspc-cycle ()
   "Hand C-SPC to the other side and persist the choice."
@@ -77,7 +82,7 @@
   "Return the label of the turn-end notification state."
   (if (and (boundp 'yeah-mobile--notify-turn-end-enabled)
            yeah-mobile--notify-turn-end-enabled)
-      "включены" "выключены"))
+      (yeah-tr "on") (yeah-tr "off")))
 
 (defun yeah-settings--notify-cycle ()
   "Toggle the turn-end notification and persist the choice."
@@ -87,6 +92,24 @@
    "^(setq yeah-mobile--notify-turn-end-enabled .*)$"
    (format "(setq yeah-mobile--notify-turn-end-enabled %S)"
            yeah-mobile--notify-turn-end-enabled)))
+
+(defun yeah-settings--language-value ()
+  "Return the label of the active interface language."
+  (if (eq (yeah-i18n-language) 'ru) (yeah-tr "Russian") (yeah-tr "English")))
+
+(defun yeah-settings--language-cycle ()
+  "Hand the interface to the other language and persist the choice.
+The surfaces read the setting at render time: the row's own action
+redraws the settings screen, the tool bar rebuilds by the one proven
+order, and the other screens pick the language up at their next
+open.  The agent's answer language follows the same setting from the
+next run."
+  (let ((next (if (eq (yeah-i18n-language) 'ru) 'en 'ru)))
+    (setq yeah-language next)
+    (yeah-mobile--settings-replace-line
+     "^(setq yeah-language .*)$"
+     (format "(setq yeah-language '%S)" next))
+    (yeah-touch--refresh-tool-bar)))
 
 (defun yeah-settings--row (label value action)
   "Insert one settings row: LABEL, a VALUE button running ACTION."
@@ -110,7 +133,7 @@
         (progn
           (switch-to-buffer origin)
           (kill-buffer self))
-      (message "Настройки открыты без предыдущего экрана"))))
+      (message (yeah-tr "Settings opened without a previous screen")))))
 
 (defun yeah-settings-open ()
   "Open the visual settings screen of Yeah Mobile."
@@ -126,7 +149,7 @@
                             (not (eq yeah-settings--origin buffer)))))
         (setq-local header-line-format
                     (concat
-                     (propertize "Настройки" 'face 'mode-line-emphasis)
+                     (propertize (yeah-tr "Settings") 'face 'mode-line-emphasis)
                      (yeah-touch--header-strip)
                      (when closeable
                        (yeah-touch--close-button
@@ -135,36 +158,36 @@
         (erase-buffer)
         (setq-local text-conversion-style t)
         (setq-local touch-screen-display-keyboard t)
-        (insert (propertize "Настройки\n\n"
+        (insert (propertize (yeah-tr "Settings\n\n")
                             'face '(:height 1.6 :weight bold)
                             'read-only t 'front-sticky t))
-        (pcase-dolist (`(,label ,value ,action) yeah-settings--rows)
+        (pcase-dolist (`(,label ,value ,action) (yeah-settings--rows))
           (yeah-settings--row
            label
            (condition-case nil (funcall value) (error "?"))
            action))
-        (insert "Ещё:\n\n")
+        (insert (yeah-tr "More:\n\n"))
         (yeah-touch--insert-button
-         "  Мастер (ключ, хост, модели)  "
+         (yeah-tr "  Wizard (key, host, models)  ")
          'face '(:inherit yeah-touch-button :height 1.2)
          'action (lambda (_) (yeah-splash--wizard-open)))
         (insert "\n\n")
         (yeah-touch--insert-button
-         "  Файл настроек (elisp)  "
+         (yeah-tr "  Settings file (elisp)  ")
          'face '(:inherit yeah-touch-button :height 1.2)
          'action (lambda (_) (yeah-splash--settings)))
         (insert "  ")
         (yeah-touch--insert-button
-         "  Новые настройки  "
+         (yeah-tr "  Fresh settings  ")
          'face '(:inherit yeah-touch-button :height 1.2)
          'action (lambda (_) (yeah-splash--settings-reset)))
         (insert "\n\n")
         (yeah-touch--insert-button
-         "  Проект  "
+         (yeah-tr "  Project  ")
          'face '(:inherit yeah-touch-button :height 1.2)
          'action (lambda (_) (yeah-splash--open-project)))
         (insert "\n\n")
-        (insert (propertize "Каждый выбор сразу применяется и пишется\nв settings.el.\n"
+        (insert (propertize (yeah-tr "Every choice applies at once and is written\nto settings.el.\n")
                             'face '(:height 0.9) 'read-only t)))
       (setq buffer-read-only t)
       (goto-char (point-min)))

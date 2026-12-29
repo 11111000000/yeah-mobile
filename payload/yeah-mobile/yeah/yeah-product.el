@@ -13,6 +13,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'yeah-i18n)
 (require 'yeah-approval)
 (require 'yeah-approval-ui)
 (require 'yeah-control)
@@ -462,7 +463,7 @@ to the app (2026-12-21)."
                 (and yeah-product--last-uptime up
                      (- up yeah-product--last-uptime))))
         (message
-         "Yeah: интерфейс молчал %.1f с — M-x yeah-debrief назовёт это"
+         (yeah-tr "Yeah: the interface was silent for %.1f s — M-x yeah-debrief names it")
          (- now yeah-product--last-beat)))
       (setq yeah-product--last-beat now
             yeah-product--last-gc gc
@@ -514,36 +515,35 @@ It returns the id `plan', `build' or `auto'.  The touch layer of the
 phone binds a question of buttons here, because typing in a minibuffer
 is the one thing a phone does worst.")
 
-(defconst yeah-product--profile-choices
-  '(("Билд — спрашивать перед изменениями" . "build")
-    ("План — только чтение" . "plan")
-    ("Авто — никто не отвечает, ничего не спрашивать" . "auto"))
-  "The labelled variants of the profile question.
-The car is what the person reads and picks; the cdr is the id the
-kernel knows.")
-
 (defun yeah-product--choose-profile ()
   "Ask the person for the permission profile of the session.
 The answer is `plan', `build' or `auto'; `build' is the default, and it
 is the behaviour of the harness without a profile: the person is asked
 for every tool that changes the world.  `auto' is for a session that
 runs with nobody at the keyboard: nothing is asked, because nobody
-would answer.  The variants carry their Russian labels and the answer
-is the id: the question of the phone binds `yeah-product-profile-asker'
-to a tappable question, and a keyboard answers through the completion.
+would answer.  The variants carry their labels in the language of the
+person and the answer is the id: the question of the phone binds
+`yeah-product-profile-asker' to a tappable question, and a keyboard
+answers through the completion.
 The default rides in the DEF position and carries its capital letter --
 the prefilled lowercase \\='build\\=' matched no candidate and stranded a new
 person in the minibuffer once (the walk of 2026-12-18)."
-  (if yeah-product-profile-asker
-      (funcall yeah-product-profile-asker)
-    (let ((answer
-           (completing-read
-            "Yeah profile: "
-            yeah-product--profile-choices
-            nil t nil nil
-            (caar yeah-product--profile-choices))))
-      (or (cdr (assoc answer yeah-product--profile-choices))
-          "build"))))
+  (let ((choices
+         ;; The labels are literal keys of the catalog, translated at
+         ;; the question, never at load; the ids are the kernel's.
+         (list (cons (yeah-tr "Build — ask before changes") "build")
+               (cons (yeah-tr "Plan — read only") "plan")
+               (cons (yeah-tr "Auto — nobody answers, ask nothing") "auto"))))
+    (if yeah-product-profile-asker
+        (funcall yeah-product-profile-asker)
+      (let ((answer
+             (completing-read
+              (yeah-tr "Yeah profile: ")
+              choices
+              nil t nil nil
+              (caar choices))))
+        (or (cdr (assoc answer choices))
+            "build")))))
 
 (defun yeah-product--system-prompt (root)
   "Return the system prompt of a session in the project ROOT.

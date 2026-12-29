@@ -12,6 +12,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'yeah-i18n)
 (require 'subr-x)
 (require 'yeah-faces)
 (require 'yeah-gptel)
@@ -234,7 +235,7 @@ Each check has `:name', `:status', `:detail' and optional `:action'."
                      (if nerd "available" "absent")
                      (if ready "ready" "not in font-family-list"))
              (and (featurep 'android) (not ready)
-                  "Tap «Шрифт» in the header for the full readiness report")))
+                  (yeah-tr "Tap \"Font\" in the header for the full readiness report"))))
       (let* ((map (default-value 'tool-bar-map))
              (items 0))
         (when (keymapp map)
@@ -330,7 +331,7 @@ CHECKS are the diagnostics that were run."
   (unless (derived-mode-p 'yeah-doctor-ui-mode)
     (user-error "Not in the Yeah Doctor buffer"))
   (yeah-doctor-ui--render-buffer (current-buffer))
-  (message "Диагностика обновлена"))
+  (message (yeah-tr "Diagnostics refreshed")))
 
 (defun yeah-doctor-ui-close ()
   "Return from the doctor report to the screen that opened it."
@@ -342,7 +343,7 @@ CHECKS are the diagnostics that were run."
         (progn
           (yeah-layout-show origin t)
           (kill-buffer self))
-      (message "Диагностика открыта без предыдущего экрана"))))
+      (message (yeah-tr "Diagnostics opened without a previous screen")))))
 
 ;;;###autoload
 (defun yeah-doctor-ui-open ()
@@ -361,16 +362,16 @@ CHECKS are the diagnostics that were run."
                             (not (eq yeah-doctor-ui--origin buffer)))))
         (setq-local header-line-format
                     (concat
-                     (propertize "Диагностика" 'face 'mode-line-emphasis)
-                     (yeah-touch--header-button "Обновить"
+                     (propertize (yeah-tr "Diagnostics") 'face 'mode-line-emphasis)
+                     (yeah-touch--header-button (yeah-tr "Refresh")
                                                 #'yeah-doctor-ui-refresh)
                      ;; The on-device feature probes and the font gate
                      ;; (the owner request of 2026-12-29): a tap runs the
                      ;; battery / the font diagnostic, and the report is
                      ;; copyable into the chat.
-                     (yeah-touch--header-button "Тесты"
+                     (yeah-touch--header-button (yeah-tr "Tests")
                                                 #'yeah-selftest-run)
-                     (yeah-touch--header-button "Шрифт"
+                     (yeah-touch--header-button (yeah-tr "Font")
                                                 #'yeah-selftest-font)
                      (when closeable
                        (yeah-touch--close-button

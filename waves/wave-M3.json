@@ -1,0 +1,35 @@
+{
+  "id": "M3",
+  "title": "the phone speaks the language of the person: English default, Russian by the setting",
+  "intent": "The mobile half of the owner-approved i18n plan of 2026-12-29 (parent waves i298-i300, kernel c097ffc). The payload kernel arrives through sync-kernel.sh with the i18n mechanism and the answer-language clause. The mobile-only surfaces and the forks migrate to yeah-tr with literal English keys: splash (dashboard, key form, wizard, backup), touch (tool bar, menus, strip, profile question, context menu, notification), settings (the rows plus the new Language row that persists yeah-language into settings.el and rebuilds the tool bar by the one proven order extracted from the permission sync), update, logs, scroll, selftest (probes assert the current language), compose, sidebar, session-list, product, doctor-ui. yeah-i18n-ru-mobile.el carries the 196 Russian entries of the mobile surfaces, merged into the ru catalog the kernel data file registers. The first-run road moves out of the Java patch into Elisp (yeah-mobile--first-run-screen, yeah-splash--first-run-settings-hint, yeah-mobile--key-configured-p): the template ships an empty key, the legacy placeholder check stays for upgrading phones, and the Java writer carries no user-facing string. The walk test exercises the Russian road end to end; the new language-flow check proves the English default renders no Cyrillic, the Russian setting renders the Russian labels, the row persists and cycles, and the product prompt names the configured language. The word-asserting checks become language-aware (yeah-tr of the English key).",
+  "touches": [
+    "payload/yeah-mobile/yeah/", "payload/yeah-mobile/settings-template.el",
+    "forks/", "KERNEL.sha", "payload/yeah-mobile/MANIFEST.sha256",
+    "scripts/sync-kernel.sh", "scripts/check-update.sh",
+    "scripts/check-i18n-mobile-catalog.el", "scripts/check-i18n-language-flow.el",
+    "scripts/check-compose-field.el", "scripts/check-mobile-windows.el",
+    "scripts/check-sidebar-touch.el", "scripts/check-permission-toolbar.el",
+    "scripts/check-wizard-return.el",
+    "tests/check-header-icons.el", "tests/check-toolbar-logs-winner.el",
+    "tests/check-menu-bottom-window.el", "tests/check-doctor-selftest.el",
+    "tests/check-header-close-glyph.el", "tests/check-user-paths.el",
+    "patches/EmacsApplication-bootstrap.patch",
+    "spec.json", "waves/wave-M3.json"
+  ],
+  "checks": [
+    "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-i18n-mobile-catalog.el",
+    "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l scripts/check-i18n-language-flow.el",
+    "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-user-paths.el",
+    "./scripts/sync-kernel.sh --check",
+    "./scripts/check-update.sh"
+  ],
+  "claims": [
+    "the-mobile-catalog-covers-the-payload-call-sites",
+    "the-language-setting-switches-the-phone-surfaces"
+  ],
+  "objection": "The first objection: the dead direction of the payload audit flags kernel entries whose call sites a fork dropped. The answer: the dead direction is scoped to the catalog this repo owns (a scratch language registered with the mobile entries only); the parent's completeness claim owns the kernel catalog. The second objection: the first-run Elisp functions are called by the bootstrap before the payload loads. The answer: the generated init requires yeah-touch and yeah-splash before yeah-mobile--setup runs, and the functions live in yeah-splash. The third objection: removing the placeholder sentinel strands upgrading phones. The answer: yeah-mobile--key-configured-p treats the legacy placeholder as not-configured until the last such phone re-saves its key; the splash and the bootstrap share the one predicate. The fourth objection: the walk test now runs under ru only. The answer: the walk proves the roads of one language end to end; the language-flow check proves the default English road and the switch, and the catalog audits prove coverage of both.",
+  "refuted_by": "sed -i '/(\"Home\" . \"Домой\")/d' payload/yeah-mobile/yeah/yeah-i18n-ru-mobile.el — check-i18n-mobile-catalog answers exit 1 naming :missing Home; sed -i 's/(setq yeah-language next)/(ignore next)/' payload/yeah-mobile/yeah/yeah-settings.el — check-i18n-language-flow answers exit 1 naming the cycle assertions. Both demonstrated 2026-12-29, restored byte-identical, green.",
+  "note": "2026-12-29 (UTC): catalog audit of the payload — missing 0, specs 0, dynamic 0, unreadable 0, call-sites 323, mobile dead 0; language-flow green with its control red; user-paths walk green under ru; the ten word-asserting checks updated and green; sync --check and check-update green; byte-compilation of the 13 changed files adds no warning over the main baseline (the function-quote warnings of the constructed alists repaired with symbol quotes). The APK-bound claims (splash-gate-bites, the-splash-names-the-build-and-the-agent, the-apk-answers-its-sources, the-generated-init-reads-clean) ride the v0.73 build: the old APK's dex and splash cannot match the migrated sources, and the anchor refresh follows the build. Transient control-phase flakes of the pinch/sidebar/install-readiness checks under the parallel method run answered green on direct re-execution.",
+  "made_by": "codex",
+  "allocated_by": "owner"
+}

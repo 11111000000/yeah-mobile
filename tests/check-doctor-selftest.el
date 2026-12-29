@@ -55,13 +55,13 @@
 (let ((report (yeah-selftest--report)))
   (check-selftest--note
    "the self-test report does not name the menu probe"
-   (string-match-p "Меню: нижнее окно" report))
+   (string-match-p (yeah-tr "Menu: bottom window, never replaces the screen") report))
   (check-selftest--note
    "the self-test report carries no verdict markers"
    (string-match-p "\\[OK\\|\\[FAIL\\|\\[?" report))
   (check-selftest--note
    "the self-test report does not invite the copy"
-   (string-match-p "Копировать" report)))
+   (string-match-p (yeah-tr "Copy") report)))
 
 ;; 3. The self-test screen opens and the copy button fills the kill ring.
 (let ((screen (yeah-selftest-run)))

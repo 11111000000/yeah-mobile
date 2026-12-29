@@ -8,6 +8,7 @@
 ;; it prefills, and the write into a temporary mobile home.
 
 (require 'cl-lib)
+(require 'yeah-i18n)
 (require 'yeah-splash)
 (require 'yeah-touch)
 
@@ -83,7 +84,7 @@
     (yeah-wizard-check--note
      (with-current-buffer splash
        (goto-char (point-min))
-       (search-forward "не настроен" nil t))
+       (search-forward (yeah-tr "API key: not configured — paste it in the settings") nil t))
      "the splash did not draw its key-missing state")
     (yeah-splash--wizard-open)
     (yeah-splash--wizard-form 'zai-chat)
@@ -95,8 +96,8 @@
      (and (buffer-live-p splash)
           (with-current-buffer splash
             (goto-char (point-min))
-            (and (search-forward "Ключ API: настроен" nil t)
-                 (not (search-forward "не настроен" nil t)))))
+            (and (search-forward (yeah-tr "API key: configured") nil t)
+                 (not (search-forward (yeah-tr "API key: not configured — paste it in the settings") nil t)))))
      "the save left the splash with its stale key-missing picture")
     (yeah-wizard-check--note
      (not (get-buffer "*Yeah мастер*"))

@@ -74,11 +74,11 @@
       (with-temp-buffer
         (setq major-mode 'yeah-journal-mode)
         (let ((strip (yeah-touch--header-strip)))
-          (unless (and (string-match-p "Написать" strip)
-                       (string-match-p "Меню" strip))
+          (unless (and (string-match-p (yeah-tr "Write") strip)
+                       (string-match-p (yeah-tr "Menu") strip))
             (error "the idle agent window lost its own buttons: %S" strip))
-          (when (or (string-match-p "Сессии" strip)
-                    (string-match-p "Стоп" strip)
+          (when (or (string-match-p (yeah-tr "Sessions") strip)
+                    (string-match-p (yeah-tr "Stop") strip)
                     (string-match-p "[×✕]" strip))
             (error "the idle agent window carried a foreign or dead verb: %S"
                    strip))))
@@ -87,7 +87,7 @@
         (with-temp-buffer
           (setq major-mode 'yeah-journal-mode)
           (let ((strip (yeah-touch--header-strip)))
-            (unless (string-match-p "Стоп" strip)
+            (unless (string-match-p (yeah-tr "Stop") strip)
               (error "the live agent window lost Stop: %S" strip)))))
       (with-temp-buffer
         (setq major-mode 'fundamental-mode)
@@ -108,10 +108,10 @@
                                      header-line-format
                                    (list header-line-format))
                                  "")))
-          (unless (and (string-match-p "Обновить" header)
+          (unless (and (string-match-p (yeah-tr "Refresh") header)
                        (or (string-match-p "×" header)
                            (string-match-p "✕" header))
-                       (not (string-match-p "Закрыть" header)))
+                       (not (string-match-p (yeah-tr "Close") header)))
             (error "the sidebar header misses its buttons: %S" header))))
       ;; The pointer follower runs in an idle timer and asks
       ;; `window-list' for the windows of the frame the pointer
