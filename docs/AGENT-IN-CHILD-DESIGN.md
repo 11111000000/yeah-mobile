@@ -1,8 +1,17 @@
 # Wave F — the agent in a separate process by default (design)
 
-Status: design, not implemented. Owner decision required before the
-implementation wave. The responsiveness waves A–D are its prerequisite
-and are landed first.
+Status: stage 2 (mobile service spawn) in progress. The responsiveness
+waves A–D (stage 1) are landed; the owner gave the go-ahead for the
+implementation on 2026-12-29. Landed for stage 2: the service placement
+is the Android default and the product opens the agent in the service-ui
+journal (v0.74); the child starts through the port's launcher, not
+/proc/self/exe (kernel wave i307); the clean child carries its model init
+and falls back to the attached placement when the service cannot start
+(v0.75 commits, kernel `service-init.el`); and the Android sockets live
+under the app's files directory rather than the cache (kernel wave i309).
+Still to do for stage 2: sync the kernel into the mobile payload with
+the next build and prove the spawn, the socket path and the orphan sweep
+on the device; then stage 3 (transport wiring) and stage 4 (lifecycle).
 
 ## The problem
 
