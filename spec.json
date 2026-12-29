@@ -1288,6 +1288,32 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-winner-forward-follows-an-undo",
+      "text": "The screen-history forward road walks the window history after a back step on both roads -- the toolbar buttons and the edge swipe: the wrappers carry the open winner sequence into last-command (winner-undo for a back run and for the redo that cancels it), so winner-redo restores the windows instead of answering 'Previous command was not a winner-undo'; a second forward with nothing ahead stays put and says nowhere forward in words, and an intervening command closes the sequence.",
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-touch.el",
+        "scripts/check-winner-forward.el"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-winner-forward.el"
+        }
+      ],
+      "falsifier": "a toolbar back followed by forward leaves the windows at the undone state or names 'Previous command was not a winner-undo', the edge right swipe does not pass winner-undo as last-command to winner-redo, a second forward with nothing ahead changes the windows, or an intervening command leaves the winner sequence open",
+      "register": "fact",
+      "control": "sed -i \"s/(yeah-touch--winner-call #'winner-redo)/(winner-redo)/\" payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }
