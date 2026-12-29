@@ -924,6 +924,26 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-phone-clothes-answer-on-the-emacs-of-the-phone",
+      "text": "The phone clothes load and the touch road answers on the Emacs of the phone: under the provided android feature the header button and the in-field Send bind every guarded pointer road (finger mouse-1, stylus mouse-3, the press that runs nothing, the guarded drag), a press alone runs no action, and the check answers green on the 31.1 stand; a missing stand answers unknown, never pass.",
+      "scope": [ "payload/yeah-mobile/yeah/", "scripts/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        { "kind": "verifier", "spec": "./scripts/check-phone-emacs.sh 31" }
+      ],
+      "falsifier": "the check passes when a header button or in-field Send drops a guarded road, when a press runs the action, or when the 31.1 stand is missing and the leg answers pass instead of unknown",
+      "register": "fact",
+      "control": "sed -i '/header-line drag-mouse-1/d' payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }
