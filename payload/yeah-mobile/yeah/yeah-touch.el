@@ -40,6 +40,7 @@
 ;; Required up front: `yeah-touch-activate' turns the mode on, and
 ;; a library loaded after the activation would leave the mode a
 ;; free function to the byte compiler.
+(require 'winner)
 (require 'yeah-scroll)
 (require 'subr-x)
 
