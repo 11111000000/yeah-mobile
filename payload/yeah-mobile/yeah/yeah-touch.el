@@ -476,18 +476,38 @@ the run.  A foreign screen answers for nobody."
   "Return non-nil when the toolbar context has a live run.
 The control's active turn is the fact the button must follow: the
 projection can lag behind the run, and a Stop that outlives the
-run is a button aimed at nothing."
+run is a button aimed at nothing.  In the service placement the
+turn runs in the child Emacs: the service-ui buffer is all the UI
+holds of it, and its busy flag (set from the prompt until the
+service answers the outcome) and its live view state are the run.
+Without that branch a service turn showed no Stop in the toolbar
+or the header strip -- the one cancel the person could not take."
   (when-let* ((buffer (yeah-touch--context-journal-buffer)))
     (with-current-buffer buffer
       (and (derived-mode-p 'yeah-journal-mode)
-           (boundp 'yeah-product--control)
-           yeah-product--control
-           (let ((turn (and (fboundp 'yeah-control-active-turn)
-                            (yeah-control-active-turn
-                             yeah-product--control))))
-             (and turn
-                  (or (not (fboundp 'yeah-turn-done))
-                      (not (yeah-turn-done turn)))))))))
+           (or
+            ;; The attached placement: the control owns the active turn.
+            (and (boundp 'yeah-product--control)
+                 yeah-product--control
+                 (let ((turn (and (fboundp 'yeah-control-active-turn)
+                                  (yeah-control-active-turn
+                                   yeah-product--control))))
+                   (and turn
+                        (or (not (fboundp 'yeah-turn-done))
+                            (not (yeah-turn-done turn))))))
+            ;; The service placement: the view of the child's run.
+            (and (derived-mode-p 'yeah-service-ui-mode)
+                 (or (and (boundp 'yeah-service-ui--busy)
+                          yeah-service-ui--busy)
+                     (let* ((journal (and (boundp 'yeah-journal--current)
+                                          yeah-journal--current))
+                            (state (and journal
+                                        (plist-get
+                                         (plist-get
+                                          (yeah-journal-view journal)
+                                          :status)
+                                         :state))))
+                       (member state '("running" "cancelling"))))))))))
 
 (defun yeah-touch--permission-count ()
   "Return how many approval questions the kernel holds, or 0.
@@ -1292,8 +1312,13 @@ the journal already owns the selection."
              (buffer-live-p buffer))
     (with-current-buffer buffer
       (when (and (derived-mode-p 'yeah-journal-mode)
-                 (boundp 'yeah-product--control)
-                 yeah-product--control
+                 ;; The attached placement names its control in the
+                 ;; buffer; the service placement names it by mode --
+                 ;; the driver of the service-ui journal is the road
+                 ;; to the child, and the composer's send rides it.
+                 (or (and (boundp 'yeah-product--control)
+                          yeah-product--control)
+                     (derived-mode-p 'yeah-service-ui-mode))
                  (not (cl-some
                        (lambda (window)
                          (and (window-live-p window)
