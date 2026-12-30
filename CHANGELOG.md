@@ -9,6 +9,14 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.84 — 2026-12-30
+
+- A session replay no longer duplicates the answer that was streaming
+  when the session was saved: the streamed text commits as the history
+  the screen already showed, and the replayed record lands as its one
+  canonical row, reconciled by the journal id instead of becoming a
+  second assistant message.
+
 ## v0.83 — 2026-12-30
 
 - The kernel rides v0.23.0 (waves i311–i312): the agent's reads ignore
