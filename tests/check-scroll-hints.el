@@ -21,6 +21,11 @@
 ;; placement bites without a display, the scroll hides and re-arms
 ;; while anything else dismisses, and a batch session (no display at
 ;; all) stays silent -- the arrows exist only on the screen.  The
+;; refinement of 2026-12-30 is guarded here too: only the glass arms
+;; the reveal -- a scroll the wheel or the keyboard drives hides and
+;; leaves them away -- and the reveal rises the arrow of the
+;; gesture's direction alone, nothing for a view that did not move,
+;; and a tap re-aims the direction for the arrow back.  The
 ;; older roads stay guarded: `yeah-touch' wires the enablement,
 ;; `set-frame-buffer' is a name no Emacs ever defined (the v0.69
 ;; journal), and Emacs 31.1 obsoleted the plain `if-let'.
@@ -68,6 +73,18 @@
                    scroll-up-command scroll-down-command))
   (yeah-check--assert (memq command yeah-scroll-hints--scroll-commands)
                       (format "%S is not a scroll command" command)))
+
+;; 1b. the touch roads: the drag and the fling twins are scrolls,
+;; and they are the only commands the reveal may arm from -- the
+;; wheel and the keyboard read the wider set and never rise the
+;; hints (the owner's word of 2026-12-30).
+(dolist (command yeah-scroll-hints--touch-commands)
+  (yeah-check--assert (memq command yeah-scroll-hints--scroll-commands)
+                      (format "%S is a touch road outside the scroll commands" command)))
+(yeah-check--assert (null (memq 'mwheel-scroll yeah-scroll-hints--touch-commands))
+                    "the wheel counts as a touch road")
+(yeah-check--assert (null (memq 'scroll-up-command yeah-scroll-hints--touch-commands))
+                    "the keyboard counts as a touch road")
 
 ;; 2. the wiring of the phone: `yeah-touch' requires `yeah-scroll'
 ;; before the definition of `yeah-touch-activate', the activation
@@ -178,8 +195,10 @@
 ;; begin with, so the asserts read the timer and the state.
 (yeah-scroll-hints-mode 1)
 (yeah-check--assert
- (and (memq #'yeah-scroll-hints--post-command
-            (default-value 'post-command-hook))
+(and (memq #'yeah-scroll-hints--post-command
+           (default-value 'post-command-hook))
+      (memq #'yeah-scroll-hints--pre-command
+            (default-value 'pre-command-hook))
       (memq #'yeah-scroll-hints--frame-deleted
             (default-value 'delete-frame-functions)))
  "the mode did not install its hooks")
@@ -365,6 +384,132 @@
                       "yeah-scroll calls no if-let* at all -- the obsoletion claim lost its site")
   (yeah-check--assert (null (string-match "(if-let (" source))
                       "yeah-scroll calls the obsolete plain if-let"))
+
+;; 13. only the glass arms the reveal: a scroll the wheel or the
+;; keyboard drives hides what stands and cancels what waits, so the
+;; arrows never rise over a view the keyboard moved -- the owner's
+;; word of 2026-12-30.  The keyboard scroll must land between the
+;; touch events and the reveal and leave nothing behind.
+(let ((inhibit-message t)
+      (buffer (window-buffer (selected-window))))
+  (with-current-buffer buffer
+    (setq major-mode 'yeah-journal-mode))
+  (cl-letf (((symbol-function 'display-graphic-p) (lambda () t)))
+    (let ((this-command 'scroll-up-command))
+      (yeah-scroll-hints--post-command))
+    (yeah-check--assert (null yeah-scroll-hints--timer)
+                        "13: a keyboard scroll armed the reveal")
+    (let ((this-command 'mwheel-scroll))
+      (yeah-scroll-hints--post-command))
+    (yeah-check--assert (null yeah-scroll-hints--timer)
+                        "13: a wheel scroll armed the reveal")
+    (let ((this-command 'pixel-scroll-precision-scroll-up))
+      (yeah-scroll-hints--post-command))
+    (yeah-check--assert (null yeah-scroll-hints--timer)
+                        "13: a wheel pixel scroll armed the reveal")
+    (let ((this-command 'touch-screen-scroll))
+      (yeah-scroll-hints--post-command))
+    (yeah-check--assert (timerp yeah-scroll-hints--timer)
+                        "13: a touch scroll armed no reveal")
+    (let ((this-command 'scroll-down-command))
+      (yeah-scroll-hints--post-command))
+    (yeah-check--assert (null yeah-scroll-hints--timer)
+                        "13: a keyboard scroll left a touch reveal waiting -- the arrows would rise over a keyboard view")
+    (yeah-check--assert (null yeah-scroll-hints--shown)
+                        "13: a keyboard scroll left the arrows shown")
+    (yeah-scroll-hints--hide))
+  (with-current-buffer buffer
+    (setq major-mode 'fundamental-mode)))
+
+;; 14. the direction: the reveal rises the arrow of the side the
+;; finger moved toward, alone -- a view that walked toward the end
+;; rises the arrow down, one that walked toward the beginning the
+;; arrow up, one that moved nowhere rises nothing -- and a tap on an
+;; arrow re-aims the direction so the arrow back the other way
+;; stands ready at rest (the owner's word of 2026-12-30).
+(let ((inhibit-message t)
+      (buffer (window-buffer (selected-window)))
+      (ensured nil))
+  (unwind-protect
+      (progn
+        (with-current-buffer buffer
+          (setq major-mode 'yeah-journal-mode)
+          (erase-buffer)
+          (insert (make-string 20000 ?x)))
+        (cl-letf (((symbol-function 'display-graphic-p) (lambda () t))
+                  ((symbol-function 'yeah-scroll-hints--ensure)
+                   (lambda (which) (push which ensured) 'fake-frame))
+                  ((symbol-function 'yeah-scroll-hints--finger-down-p)
+                   (lambda () nil))
+                  ((symbol-function 'select-frame-set-input-focus) #'ignore))
+          ;; the walk toward the end: the view moved from the head
+          ;; into the middle, the arrow down rises alone
+          (let ((this-command 'touch-screen-scroll))
+            (yeah-scroll-hints--pre-command)
+            (set-window-start (selected-window) 15000)
+            (yeah-scroll-hints--post-command))
+          (yeah-check--assert (eq yeah-scroll-hints--direction 'down)
+                              "14: a walk toward the end did not read as down")
+          (yeah-scroll-hints--reveal)
+          (yeah-check--assert (equal ensured '(down))
+                              (format "14: the down gesture rose %S" ensured))
+          ;; the walk toward the beginning: the arrow up rises alone
+          (setq ensured nil)
+          (yeah-scroll-hints--hide)
+          (let ((this-command 'touch-screen-scroll))
+            (yeah-scroll-hints--pre-command)
+            (set-window-start (selected-window) 1)
+            (yeah-scroll-hints--post-command))
+          (yeah-check--assert (eq yeah-scroll-hints--direction 'up)
+                              "14: a walk toward the beginning did not read as up")
+          (yeah-scroll-hints--reveal)
+          (yeah-check--assert (equal ensured '(up))
+                              (format "14: the up gesture rose %S" ensured))
+          ;; a gesture that moved the view nowhere keeps the screen
+          ;; quiet, whatever edges stand far
+          (setq ensured nil)
+          (yeah-scroll-hints--hide)
+          (let ((this-command 'touch-screen-scroll))
+            (yeah-scroll-hints--pre-command)
+            (yeah-scroll-hints--post-command))
+          (yeah-check--assert (null yeah-scroll-hints--direction)
+                              "14: a still gesture read a direction")
+          (yeah-scroll-hints--reveal)
+          (yeah-check--assert (null ensured)
+                              (format "14: a still gesture rose %S" ensured))
+          ;; the tap: the up arrow jumps to the beginning and re-aims
+          ;; the direction, so the arrow down stands ready at rest
+          (yeah-scroll-hints--hide)
+          (yeah-scroll-hints--click-up)
+          (yeah-check--assert (eq yeah-scroll-hints--direction 'down)
+                              "14: the tap on the arrow up did not re-aim the direction")
+          (yeah-check--assert (timerp yeah-scroll-hints--timer)
+                              "14: the tap armed no reveal for the arrow back")
+          (yeah-scroll-hints--hide))
+        (with-current-buffer buffer
+          (erase-buffer)
+          (setq major-mode 'fundamental-mode)))
+    (with-current-buffer buffer
+      (erase-buffer))))
+
+;; 15. the edge is not a fault: a fling at either end makes the
+;; pixel scroll signal boundary after boundary.  The guard must swallow
+;; those two signals only -- because Emacs turns every bell on this
+;; port into vibrator traffic; any other error still announces itself.
+(let ((boundary
+       (condition-case err
+           (yeah-scroll--without-gc
+            (lambda () (signal 'end-of-buffer '(the edge))))
+         (error err)))
+      (other
+       (condition-case err
+           (yeah-scroll--without-gc
+            (lambda () (signal 'arith-error '(real failure))))
+         (error err))))
+  (yeah-check--assert (null boundary)
+                      "15: a boundary fling was not quiet -- the bell buzzed again")
+  (yeah-check--assert (eq (car other) 'arith-error)
+                      "15: the boundary guard swallowed a real error"))
 
 (if yeah-check--failures
     (progn

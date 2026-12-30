@@ -9,6 +9,14 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.82 — 2026-12-30
+
+- A fling that reaches the beginning or end of the journal no longer
+  rings the boundary signal for every remaining animation frame.  On
+  this port the bell is the vibrator, so the repeated «End of buffer»
+  road felt like a buzz that would not stop; the scroll now treats the
+  edge as an edge and still lets real errors signal.
+
 ## v0.81 — 2026-12-30
 
 - Install the scroll collector guard when scroll hints are enabled, not

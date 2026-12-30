@@ -79,7 +79,10 @@
    "the hint frame still carries a menu bar")
   (yeah-frame-check--assert
    (eq (alist-get 'vertical-scroll-bars params) nil)
-   "the hint frame still carries a scroll bar"))
+   "the hint frame still carries a scroll bar")
+  (yeah-frame-check--assert
+   (eq (alist-get 'no-special-glyphs params) t)
+   "the frame draws special glyphs: with no fringes the truncation dollar is drawn into the arrow picture -- the owner's crop of 2026-12-30"))
 
 ;; 2. the buffer is the picture: no mode line, no header line, no
 ;; truncation, no cursor -- asserted even when the buffer already
@@ -254,6 +257,9 @@
   (yeah-frame-check--assert
    (string-search "(no-focus-on-map . t)" source)
    "yeah-scroll does not name no-focus-on-map")
+  (yeah-frame-check--assert
+   (string-search "(no-special-glyphs . t)" source)
+   "yeah-scroll does not suppress the special glyphs -- the truncation dollar returns beside the arrow")
   (yeah-frame-check--assert
    (string-search "(yeah-scroll-hints--fit frame)" source)
    "yeah-scroll does not fit the frame before showing it"))
