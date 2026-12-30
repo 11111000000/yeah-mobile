@@ -58,6 +58,17 @@
   (unless (null value)
     (push (format "%s: not nil: %S" what value) yeah-check--failures)))
 
+(defun yeah-check--label-text (raw)
+  "Return RAW as the person reads the label.
+A body button pads its label and keeps its inner spaces no-break
+(`yeah-touch--nobreak-label'), and `string-trim' does not trim
+U+00A0 -- so the walk reads the text with the edges trimmed of
+either space and the inner no-break spaces read as the plain
+spaces the person sees."
+  (string-replace
+   "\u00A0" " "
+   (string-trim raw "[ \t\n\r\u00A0]+" "[ \t\n\r\u00A0]+")))
+
 (defun yeah-check--buttons (buffer)
   "Return ((LABEL . ACTION) ...) of every button in BUFFER.
 The splash screens use `insert-button', whose buttons live in
@@ -67,8 +78,9 @@ overlays, not in text properties -- the scan reads the overlays."
       (dolist (overlay (overlays-in (point-min) (point-max)))
         (when (overlay-get overlay 'button)
           (push (cons (string-trim
-                       (buffer-substring-no-properties
-                        (overlay-start overlay) (overlay-end overlay)))
+                       (yeah-check--label-text
+                        (buffer-substring-no-properties
+                         (overlay-start overlay) (overlay-end overlay))))
                       (overlay-get overlay 'action))
                 out))))
     (nreverse out)))
@@ -125,7 +137,8 @@ Return non-nil when the tap happened."
 (defun yeah-check--opens-of (buffer)
   "Return how many «Открыть агента» buttons BUFFER carries."
   (cl-count-if
-   (lambda (pair) (string-match-p "Открыть агента" (car pair)))
+   (lambda (pair)
+     (string-match-p "Открыть агента" (car pair)))
    (yeah-check--buttons buffer)))
 
 (defun yeah-check--tap-second-profile-variant ()
@@ -190,7 +203,8 @@ Return non-nil when the tap happened."
 ;; P3: tap the first provider -- the form: «Сохранить», «Назад», road.
 (yeah-check--tap (get-buffer "*Yeah мастер*") "")
 (let ((form (get-buffer "*Yeah мастер*")))
-  (yeah-check--note-true "the wizard form has no «Сохранить»" (member "Сохранить" (yeah-check--labels form)))
+  (yeah-check--note-true "the wizard form has no «Сохранить»"
+                         (member "Сохранить" (yeah-check--labels form)))
   (yeah-check--note-nil "the wizard form carries a bottom «Назад» duplicate"
                         (cl-find-if
                          (lambda (pair) (string-match-p "Назад" (car pair)))
