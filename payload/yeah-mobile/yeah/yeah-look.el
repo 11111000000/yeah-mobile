@@ -309,15 +309,33 @@ draws, so the mobile layer trusts the family by name when it is ready."
   (and (yeah-faces--android-build-p)
        (yeah-faces--android-font-ready-p)))
 
+(defun yeah-look--android-icon-char-p (char)
+  "Return non-nil when CHAR is a private-use glyph of the decoration font.
+The bundled family carries the Nerd Font private-use range, but not
+ordinary geometric markers such as U+25B8; those keep the kernel's
+own displayability answer and fall back to text when absent."
+  (and (characterp char)
+       (>= char #xe000)
+       (<= char #xf8ff)))
+
+(defun yeah-look--android-displayable-p (fallback char &optional display)
+  "Ask FALLBACK about CHAR, trusting the bundled family for PUA glyphs."
+  (or (and (yeah-look--android-font-ready-p)
+           (yeah-look--android-icon-char-p char))
+      (funcall fallback char display)))
+
 (defun yeah-look--android-icon (original &rest args)
   "Call ORIGINAL with the bundled Android family trusted for icon glyphs.
 The kernel's icon gate still asks `char-displayable-p' after the
 family check; on the port that predicate answers nil for the Nerd Font
 glyphs, so bind it to t only for the duration of the icon call."
   (if (yeah-look--android-font-ready-p)
-      (cl-letf (((symbol-function 'char-displayable-p)
-                 (lambda (&rest _) t)))
-        (apply original args))
+      (let ((displayable (symbol-function 'char-displayable-p)))
+        (cl-letf (((symbol-function 'char-displayable-p)
+                   (lambda (char &optional display)
+                     (yeah-look--android-displayable-p
+                      displayable char display))))
+          (apply original args)))
     (apply original args)))
 
 (defun yeah-look--android-glyph (original glyph &optional fallback)
@@ -326,12 +344,16 @@ The kernel's `yeah-faces-glyph' is used for display-property markers;
 the face must travel on the string or the marker loses the bundled
 font and the port draws a hex box.  FALLBACK keeps its plain face."
   (if (yeah-look--android-font-ready-p)
-      (let ((result (cl-letf (((symbol-function 'char-displayable-p)
-                              (lambda (&rest _) t)))
-                     (funcall original glyph fallback))))
+      (let* ((displayable (symbol-function 'char-displayable-p))
+             (result (cl-letf (((symbol-function 'char-displayable-p)
+                                (lambda (char &optional display)
+                                  (yeah-look--android-displayable-p
+                                   displayable char display))))
+                       (funcall original glyph fallback))))
         (if (and (stringp result)
                  (not (string-empty-p result))
-                 (equal result glyph))
+                 (equal result glyph)
+                 (yeah-look--android-icon-char-p (string-to-char result)))
             (let ((copy (copy-sequence result)))
               (add-face-text-property
                0 (length copy)

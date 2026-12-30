@@ -1366,7 +1366,7 @@
     },
     {
       "id": "the-phone-draws-icons-when-the-font-is-ready",
-      "text": "on Android the mobile look layer trusts the bundled Symbols Nerd Font Mono when the port's char-displayable-p refuses a private-use glyph: the kernel icon gate passes through the look advice, the journal keeps the provider's font face on quiet-line display strings and outline markers, and touch buttons add their face without overwriting the icon face, so the icons draw instead of hex boxes while a fontless display keeps the readable text",
+      "text": "on Android the mobile look layer trusts the bundled Symbols Nerd Font Mono only for private-use glyphs when the port's char-displayable-p refuses them: Nerd icons and quiet-line glyphs draw with the provider's font face, touch buttons add their face without overwriting the icon face, and geometric markers the Nerd font does not carry keep the displayability fallback instead of a box; a fontless display keeps the readable text",
       "scope": [
         "payload/yeah-mobile/yeah/yeah-look.el",
         "payload/yeah-mobile/yeah/yeah-journal.el",
@@ -1385,7 +1385,7 @@
           "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/nerd-icons -l tests/check-mobile-icons.el"
         }
       ],
-      "falsifier": "the Android look layer drops a glyph whose bundled family is ready because char-displayable-p answered nil, the quiet line or marker loses the icon font face, a touch button overwrites it, or the fontless fallback stops keeping the readable text",
+      "falsifier": "the Android look layer drops a PUA glyph whose bundled family is ready because char-displayable-p answered nil, forces a non-PUA marker the font lacks, the quiet line loses the icon font face, a touch button overwrites it, or the fontless fallback stops keeping the readable text",
       "register": "fact",
       "control": "sed -i 's/(and (yeah-faces--android-build-p)/(and nil (yeah-faces--android-build-p)/' payload/yeah-mobile/yeah/yeah-look.el",
       "catches": null,

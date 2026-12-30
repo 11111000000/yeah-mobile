@@ -202,15 +202,26 @@ getter the registry does not own."
            (yeah-check-icons--face-has-family-p
             face yeah-faces--icon-font-family)
            "the quiet line stripped the icon font face from its display property"))
-        ;; A marker returned through yeah-faces-glyph must carry the
-        ;; same face, or the journal outline draws a hex box.
+        ;; A geometric marker is not in the bundled Nerd font: when
+        ;; char-displayable-p refuses it the kernel must keep its
+        ;; readable fallback instead of forcing a hex box.
         (let* ((marker (yeah-presentation-marker 'tool 1))
                (face (and (stringp marker)
                           (get-text-property 0 'face marker))))
           (yeah-check-icons--assert
-           (yeah-check-icons--face-has-family-p
-            face yeah-faces--icon-font-family)
-           "the presentation marker lost the icon font face on Android"))
+           (null marker)
+           "the Android marker ignored the displayability fallback"))
+        ;; A private-use glyph the family carries must still travel with
+        ;; the decoration face through the marker path.
+        (let* ((private (string #xea77))
+               (marker (yeah-faces-glyph private "fallback"))
+               (face (and (stringp marker)
+                          (get-text-property 0 'face marker))))
+          (yeah-check-icons--assert
+           (and (equal marker private)
+                (yeah-check-icons--face-has-family-p
+                 face yeah-faces--icon-font-family))
+           "a private-use Android glyph lost the decoration face"))
         ;; A tappable button must add its face without overwriting the
         ;; provider's face on an embedded icon.
         (dolist (button (list (yeah-touch--button
