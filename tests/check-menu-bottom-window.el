@@ -105,7 +105,7 @@
         (yeah-touch--journal-menu-open)
         (let ((text (with-current-buffer (get-buffer "*Yeah меню*")
                       (buffer-substring-no-properties (point-min) (point-max)))))
-          (unless (string-match-p (yeah-tr "New session") text)
+          (unless (string-match-p (yeah-touch--label-key (yeah-tr "New session")) text)
             (error "the journal menu misses New session"))
           (unless (string-match-p (yeah-tr "Write") text)
             (error "the journal menu misses Write"))
@@ -123,7 +123,7 @@
            (list (list :id "s1" :title "One" :status 'completed :mtime nil)))
           (let ((body (buffer-substring-no-properties (point-min) (point-max)))
                 (header (check-menu--header-text header-line-format)))
-            (unless (string-match-p (yeah-tr "New session") body)
+            (unless (string-match-p (yeah-touch--label-key (yeah-tr "New session")) body)
               (error "the session list body misses the New session button"))
             (when (string-match-p "Новая" header)
               (error "the session list header still carries the new button: %S"

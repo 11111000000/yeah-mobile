@@ -54,7 +54,10 @@
   (yeah-splash--wizard-open)
   (let ((picker (buffer-string)))
     (yeah-qwen-check--note
-     (string-match-p (regexp-quote "Qwen — Token Plan") picker)
+     ;; The preset is a body button: its label is one atomic tap
+     ;; target with no-break spaces (the walk of 2026-12-30), so the
+     ;; search reads the characters the button carries.
+     (string-match-p (regexp-quote (yeah-touch--label-key "Qwen — Token Plan")) picker)
      "the picker does not offer Qwen — Token Plan")
     (yeah-qwen-check--note
      (not (string-match-p "DashScope" picker))

@@ -74,11 +74,17 @@
            (cl-some
             (lambda (overlay)
               (when (overlay-get overlay 'button)
-                (let ((text (string-trim
-                             (buffer-substring-no-properties
-                              (overlay-start overlay)
-                              (overlay-end overlay)))))
-                  (and (equal text label)
+                (let ((text (buffer-substring-no-properties
+                             (overlay-start overlay)
+                             (overlay-end overlay))))
+                  ;; The button's air is no-break space (the walk of
+                  ;; 2026-12-30), and the label itself reads the
+                  ;; characters the button carries.
+                  (and (string-match-p
+                        (concat "\\`[ \u00A0]*"
+                                (regexp-quote (yeah-touch--label-key label))
+                                "[ \u00A0]*\\'")
+                        text)
                        (overlay-get overlay 'action)))))
             (overlays-in (point-min) (point-max)))))))
 

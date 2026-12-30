@@ -1629,6 +1629,29 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-touch-button-is-atomic",
+      "text": "a body touch button is one atomic tap target: every plain space of its label becomes a no-break space and the buffer wraps at words, so the space between two buttons stays the only break opportunity of a row and a button that does not fit the line moves to the next line whole instead of breaking mid-label (the walk of 2026-12-30 on the splash row «Настройки» + «Провайдер и модели»); the label rebuild keeps each character's own properties, and the special display of the no-break space stays off in the buffer; a label longer than the whole line still breaks at the edge -- the worst case is the old behavior",
+      "scope": [ "payload/yeah-mobile/yeah/yeah-touch.el", "tests/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-touch-button-is-atomic.el"
+        }
+      ],
+      "falsifier": "the check passes a button whose label keeps plain spaces, a buffer that does not wrap at words, a no-break display left on, or a no-break space that dropped the label's own properties",
+      "register": "fact",
+      "control": "sed -i 's/(yeah-touch--nobreak-label label)/label/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }

@@ -95,8 +95,9 @@
      (not (string-search "Новая" text))
      "the session-list header still carries the new-session button")
     (yeah-check-hicons--assert
-     (string-search (yeah-tr "New session")
-                    (buffer-substring-no-properties (point-min) (point-max)))
+     (string-search
+      (yeah-touch--label-key (yeah-tr "New session"))
+      (buffer-substring-no-properties (point-min) (point-max)))
      "the session-list body misses the new-session button")
     (yeah-check-hicons--assert
      (and (or (string-search "×" text) (string-search "✕" text))
