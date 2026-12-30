@@ -27,6 +27,22 @@
 ;; glass the gesture is not over, and rising mid-drag between the
 ;; finger's own events is the flicker.
 ;;
+;; The refinement of 2026-12-30: the hints ride the glass alone and
+;; carry the direction of the gesture.  A scroll the wheel or the
+;; keyboard drives never arms the reveal and takes standing arrows
+;; away -- the hints belong to the finger and the stylus, not to a
+;; view the keyboard moved.  The reveal rises the arrow of the side
+;; the finger moved toward: toward the beginning, only the arrow up;
+;; toward the end, only the arrow down; a gesture that moved the
+;; view nowhere keeps the screen quiet.  The direction is the net of
+;; the whole gesture -- a snapshot of the window start at the first
+;; event, read against the view at every event -- and a tap on an
+;; arrow re-aims it, so the arrow back the other way stands ready.
+;; The truncation dollar the owner's crop caught beside the arrow is
+;; gone with the frame's own `no-special-glyphs': a frame without
+;; fringes draws its truncation glyph into the text, and this frame
+;; draws nothing but the arrow.
+;;
 ;; The hot path of a scroll event allocates nothing and touches no
 ;; frame (the measurement of 2026-12-29, the same day): the gate
 ;; reads a cached verdict for the window's buffer, one reused timer
@@ -139,6 +155,17 @@ drives `mwheel-scroll'.  Every other command dismisses the hints:
 the person who moves through the buffer by a tap sees none of
 them.")
 
+(defvar yeah-scroll-hints--touch-commands
+  '(touch-screen-scroll
+    pixel-scroll-precision-scroll-up-page
+    pixel-scroll-precision-scroll-down-page)
+  "The scroll commands a finger or a stylus drives.
+The drag names `touch-screen-scroll' and the fling drives the
+page twins of `pixel-scroll-precision' -- the touch roads of the
+port, the only roads that may arm the reveal.  The wheel and the
+keyboard read the wider `yeah-scroll-hints--scroll-commands' and
+never rise the hints (the owner's word of 2026-12-30).")
+
 (defvar yeah-scroll-hints--parent nil
   "The frame the hints ride on, or nil.")
 
@@ -164,6 +191,23 @@ nothing is shown, the hot path of the gesture touches no frame at
 all, and a frame the port was never asked to show is a frame the
 port never composites.")
 
+(defvar yeah-scroll-hints--gesture-start nil
+  "The window start the current touch gesture began from, or nil.
+The pre-command hook of a fresh gesture -- the first scroll event
+after the timer went quiet -- takes this snapshot, and the scroll
+events measure the gesture's direction against it: a start that
+walked backward names the beginning, one that walked forward names
+the end.  A mid-gesture event keeps the snapshot, so the direction
+is the net of the whole gesture, not of its last pixel.")
+
+(defvar yeah-scroll-hints--direction nil
+  "The direction of the gesture the reveal belongs to.
+`up' names a view that walked toward the beginning of the buffer,
+`down' one that walked toward its end, nil a view that did not
+move.  Only the arrow of the direction rises -- the owner asked
+for the arrow of the scrolling side, and the other side stays
+quiet even when its edge stands far (2026-12-30).")
+
 (defvar yeah-scroll-hints--gate-buffer nil
   "The buffer the cached journal verdict of `yeah-scroll-hints--journal-p' reads.")
 
@@ -182,7 +226,13 @@ the live symbol costs one hash lookup, not a mode walk.")
   "Open EDGE (`min' or `max') of the buffer that was scrolling."
   (when (window-live-p yeah-scroll-hints--window)
     (with-selected-window yeah-scroll-hints--window
-      (yeah-scroll-hints--goto-edge edge)))
+      (yeah-scroll-hints--goto-edge edge)
+      ;; The jump is the new still point of the gesture state: the
+      ;; next touch gesture measures its direction from here, not
+      ;; from where the finger last left the glass.
+      (setq yeah-scroll-hints--gesture-start (window-start))
+      (setq yeah-scroll-hints--direction
+            (if (eq edge 'min) 'down 'up))))
   (when (frame-live-p yeah-scroll-hints--parent)
     (ignore-errors (select-frame-set-input-focus
                     yeah-scroll-hints--parent)))
@@ -228,6 +278,47 @@ the live symbol costs one hash lookup, not a mode walk.")
   "The keymap of the arrow down.")
 
 ;;; The state the scroll drives
+
+(defun yeah-scroll-hints--touch-scroll-p ()
+  "Non-nil when THIS-COMMAND's scroll came from the glass.
+A drag names `touch-screen-scroll', a fling drives the page twins
+-- the touch commands -- and any scroll that runs while a touch
+tool stands on the glass is a touch scroll whatever command the
+port picked for it.  The wheel and the keyboard answer nil: their
+scrolls must never rise the hints (the owner's word of
+2026-12-30)."
+  (or (memq this-command yeah-scroll-hints--touch-commands)
+      (and (boundp 'touch-screen-current-tool)
+           touch-screen-current-tool)))
+
+(defun yeah-scroll-hints--pre-command ()
+  "Take the still point a fresh touch gesture measures from.
+The first scroll event after the timer went quiet snapshots the
+window start; the events of the gesture then read their direction
+against it.  A mid-gesture event keeps the snapshot -- the timer
+stands armed -- so the gesture answers with its net walk.  The
+path is two `eq' tests for every command the app runs and one
+`window-start' read for a scroll: nothing is allocated."
+  (when (and (memq this-command yeah-scroll-hints--scroll-commands)
+             (null yeah-scroll-hints--timer)
+             (yeah-scroll-hints--journal-p (selected-window)))
+    (setq yeah-scroll-hints--gesture-start
+          (window-start (selected-window)))))
+
+(defun yeah-scroll-hints--track-direction ()
+  "Read the gesture's direction from where the view stands now.
+The view walked toward the beginning names `up', toward the end
+names `down', and a start equal to the snapshot names a gesture
+that moved nothing -- nil, the quiet direction.  The read is one
+`window-start' and two comparisons: the hot path of the gesture
+allocates nothing."
+  (when (and (integerp yeah-scroll-hints--gesture-start)
+             (yeah-scroll-hints--journal-p (selected-window)))
+    (let ((start (window-start (selected-window))))
+      (setq yeah-scroll-hints--direction
+            (cond ((< start yeah-scroll-hints--gesture-start) 'up)
+                  ((> start yeah-scroll-hints--gesture-start) 'down)
+                  (t nil))))))
 
 (defun yeah-scroll-hints--far-p (position window)
   "Non-nil when POSITION is not visible in WINDOW.
@@ -325,6 +416,12 @@ the arrow text is in the buffer."
     (vertical-scroll-bars . nil)
     (left-fringe . 0)
     (right-fringe . 0)
+    ;; The frame has no fringes, so a truncation glyph would be
+    ;; drawn into the text area -- the dollar the owner's crop of
+    ;; 2026-12-30 caught standing beside the arrow.  `no-special-glyphs'
+    ;; is the tooltip's own answer: no truncation or continuation
+    ;; glyph is drawn in this frame, whatever the font metrics say.
+    (no-special-glyphs . t)
     (min-width . 1)
     (min-height . 1)
     (width . 1)
@@ -471,6 +568,8 @@ actually there."
         yeah-scroll-hints--parent nil
         yeah-scroll-hints--window nil
         yeah-scroll-hints--shown nil
+        yeah-scroll-hints--gesture-start nil
+        yeah-scroll-hints--direction nil
         yeah-scroll-hints--gate-buffer nil
         yeah-scroll-hints--gate-mode nil
         yeah-scroll-hints--gate-journal-p nil))
@@ -502,7 +601,14 @@ allocates nothing; a gesture builds exactly one."
                           #'yeah-scroll-hints--reveal))))
 
 (defun yeah-scroll-hints--post-command ()
-  "Keep the arrows away while the buffer runs, bring them up at rest."
+  "Keep the arrows away while the buffer runs, bring them up at rest.
+Only a scroll from the glass may arm the reveal: the wheel and the
+keyboard take standing arrows away and leave them away -- a view
+the keyboard moved carries no hints (the owner's word of
+2026-12-30).  A command that is not a scroll leaves the arrows
+hanging while the person stays in the journal window they scrolled
+in, and only leaving that window dismisses them (the request of
+2026-12-29)."
   (if (and (memq this-command yeah-scroll-hints--scroll-commands)
            (display-graphic-p)
            (frame-live-p (selected-frame))
@@ -511,15 +617,23 @@ allocates nothing; a gesture builds exactly one."
            ;; it covers, and the arrows must not stand while the
            ;; finger moves over them (the walk of 2026-12-29).
            (or (yeah-scroll-hints--journal-p (selected-window))
-               (yeah-scroll-hints--hint-window-p (selected-window))))
+               (yeah-scroll-hints--hint-window-p (selected-window)))
+           (yeah-scroll-hints--touch-scroll-p))
+      ;; Only a scroll from the glass runs the gesture: the line
+      ;; below is the claim's control site -- the station swaps it
+      ;; for `yeah-scroll-hints--hide' and the check must fail.
       (yeah-scroll-hints--scroll)
-    ;; A command that is not a scroll no longer takes the arrows away
-    ;; while the person stays in the journal window they scrolled in:
-    ;; at rest the arrows hang so a tap can reach them, instead of
-    ;; blinking off on the next touch event (the request of
-    ;; 2026-12-29).  Only leaving that window dismisses them.
-    (unless (yeah-scroll-hints--still-here-p)
-      (yeah-scroll-hints--hide))))
+    ;; The wheel and the keyboard never carry the hints: their
+    ;; scroll hides what stands and cancels what waits, so a reveal
+    ;; a touch gesture armed cannot rise over a view the keyboard
+    ;; moved.
+    (if (memq this-command yeah-scroll-hints--scroll-commands)
+        (yeah-scroll-hints--hide)
+      ;; A command that is not a scroll leaves the arrows hanging
+      ;; while the person stays in the journal window they scrolled
+      ;; in; only leaving that window dismisses them.
+      (unless (yeah-scroll-hints--still-here-p)
+        (yeah-scroll-hints--hide)))))
 
 (defun yeah-scroll-hints--still-here-p ()
   "Non-nil when the hints' journal window is still the selected one.
@@ -566,16 +680,21 @@ the arrows stand hidden -- which is most of a gesture."
   (when (yeah-scroll-hints--journal-p (selected-window))
     (setq yeah-scroll-hints--parent (selected-frame)
           yeah-scroll-hints--window (selected-window)))
+  (yeah-scroll-hints--track-direction)
   (yeah-scroll-hints--arm-timer))
 
 (defun yeah-scroll-hints--reveal ()
-  "Show the arrows of the edges that stand far, once the scroll rests.
+  "Show the arrow of the direction the finger moved toward, at rest.
 The single show of a gesture.  The reveal cannot raise: a dead
 window or a switched buffer leaves the screen quiet, and an error
 would read as a broken app (the phone run of 2026-12-27 taught
 the same lesson to the mode line).  The shown flag records what
 actually stands on the screen, so the next gesture knows whether
-there is anything to take away."
+there is anything to take away.  The direction carries the arrow:
+scroll toward the beginning rises the arrow up alone, toward the
+end the arrow down alone, and a view that did not move rises
+nothing even when both edges stand far (the owner's word of
+2026-12-30)."
   (setq yeah-scroll-hints--timer nil)
   ;; The finger still on the glass means the gesture is not over: wait
   ;; for the lift instead of rising mid-drag, which blinked the arrows
@@ -591,10 +710,12 @@ there is anything to take away."
                (yeah-scroll-hints--journal-p window))
       (condition-case err
           (with-current-buffer (window-buffer window)
-            (when (yeah-scroll-hints--far-p (point-min) window)
+            (when (and (eq yeah-scroll-hints--direction 'up)
+                       (yeah-scroll-hints--far-p (point-min) window))
               (when (yeah-scroll-hints--ensure 'up)
                 (setq showed t)))
-            (when (yeah-scroll-hints--far-p (point-max) window)
+            (when (and (eq yeah-scroll-hints--direction 'down)
+                       (yeah-scroll-hints--far-p (point-max) window))
               (when (yeah-scroll-hints--ensure 'down)
                 (setq showed t)))
             (unless showed
@@ -629,9 +750,11 @@ scroll, not to the hints."
   :init-value nil
   (if yeah-scroll-hints-mode
       (progn
+        (add-hook 'pre-command-hook #'yeah-scroll-hints--pre-command)
         (add-hook 'post-command-hook #'yeah-scroll-hints--post-command)
         (add-hook 'delete-frame-functions
                   #'yeah-scroll-hints--frame-deleted))
+    (remove-hook 'pre-command-hook #'yeah-scroll-hints--pre-command)
     (remove-hook 'post-command-hook
                  #'yeah-scroll-hints--post-command)
     (remove-hook 'delete-frame-functions
