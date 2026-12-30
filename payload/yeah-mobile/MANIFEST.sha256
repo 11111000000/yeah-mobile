@@ -97,7 +97,7 @@ bda4bebefc325dd8921dee322db9413b098e055cd166b7a7f97fcc0117e287b2  ./yeah/yeah-ev
 d3775b8c4932fd291a2b60a23dfc0670f540cd3a61d75c7f84786e551dde178c  ./yeah/yeah-events.el
 54af783d91065e851bca668d879daf3177fc7c89d15d883426faaa0b8fc18a4c  ./yeah/yeah-exit-writer.el
 c95d9454cd8fb731067ba4bd658cb04e5fa7195a37e0fd05840a1b41f98f9804  ./yeah/yeah-extension.el
-bcb1763de558e6b423634628fa3ed97f668b3cff0fadfb6fba853a6d5c17ca30  ./yeah/yeah-faces.el
+b5fe6c3298e108eb6a2b3af8384efe2875db44bd95e1de8fef2bd88934f5f79a  ./yeah/yeah-faces.el
 d51047ed006d9689929683f79590b73ee7bf55f8e280f3e0ca8b7158048e3434  ./yeah/yeah-fetch.el
 eab792805f065773e3e2c1e704dc4d4d15cec83faf144adbf7162f8c707fcc5b  ./yeah/yeah-files.el
 f61b8bc1902f60dbad25037d10d59c46f66e8ebfce61d45240ad59ee043cac97  ./yeah/yeah-git.el
@@ -131,7 +131,7 @@ c7e3b60cd8afe7dfefe49ac28314d0bd6adfd517a027cd121ddf1ebbea2e7e71  ./yeah/yeah-pr
 87991b2602061c7697a6d45aea8d65cc2f7a502d1175e4e8a0dbae8627984bc3  ./yeah/yeah-presentation.el
 6c10f7deb15a05db600ab9a76d081fa986a96051eee4e8469fffaabff8aa0b48  ./yeah/yeah-proc.el
 7b98adc2c15dd133ccd6f08e722fac2aae7c7c9b786779c3505a5d9fed93cd83  ./yeah/yeah-process.el
-9ed38e582dd32cee83b485406b220a26cddea9aee6e390aef7bed8f252136a61  ./yeah/yeah-product.el
+efdf88cec76b91c35a7cf70ce14c40fa4d22fd65f79b5d9c6937d161048d7f38  ./yeah/yeah-product.el
 15a4956083fe41ace1be5377e9990fd5603653c5dde4fb9f77eaf69d25350fb5  ./yeah/yeah-refactor.el
 6f324d7cb40160b85b762f6bd8aec5e5ebb6a9bcbbeee359c82a4fadffdf9d0e  ./yeah/yeah-result.el
 cca55cd9ef38c51a7a8ffa834df6cfe6dcfdbb21f80f12ee077da0c596d58349  ./yeah/yeah-risk.el

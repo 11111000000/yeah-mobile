@@ -40,6 +40,10 @@
        (emacs-dir (expand-file-name ".emacs.d" home))
        (mobile (expand-file-name "yeah-mobile" emacs-dir))
        (lib (expand-file-name "lib" mobile))
+       (bin (expand-file-name "bin" home))
+       (client (expand-file-name "emacsclient" bin))
+       (expected-server (expand-file-name "server"
+                                          (expand-file-name "run" mobile)))
        (user-emacs-directory (file-name-as-directory emacs-dir))
        (yeah-mobile-home mobile)
        (process-environment (cons (concat "HOME=" home) process-environment))
@@ -48,6 +52,10 @@
   (unwind-protect
       (progn
         (make-directory lib t)
+        (make-directory bin t)
+        (with-temp-file client
+          (insert "#!/bin/sh\n"))
+        (set-file-modes client #o755)
         (dolist (pkg '("yeah" "gptel" "compat" "transient" "nerd-icons"))
           (make-symbolic-link (expand-file-name pkg payload)
                               (expand-file-name pkg lib) t))
@@ -76,6 +84,12 @@
                          " (fboundp 'yeah-gptel-request)"
                          " (and (boundp 'gptel-model) gptel-model)"
                          " (equal (getenv \"YEAH_ACP_ACCOUNT_GROQ_KEY\") \"check-provider-key\")"
+                         " (equal yeah-bridge-program " (format "%S" client) ")"
+                         " (equal yeah-bridge-server " (format "%S" expected-server) ")"
+                         " (equal (executable-find \"emacsclient\") " (format "%S" client) ")"
+                         " (and (yeah-tools-get \"bridge__eval\") t)"
+                         " (and (yeah-tools-get \"bridge__buffer_read\") t)"
+                         " (and (yeah-tools-get \"bridge__buffer_edit\") t)"
                          "))))"))))
                   (with-current-buffer out
                     (princ (buffer-string))
@@ -84,8 +98,9 @@
                      (format "the clean child exited %S: %s"
                              status (string-trim (buffer-string) "[ \t\n]+" "[ \t\n]+")))
                     (check-service-init--note
-                     (string-match-p "(t t glm-5.3-flash t)" (buffer-string))
-                     (format "the clean child ended with %s, not (t t glm-5.3-flash t)"
+                     (string-match-p "(t t glm-5.3-flash t t t t t t t)"
+                                     (buffer-string))
+                     (format "the clean child ended with %s, not (t t glm-5.3-flash t t t t t t t)"
                              (string-trim (buffer-string) "[ \t\n]+" "[ \t\n]+")))))
               (kill-buffer out)))))
     (ignore-errors (delete-directory home t))))

@@ -1216,7 +1216,7 @@
     },
     {
       "id": "the-service-child-loads-the-model-init",
-      "text": "yeah-product--service-init-file writes service-init.el that puts the payload's yeah/gptel/compat/transient/nerd-icons on the clean service child's load-path, requires gptel, gptel-openai and yeah-gptel, loads settings.el, and carries the selected provider's key one way into YEAH_ACP_ACCOUNT_<ID>_KEY; a clean Emacs started with -Q --batch on that init alone ends with a live gptel-backend, the model from settings.el, yeah-gptel-request fbound and the mapped key environment, so the child no longer dies on settings.el, and yeah-product-open falls back to the attached placement when the service cannot start",
+      "text": "yeah-product--service-init-file writes service-init.el that puts the payload's yeah/gptel/compat/transient/nerd-icons on the clean service child's load-path, requires gptel, gptel-openai and yeah-gptel, loads settings.el, carries the selected provider's key one way into YEAH_ACP_ACCOUNT_<ID>_KEY, and enables the emacsclient bridge: it puts the bundled aarch64 emacsclient on the child's path, points it at the UI's Emacs server socket, and registers bridge__eval, bridge__buffer_read and bridge__buffer_edit; a clean Emacs started with -Q --batch on that init alone ends with a live gptel-backend, the model from settings.el, yeah-gptel-request fbound, the mapped key environment and all three bridge tools registered, so the child no longer dies on settings.el, and yeah-product-open falls back to the attached placement when the service cannot start",
       "scope": [ "payload/yeah-mobile/yeah/", "tests/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
@@ -1230,7 +1230,7 @@
           "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/gptel -l tests/check-service-init-carries-gptel.el"
         }
       ],
-      "falsifier": "the clean service child loads settings.el without gptel on its load-path and dies before binding its socket, or the service init names no model",
+      "falsifier": "the clean service child loads settings.el without gptel on its load-path and dies before binding its socket, the service init names no model, or the child lacks the bundled emacsclient path, UI server socket or any of the three bridge tools",
       "register": "fact",
       "control": "sed -i 's/\\\\\"yeah\\\\\" \\\\\"gptel\\\\\" \\\\\"compat\\\\\"/\\\\\"yeah\\\\\" \\\\\"compat\\\\\"/' payload/yeah-mobile/yeah/yeah-product.el",
       "catches": null,
@@ -1365,8 +1365,56 @@
       "waiver": null
     },
     {
+      "id": "the-phone-draws-icons-when-the-font-is-ready",
+      "text": "on Android the bundled Symbols Nerd Font Mono is the trust of an icon glyph: when the family is in font-family-list, display-multi-font-p is true and yeah-faces--android-font-ready-p is true, yeah-faces-icon and yeah-faces-glyph return the private-use glyph even when the port's char-displayable-p answers nil, while a fontless display keeps the readable text",
+      "scope": [ "payload/yeah-mobile/yeah/yeah-faces.el", "tests/check-mobile-icons.el" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/nerd-icons -l tests/check-mobile-icons.el"
+        }
+      ],
+      "falsifier": "the Android icon gate drops a glyph whose bundled family is ready because char-displayable-p answered nil, or the fontless fallback stops keeping the readable text",
+      "register": "fact",
+      "control": "sed -i 's/(or (and (yeah-faces--android-build-p)/(or (and nil (yeah-faces--android-build-p)/' payload/yeah-mobile/yeah/yeah-faces.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-phone-ships-the-emacsclient-bridge",
+      "text": "the build can ship the emacsclient bridge on Android: the cross-built aarch64 emacsclient rides as libtool-emacsclient.so and the bootstrap copies it to files/bin/emacsclient, the generated UI init starts the Emacs server on a fixed socket, the clean service init registers bridge__eval, bridge__buffer_read and bridge__buffer_edit against that socket, and YEAH_MOBILE_ANDROID_DEBUG=1 selects the debuggable Android build",
+      "scope": [
+        "scripts/build-yeah-mobile.sh",
+        "scripts/check-mobile-bridge.sh",
+        "patches/EmacsApplication-bootstrap.patch",
+        "payload/yeah-mobile/yeah/yeah-product.el"
+      ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        { "kind": "verifier", "spec": "./scripts/check-mobile-bridge.sh" }
+      ],
+      "falsifier": "the build loses the debuggable switch, the APK loses the aarch64 emacsclient, the bootstrap loses the Emacs server, or the service init loses the bridge socket or any of the three bridge tools",
+      "register": "fact",
+      "control": "sed -i 's/--with-android-debug/--without-android-debug/' scripts/build-yeah-mobile.sh",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
       "id": "the-ui-writes-its-diagnostic-report",
-      "text": "the live UI writes one compact JSON diagnostic report to the shared data home and, on Android, mirrors it to the app-specific external storage: the self-test Save button and the UI report commands of the global and journal menus write source ui, display-graphic-p, display-multi-font-p, icon-policy, the font family/file/readiness gates, and icon samples, so the headless service and an ADB operator can read the UI state without the disabled emacsclient bridge or a debuggable package",
+      "text": "the live UI writes one compact JSON diagnostic report to the shared data home and, on Android, mirrors it to the app-specific external storage: the self-test Save button and the UI report commands of the global and journal menus write source ui, display-graphic-p, display-multi-font-p, icon-policy, the font family/file/readiness gates, and icon samples, so the headless service and an ADB operator can read the UI state without depending on the bridge or a debuggable package",
       "scope": [ "payload/yeah-mobile/yeah/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",

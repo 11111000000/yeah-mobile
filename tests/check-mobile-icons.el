@@ -156,6 +156,25 @@ getter the registry does not own."
      (equal line "  unknown  Test  ---\n")
      "the dressed line decorated the unknown state no table names")))
 
+;; Law two-b, Android: the port's `char-displayable-p' answers nil for
+;; private-use codepoints the bundled Symbols Nerd Font Mono draws.  A
+;; ready family is the trust there; the icon must still ride.
+(cl-letf (((symbol-function 'display-multi-font-p) (lambda () t))
+          ((symbol-function 'char-displayable-p) (lambda (&rest _) nil))
+          ((symbol-function 'font-family-list)
+           (lambda (&rest _) (list yeah-faces--icon-font-family)))
+          ((symbol-function 'yeah-faces--android-build-p) (lambda () t)))
+  (dolist (kind '(running success grants))
+    (let ((glyph (yeah-faces-icon kind 'yeah-faces-metadata)))
+      (yeah-check-icons--assert
+       (and glyph (yeah-check-icons--decorated-p glyph))
+       (format "the Android family gate dropped the %s icon when char-displayable-p said nil"
+               kind))))
+  (let ((private (string #xea77)))
+    (yeah-check-icons--assert
+     (equal (yeah-faces-glyph private "fallback") private)
+     "yeah-faces-glyph dropped a bundled Android glyph when char-displayable-p said nil")))
+
 ;; Law three, the source: the two UI files name no glyph themselves.
 ;; An `nf-' literal in a surface is a second point of adjustment --
 ;; the registry is the one the request of 2026-12-28 asked for.

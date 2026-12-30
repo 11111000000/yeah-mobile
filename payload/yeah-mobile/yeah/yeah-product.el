@@ -666,6 +666,18 @@ The tree is a map, not a task: read the files it names.
              (stringp gptel-api-key)
              (not (string-empty-p gptel-api-key)))
     (setenv (yeah-accounts-key-env-name provider) gptel-api-key)))
+(let ((tools-bin (expand-file-name \"../bin\" user-emacs-directory)))
+  (unless (member tools-bin exec-path)
+    (setq exec-path (cons tools-bin exec-path)))
+  (setenv \"PATH\" (concat tools-bin \":\" (or (getenv \"PATH\") \"\"))))
+(require 'yeah-bridge)
+(setq yeah-bridge-program
+      (expand-file-name \"emacsclient\"
+                        (expand-file-name \"../bin\" user-emacs-directory)))
+(setq yeah-bridge-server
+      (expand-file-name \"server\"
+                        (expand-file-name \"run\" yeah-mobile-home)))
+(yeah-bridge-register)
 "
   "The init file the clean service Emacs loads.
 The service child is started with -Q --batch and reads only this
@@ -688,8 +700,10 @@ requires gptel, requires yeah-gptel (so the ACP server's default
 transport exists), and then loads settings.el for the backend and
 the key.  The selected provider and the key are then carried one way
 into the matching `YEAH_ACP_ACCOUNT_<ID>_KEY` environment variable;
-the value is never printed.  The UI process owns the file's content;
-the child reads it at every start."
+the value is never printed.  The generated init also gives the child
+the payload's aarch64 `emacsclient`, points it at the UI's Emacs
+server socket, and registers the bridge tools.  The UI process owns
+the file's content; the child reads it at every start."
   (let ((file (expand-file-name "service-init.el"
                                 (yeah-product--service-home))))
     (with-temp-file file
