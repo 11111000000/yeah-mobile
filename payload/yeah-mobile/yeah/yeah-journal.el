@@ -446,7 +446,10 @@ it (wave i277)."
                                'yeah-faces-metadata)))
     (when icon
       (put-text-property 0 2 'display
-                         (concat (substring-no-properties icon) " ")
+                         ;; Keep the provider's face on the glyph: without
+                         ;; it the display property draws the default font
+                         ;; and the port boxes the private-use codepoint.
+                         (concat icon " ")
                          line))
     line))
 

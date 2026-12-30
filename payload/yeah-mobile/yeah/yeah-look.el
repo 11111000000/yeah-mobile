@@ -302,14 +302,57 @@ back to it whole."
   (or (yeah-look--compose view glyph elapsed grants blink)
       (funcall orig view glyph elapsed grants blink width below)))
 
+(defun yeah-look--android-font-ready-p ()
+  "Return non-nil when Android carries the bundled decoration family.
+The port's `char-displayable-p' refuses private-use glyphs the family
+draws, so the mobile layer trusts the family by name when it is ready."
+  (and (yeah-faces--android-build-p)
+       (yeah-faces--android-font-ready-p)))
+
+(defun yeah-look--android-icon (original &rest args)
+  "Call ORIGINAL with the bundled Android family trusted for icon glyphs.
+The kernel's icon gate still asks `char-displayable-p' after the
+family check; on the port that predicate answers nil for the Nerd Font
+glyphs, so bind it to t only for the duration of the icon call."
+  (if (yeah-look--android-font-ready-p)
+      (cl-letf (((symbol-function 'char-displayable-p)
+                 (lambda (&rest _) t)))
+        (apply original args))
+    (apply original args)))
+
+(defun yeah-look--android-glyph (original glyph &optional fallback)
+  "Return GLYPH from ORIGINAL with the Android decoration face attached.
+The kernel's `yeah-faces-glyph' is used for display-property markers;
+the face must travel on the string or the marker loses the bundled
+font and the port draws a hex box.  FALLBACK keeps its plain face."
+  (if (yeah-look--android-font-ready-p)
+      (let ((result (cl-letf (((symbol-function 'char-displayable-p)
+                              (lambda (&rest _) t)))
+                     (funcall original glyph fallback))))
+        (if (and (stringp result)
+                 (not (string-empty-p result))
+                 (equal result glyph))
+            (let ((copy (copy-sequence result)))
+              (add-face-text-property
+               0 (length copy)
+               (list :family yeah-faces--icon-font-family)
+               t copy)
+              copy)
+          result))
+    (funcall original glyph fallback)))
+
 (defun yeah-look-enable ()
   "Dress the mode line of every journal of this Emacs."
   (yeah-look--register-font)
+  (advice-add 'yeah-faces--icon :around #'yeah-look--android-icon)
+  (advice-add 'yeah-faces-glyph :around #'yeah-look--android-glyph)
   (advice-add 'yeah-mode-line-journal :around #'yeah-look--journal))
 
 (defun yeah-look-disable ()
   "Return the plain kernel pulse to every journal."
-  (advice-remove 'yeah-mode-line-journal #'yeah-look--journal))
+  (advice-remove 'yeah-mode-line-journal #'yeah-look--journal)
+  (advice-remove 'yeah-faces-glyph #'yeah-look--android-glyph)
+  (advice-remove 'yeah-faces--icon #'yeah-look--android-icon))
 
 (provide 'yeah-look)
 ;;; yeah-look.el ends here

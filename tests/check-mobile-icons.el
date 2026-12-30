@@ -27,8 +27,12 @@
 
 (require 'cl-lib)
 (require 'nerd-icons)
+(require 'yeah-journal)
+(require 'yeah-look)
+(require 'yeah-presentation)
 (require 'yeah-sidebar)
 (require 'yeah-session-list)
+(require 'yeah-touch)
 
 (defvar yeah-check-icons--failures nil)
 
@@ -50,6 +54,17 @@ clean text line holds none of them."
       (let ((c (aref string i)))
         (when (and (>= c #xe000) (<= c #xf8ff))
           (setq found t))))))
+
+(defun yeah-check-icons--face-has-family-p (face family)
+  "Return non-nil when FACE spec names FAMILY, including a face list."
+  (cond
+   ((and (consp face) (keywordp (car face)))
+    (equal (plist-get face :family) family))
+   ((listp face)
+    (cl-some (lambda (item)
+               (yeah-check-icons--face-has-family-p item family))
+             face))
+   (t nil)))
 
 (defun yeah-check-icons--kind (state)
   "Return the kind the project's own tables name for STATE, or nil.
@@ -164,16 +179,52 @@ getter the registry does not own."
           ((symbol-function 'font-family-list)
            (lambda (&rest _) (list yeah-faces--icon-font-family)))
           ((symbol-function 'yeah-faces--android-build-p) (lambda () t)))
-  (dolist (kind '(running success grants))
-    (let ((glyph (yeah-faces-icon kind 'yeah-faces-metadata)))
-      (yeah-check-icons--assert
-       (and glyph (yeah-check-icons--decorated-p glyph))
-       (format "the Android family gate dropped the %s icon when char-displayable-p said nil"
-               kind))))
-  (let ((private (string #xea77)))
-    (yeah-check-icons--assert
-     (equal (yeah-faces-glyph private "fallback") private)
-     "yeah-faces-glyph dropped a bundled Android glyph when char-displayable-p said nil")))
+  (yeah-look-enable)
+  (unwind-protect
+      (progn
+        (dolist (kind '(running success grants))
+          (let ((glyph (yeah-faces-icon kind 'yeah-faces-metadata)))
+            (yeah-check-icons--assert
+             (and glyph (yeah-check-icons--decorated-p glyph))
+             (format "the Android family gate dropped the %s icon when char-displayable-p said nil"
+                     kind))))
+        (let ((private (string #xea77)))
+          (yeah-check-icons--assert
+           (equal (yeah-faces-glyph private "fallback") private)
+           "yeah-faces-glyph dropped a bundled Android glyph when char-displayable-p said nil"))
+        ;; The display property of a quiet line must keep the icon's
+        ;; font face; stripping it turns the glyph into a hex box.
+        (let* ((line (yeah-journal--quiet-line "turn-start" "turn started"))
+               (display (get-text-property 0 'display line))
+               (face (and (stringp display)
+                          (get-text-property 0 'face display))))
+          (yeah-check-icons--assert
+           (yeah-check-icons--face-has-family-p
+            face yeah-faces--icon-font-family)
+           "the quiet line stripped the icon font face from its display property"))
+        ;; A marker returned through yeah-faces-glyph must carry the
+        ;; same face, or the journal outline draws a hex box.
+        (let* ((marker (yeah-presentation-marker 'tool 1))
+               (face (and (stringp marker)
+                          (get-text-property 0 'face marker))))
+          (yeah-check-icons--assert
+           (yeah-check-icons--face-has-family-p
+            face yeah-faces--icon-font-family)
+           "the presentation marker lost the icon font face on Android"))
+        ;; A tappable button must add its face without overwriting the
+        ;; provider's face on an embedded icon.
+        (dolist (button (list (yeah-touch--button
+                               (yeah-touch--close-label) #'ignore)
+                              (yeah-touch--header-button
+                               (yeah-touch--close-label) #'ignore)))
+          (let* ((glyph (yeah-faces-icon 'close 'yeah-faces-press))
+                 (at (and glyph (string-search glyph button)))
+                 (face (and at (get-text-property at 'face button))))
+            (yeah-check-icons--assert
+             (yeah-check-icons--face-has-family-p
+              face yeah-faces--icon-font-family)
+             "a touch button overwrote the icon font face with the button face"))))
+    (yeah-look-disable)))
 
 ;; Law three, the source: the two UI files name no glyph themselves.
 ;; An `nf-' literal in a surface is a second point of adjustment --

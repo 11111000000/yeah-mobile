@@ -567,9 +567,8 @@ the text."
   (if (and (stringp glyph)
            (not (string-empty-p glyph))
            (yeah-faces--android-font-ready-p)
-           (or (yeah-faces--android-build-p)
-               (and (fboundp 'char-displayable-p)
-                    (char-displayable-p (string-to-char glyph)))))
+           (fboundp 'char-displayable-p)
+           (char-displayable-p (string-to-char glyph)))
       glyph
     fallback))
 
@@ -661,19 +660,14 @@ OVERRIDE is a literal icon string, `never', or nil for the default icon."
                    (error nil))))))))
       (when (and (stringp glyph)
                  (not (string-empty-p glyph))
-                 (or (and (yeah-faces--android-build-p)
-                          (yeah-faces--android-font-ready-p))
-                     (condition-case nil
-                         ;; `char-displayable-p' takes a CHARACTER: given the
-                         ;; glyph string it signals wrong-type-argument, and
-                         ;; swallowing that error answered nil for every icon
-                         ;; on every display (the phone walk of 2026-12-29).
-                         ;; Ask it about the first character of the glyph.
-                         ;; On Android the port answers nil for PUA glyphs the
-                         ;; bundled family draws; the family check above is
-                         ;; the trust there, not the port's answer.
-                         (char-displayable-p (string-to-char glyph))
-                       (error nil))))
+                 (condition-case nil
+                     ;; `char-displayable-p' takes a CHARACTER: given the
+                     ;; glyph string it signals wrong-type-argument, and
+                     ;; swallowing that error answered nil for every icon
+                     ;; on every display (the phone walk of 2026-12-29).
+                     ;; Ask it about the first character of the glyph.
+                     (char-displayable-p (string-to-char glyph))
+                   (error nil)))
         (if (stringp override)
             (propertize glyph 'face face)
           glyph)))))

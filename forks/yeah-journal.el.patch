@@ -15,7 +15,19 @@
  
  (defun yeah-journal--render-tool (tool &optional level)
    "Return the rendered text of TOOL as an outline heading at LEVEL.
-@@ -1185,7 +1189,7 @@
+@@ -442,7 +446,10 @@
+                                'yeah-faces-metadata)))
+     (when icon
+       (put-text-property 0 2 'display
+-                         (concat (substring-no-properties icon) " ")
++                         ;; Keep the provider's face on the glyph: without
++                         ;; it the display property draws the default font
++                         ;; and the port boxes the private-use codepoint.
++                         (concat icon " ")
+                          line))
+     line))
+ 
+@@ -1185,7 +1192,7 @@
      (yeah-compose-open
       (lambda (text context)
         (yeah-journal-submit journal text context))
@@ -24,7 +36,7 @@
  
  (defun yeah-journal-steer-command ()
    "Compose steering for the current journal.
-@@ -1198,13 +1202,19 @@
+@@ -1198,13 +1205,19 @@
      (yeah-compose-open
       (lambda (text context)
         (yeah-journal-submit-steering journal text context))
@@ -49,7 +61,7 @@
    (interactive)
    (if (yeah-layout-hide-composer)
        nil
-@@ -1471,7 +1481,7 @@
+@@ -1471,7 +1484,7 @@
    "Transient menu for a Yeah journal."
    [["Session"]
     ("Ask" yeah-journal-ask-command :transient t)
@@ -58,7 +70,7 @@
     ("Steer" yeah-journal-steer-command :transient t)
     ("Cancel" yeah-journal-cancel-command :transient t)]
    [["View"]
-@@ -1488,7 +1498,7 @@
+@@ -1488,7 +1501,7 @@
  (defvar yeah-journal-mode-map
    (let ((map (make-sparse-keymap)))
      (define-key map (kbd "a") #'yeah-journal-ask-command)
@@ -67,7 +79,7 @@
      (define-key map (kbd "s") #'yeah-journal-steer-command)
      (define-key map (kbd "c") #'yeah-journal-cancel-command)
      (define-key map (kbd "d") #'yeah-journal-diff)
-@@ -1510,7 +1520,7 @@
+@@ -1510,7 +1523,7 @@
    "Menu for the Yeah journal."
    '("Yeah"
      ["Ask" yeah-journal-ask-command]

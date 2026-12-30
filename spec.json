@@ -1366,8 +1366,13 @@
     },
     {
       "id": "the-phone-draws-icons-when-the-font-is-ready",
-      "text": "on Android the bundled Symbols Nerd Font Mono is the trust of an icon glyph: when the family is in font-family-list, display-multi-font-p is true and yeah-faces--android-font-ready-p is true, yeah-faces-icon and yeah-faces-glyph return the private-use glyph even when the port's char-displayable-p answers nil, while a fontless display keeps the readable text",
-      "scope": [ "payload/yeah-mobile/yeah/yeah-faces.el", "tests/check-mobile-icons.el" ],
+      "text": "on Android the mobile look layer trusts the bundled Symbols Nerd Font Mono when the port's char-displayable-p refuses a private-use glyph: the kernel icon gate passes through the look advice, the journal keeps the provider's font face on quiet-line display strings and outline markers, and touch buttons add their face without overwriting the icon face, so the icons draw instead of hex boxes while a fontless display keeps the readable text",
+      "scope": [
+        "payload/yeah-mobile/yeah/yeah-look.el",
+        "payload/yeah-mobile/yeah/yeah-journal.el",
+        "payload/yeah-mobile/yeah/yeah-touch.el",
+        "tests/check-mobile-icons.el"
+      ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -1380,9 +1385,9 @@
           "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/nerd-icons -l tests/check-mobile-icons.el"
         }
       ],
-      "falsifier": "the Android icon gate drops a glyph whose bundled family is ready because char-displayable-p answered nil, or the fontless fallback stops keeping the readable text",
+      "falsifier": "the Android look layer drops a glyph whose bundled family is ready because char-displayable-p answered nil, the quiet line or marker loses the icon font face, a touch button overwrites it, or the fontless fallback stops keeping the readable text",
       "register": "fact",
-      "control": "sed -i 's/(or (and (yeah-faces--android-build-p)/(or (and nil (yeah-faces--android-build-p)/' payload/yeah-mobile/yeah/yeah-faces.el",
+      "control": "sed -i 's/(and (yeah-faces--android-build-p)/(and nil (yeah-faces--android-build-p)/' payload/yeah-mobile/yeah/yeah-look.el",
       "catches": null,
       "control_twin": null,
       "waiver": null

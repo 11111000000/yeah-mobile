@@ -929,10 +929,14 @@ mouse-face highlight over the whole contiguous run of equal values,
 so three buttons concatenated with \='highlight' lit as one strip
 (the complaint of 2026-12-30), and the person read them as one
 button."
-  (propertize (concat " " label " ")
-              'face (or face 'yeah-touch-button)
-              'mouse-face (yeah-touch--mouse-face)
-              'keymap (yeah-touch--close-keymap command)))
+  (let ((text (concat " " label " ")))
+    ;; A glyph the provider dressed carries its own :family; adding the
+    ;; button face must not overwrite it, or the port boxes the glyph.
+    (add-face-text-property 0 (length text)
+                            (or face 'yeah-touch-button) t text)
+    (propertize text
+                'mouse-face (yeah-touch--mouse-face)
+                'keymap (yeah-touch--close-keymap command))))
 
 (defun yeah-touch--drag-stayed (event)
   "Return non-nil when the drag EVENT ended in the header line.
@@ -1119,11 +1123,12 @@ text: the tap target is the whole stage, not the glyph alone --
 the walk of 2026-12-24 saw the bare ✕ highlight and refuse the
 tap, because a release that drifted a hair off a one-column glyph
 landed on the unpropertized space beside it."
-  (propertize (concat " " label " ")
-              'face 'yeah-touch-button
-              'mouse-face (yeah-touch--mouse-face)
-              'help-echo (or help label)
-              'keymap (yeah-touch--close-keymap command)))
+  (let ((text (concat " " label " ")))
+    (add-face-text-property 0 (length text) 'yeah-touch-button t text)
+    (propertize text
+                'mouse-face (yeah-touch--mouse-face)
+                'help-echo (or help label)
+                'keymap (yeah-touch--close-keymap command))))
 
 (defun yeah-touch--right-align-space (columns)
   "Return the space that ends COLUMNS short of the right edge.
