@@ -92,7 +92,9 @@
               (or (string-match-p "Paid providers" picker) 0))
            "OpenRouter does not sit in the free group")
           (yeah-check-free-ai--note
-           (< (or (string-match-p "Ollama (local)" picker) 1000000)
+           (< (or (string-match-p
+                   (yeah-touch--label-key "Ollama (local)") picker)
+                  1000000)
               (or (string-match-p "Paid providers" picker) 0))
            "the local Ollama preset does not sit in the free group"))
         ;; A local method asks no key and writes an HTTP OpenAI backend.
@@ -109,9 +111,15 @@
                           (yeah-check-free-ai--file-text settings))))
           (yeah-check-free-ai--note
            (and (stringp text)
-                (string-match-p (regexp-quote "(setq yeah-mobile-provider-id 'ollama)") text))
+                (string-match-p
+                 (regexp-quote "(setq yeah-mobile-provider-id \"ollama\")") text))
            "the local save did not name the provider")
-          (yeah-check-free-ai--note
+         (yeah-check-free-ai--note
+          (and (stringp text)
+               (string-match-p
+                (regexp-quote "(setq yeah-mobile-provider-auth \"none\")") text))
+          "the local save did not name its auth kind")
+         (yeah-check-free-ai--note
            (and (stringp text)
                 (string-match-p (regexp-quote ":protocol \"http\"") text))
            "the local save did not use http")
@@ -120,9 +128,13 @@
                 (string-match-p (regexp-quote ":key nil") text))
            "the local save still asked the backend for a key")
           (yeah-check-free-ai--note
-           (not (and (stringp text)
-                     (string-match-p "gptel-api-key" text)))
-           "the local save wrote a key line"))
+           (and (stringp text)
+                (string-match-p (regexp-quote "(setq gptel-api-key \"\")") text))
+           "the local save carried a non-empty key line")
+         (yeah-check-free-ai--note
+          (and (stringp text)
+               (string-match-p (regexp-quote "(setq yeah-mobile-provider-keys 'nil)") text))
+          "the local save stored a key in the provider map"))
         ;; A keyed free method keeps the key in settings.el only.
         (switch-to-buffer origin)
         (yeah-splash--wizard-open)
@@ -141,8 +153,15 @@
            "the keyed save lost the key")
           (yeah-check-free-ai--note
            (and (stringp text)
-                (string-match-p (regexp-quote "(setq yeah-mobile-provider-id 'groq)") text))
+                (string-match-p (regexp-quote "(setq yeah-mobile-provider-id \"groq\")") text))
            "the keyed save lost the provider id")
+         (yeah-check-free-ai--note
+          (and (stringp text)
+               (string-match-p
+                (regexp-quote
+                 "(setq yeah-mobile-provider-keys '((\"groq\" . \"check-free-ai-key\")))")
+                text))
+          "the keyed save lost the durable provider key")
           (yeah-check-free-ai--note
            (and (stringp text)
                 (string-match-p (regexp-quote ":protocol \"https\"") text))
