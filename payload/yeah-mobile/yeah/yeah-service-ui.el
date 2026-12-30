@@ -589,6 +589,21 @@ UPDATE carries the event payload and PARAMS the notification envelope."
                   :payload (yeah-service-ui--content-text content))))
           ("agent_message_chunk"
            (let ((text (yeah-service-ui--content-text content)))
+             (if (and (stringp yeah-service-ui--stream-text)
+                      (not (string-empty-p yeah-service-ui--stream-text))
+                      journal-id
+                      (null yeah-service-ui--stream-journal-id))
+                 ;; The replay of a message that streamed before record
+                 ;; ids reached the wire: the untagged stream commits as
+                 ;; the history it showed, and this chunk lands as its
+                 ;; canonical row -- one assistant message, reconciled
+                 ;; by the journal id, never a second copy.
+                 (progn
+                   (yeah-service-ui--flush-stream)
+                   (yeah-service-ui--append-record
+                    (list :type "assistant-message"
+                          :id (yeah-service-ui--next-id "assistant")
+                          :payload text)))
              (when (and (stringp yeah-service-ui--stream-text)
                         (not (string-empty-p yeah-service-ui--stream-text))
                         journal-id
@@ -610,7 +625,7 @@ UPDATE carries the event payload and PARAMS the notification envelope."
                       (t (concat current text)))))
              (setq yeah-service-ui--stream-id
                    (or yeah-service-ui--stream-id
-                       (yeah-service-ui--next-id "assistant")))))
+                       (yeah-service-ui--next-id "assistant"))))))
           ("permission_auto"
            (yeah-service-ui--append-record
             (list :type "permission-auto"
