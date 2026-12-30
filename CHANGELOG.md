@@ -9,6 +9,14 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.80 — 2026-12-30
+
+- Pixel scrolling now runs with a command-local garbage-collector
+  budget and restores the normal collector when the command returns.
+  The live profile showed collector pauses dominating scroll latency;
+  this keeps the pause out of the finger's gesture without changing the
+  app's standing memory policy.
+
 ## v0.79 — 2026-12-30
 
 - Switching a service buffer to another session now clears its rendered
