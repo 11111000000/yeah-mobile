@@ -193,19 +193,23 @@ one refused (the owner walk of 2026-12-29)."
            (yeah-selftest--json-value
             (yeah-selftest--safe #'char-displayable-p #xe0b4)))
      (cons 'product_placement
-           (if (boundp 'yeah-product-placement)
+           (if (and (boundp 'yeah-product-placement)
+                    yeah-product-placement)
                (format "%s" yeah-product-placement)
              "unbound"))
      (cons 'journal_bookkeeping
-           (if (boundp 'yeah-journal-bookkeeping)
+           (if (and (boundp 'yeah-journal-bookkeeping)
+                    yeah-journal-bookkeeping)
                (format "%s" yeah-journal-bookkeeping)
              "unbound"))
      (cons 'journal_default_view
-           (if (boundp 'yeah-journal-default-view)
+           (if (and (boundp 'yeah-journal-default-view)
+                    yeah-journal-default-view)
                (format "%s" yeah-journal-default-view)
              "unbound"))
      (cons 'product_refresh_interval
-           (if (boundp 'yeah-product-refresh-interval)
+           (if (and (boundp 'yeah-product-refresh-interval)
+                    (numberp yeah-product-refresh-interval))
                yeah-product-refresh-interval
              :null)))))
 

@@ -1496,7 +1496,9 @@ session of the journal's project (the owner walk of 2026-12-29)."
                        (cons "Diff" 'yeah-journal-diff)))
            (cons (yeah-tr "Other")
                  (list (cons (yeah-tr "Bury") 'yeah-journal-bury)
-                       (cons (yeah-tr "Messages") 'view-echo-area-messages))))
+                       (cons (yeah-tr "Messages") 'view-echo-area-messages)
+                       (cons (yeah-tr "UI report")
+                             'yeah-mobile-ui-report-command))))
      target)))
 
 (defvar yeah-touch--active nil

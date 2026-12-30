@@ -1366,7 +1366,7 @@
     },
     {
       "id": "the-ui-writes-its-diagnostic-report",
-      "text": "the live UI writes one compact JSON diagnostic report to the shared data home: the self-test Save button and the global UI report command write source ui, display-graphic-p, display-multi-font-p, icon-policy, the font family/file/readiness gates, and icon samples, so the headless service can read the UI state without the disabled emacsclient bridge",
+      "text": "the live UI writes one compact JSON diagnostic report to the shared data home: the self-test Save button and the UI report commands of the global and journal menus write source ui, display-graphic-p, display-multi-font-p, icon-policy, the font family/file/readiness gates, and icon samples, so the headless service can read the UI state without the disabled emacsclient bridge",
       "scope": [ "payload/yeah-mobile/yeah/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
@@ -1380,7 +1380,7 @@
           "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-ui-diagnostics-report.el"
         }
       ],
-      "falsifier": "the UI report is missing, names the wrong source, omits a display/font/icon gate, or the self-test screen has no Save button bound to the writer",
+      "falsifier": "the UI report is missing, names the wrong source, omits a display/font/icon gate, the self-test screen has no Save button bound to the writer, or a global/journal menu does not route UI report to the writer",
       "register": "fact",
       "control": "sed -i 's/(defconst yeah-selftest-ui-report-source \"ui\"/(defconst yeah-selftest-ui-report-source \"service\"/' payload/yeah-mobile/yeah/yeah-selftest.el",
       "catches": null,

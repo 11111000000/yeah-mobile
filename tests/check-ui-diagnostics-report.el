@@ -62,6 +62,37 @@
       (setq index (1+ index)))
     found))
 
+(defun check-ui-report--menu-action (label)
+  "Return the action of the menu button labelled LABEL, or nil."
+  (let ((buffer (get-buffer "*Yeah меню*")))
+    (and (buffer-live-p buffer)
+         (with-current-buffer buffer
+           (cl-some
+            (lambda (overlay)
+              (when (overlay-get overlay 'button)
+                (let ((text (string-trim
+                             (buffer-substring-no-properties
+                              (overlay-start overlay)
+                              (overlay-end overlay)))))
+                  (and (equal text label)
+                       (overlay-get overlay 'action)))))
+            (overlays-in (point-min) (point-max)))))))
+
+(defun check-ui-report--menu-routes-p (opener)
+  "Return non-nil when OPENER's UI-report button runs the report command."
+  (let ((ran nil))
+    (cl-letf (((symbol-function 'yeah-touch--menu-show)
+               (lambda (buffer) buffer))
+              ((symbol-function 'yeah-touch--menu-close)
+               (lambda () nil))
+              ((symbol-function 'yeah-touch--menu-run)
+               (lambda (command _target) (setq ran command))))
+      (funcall opener)
+      (let ((action (check-ui-report--menu-action (yeah-tr "UI report"))))
+        (when action
+          (funcall action nil)
+          (eq ran 'yeah-mobile-ui-report-command))))))
+
 (let* ((data-home (make-temp-file "yeah-ui-report-" t))
        (font-file (expand-file-name "NFM.ttf" data-home))
        (written nil)
@@ -145,6 +176,20 @@
         (check-ui-report--note
          "the report path does not name the shared data home"
          (equal (alist-get 'report_path parsed) file))
+        ;; Both menus carry the writer: the app menu and the journal menu.
+        (check-ui-report--note
+         "the global menu misses UI report routed to the writer"
+         (check-ui-report--menu-routes-p #'yeah-touch--global-menu-open))
+        (let ((journal (generate-new-buffer " *yeah-ui-report-journal*")))
+          (unwind-protect
+              (with-current-buffer journal
+                (setq major-mode 'yeah-journal-mode)
+                (check-ui-report--note
+                 "the journal menu misses UI report routed to the writer"
+                 (check-ui-report--menu-routes-p
+                  (lambda () (yeah-touch--journal-menu-open)))))
+            (when (buffer-live-p journal)
+              (kill-buffer journal))))
         ;; The self-test screen carries the Save button for the writer.
         (setq screen (yeah-selftest-run))
         (with-current-buffer screen
@@ -155,6 +200,10 @@
             #'yeah-selftest-write-ui-diagnostics))))
     (when (buffer-live-p screen)
       (kill-buffer screen))
+    (when (get-buffer "*Yeah меню*")
+      (kill-buffer "*Yeah меню*"))
+    (when (get-buffer "*Yeah тесты*")
+      (kill-buffer "*Yeah тесты*"))
     (delete-directory data-home t))
   (dolist (failure check-ui-report--failures)
     (message "ui-report: %s" failure))
