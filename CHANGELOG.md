@@ -9,6 +9,27 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.78 — 2026-12-30
+
+- The journal starts in a compact minimal preset: auto-grants, routine
+  bookkeeping and reasoning stay out of the live transcript, repeated
+  tool calls are coalesced, and each tool row carries one semantic icon,
+  a short command, its state and duration.  A tap opens a read-only
+  details buffer with the full arguments and result read lazily from the
+  JSONL journal and masked for secrets.  The Settings screen cycles
+  Minimal, Conversation and Audit, and `v` still switches the current
+  journal to the full audit view.
+- Streaming answers no longer rebuild the whole journal on every chunk:
+  the assistant text is accumulated outside the canonical records, the
+  record list grows at a stable tail, and the incremental projection
+  cache stays intact.  The main buffer no longer carries hidden tool
+  bodies, so long journals have fewer overlays and GC pauses while
+  scrolling.
+- Android projects opened from the app-data parent now share the durable
+  `HOME/files` root used by the service, and the startup `default-directory`
+  is `HOME`; new and resumed sessions no longer split across two project
+  hashes.
+
 ## v0.77 — 2026-12-30
 
 - Icons now come from one semantic action registry and are checked

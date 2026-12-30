@@ -34,6 +34,10 @@
 (require 'json)
 (require 'yeah-selftest)
 (require 'yeah-look)
+;; Load the product defcustoms before the dynamic test bindings below:
+;; the selftest declares its variables without values so it does not
+;; defeat the Android placement default.
+(require 'yeah-product)
 
 (defvar check-ui-report--failures nil
   "Failures recorded by this check.")

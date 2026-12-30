@@ -22,7 +22,10 @@
 (require 'yeah-turn)
 (require 'yeah-ui)
 
-(let ((failures nil))
+(let ((failures nil)
+      ;; The grant line is a conversation/audit affordance; the minimal
+      ;; phone chat hides it and coalesces the calls above this check.
+      (yeah-journal-preset 'conversation))
   (yeah-tools-reset-for-test)
   (yeah-perm-rules-reset-for-test)
   (yeah-tools-register

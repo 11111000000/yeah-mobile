@@ -36,6 +36,7 @@
 (declare-function yeah-look--state-props "yeah-look" (state pending))
 (declare-function yeah-look--locate-icon-font "yeah-look" ())
 (declare-function yeah-version-file "yeah-version" (path))
+(declare-function yeah-journal-profile "yeah-journal" ())
 
 ;; Declare the kernel variables as special without giving them a value:
 ;; these declarations run while `yeah-product' is still being loaded, and
@@ -233,6 +234,15 @@ package debuggable or exposing the file to other applications."
                     yeah-journal-default-view)
                (format "%s" yeah-journal-default-view)
              "unbound"))
+     (cons 'journal_preset
+           (if (and (boundp 'yeah-journal-preset)
+                    yeah-journal-preset)
+               (format "%s" yeah-journal-preset)
+             "unbound"))
+     (cons 'journal_profile
+           (if (fboundp 'yeah-journal-profile)
+               (yeah-journal-profile)
+             :null))
      (cons 'product_refresh_interval
            (if (and (boundp 'yeah-product-refresh-interval)
                     (numberp yeah-product-refresh-interval))

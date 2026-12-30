@@ -168,6 +168,11 @@ index d5d3b01..d3ffadc 100644
 +	  w.println ("(defvar yeah-mobile-home");
 +	  w.println ("  (expand-file-name \"yeah-mobile\"");
 +	  w.println ("\t\t     user-emacs-directory))");
++	  w.println ("(setq default-directory");
++	  w.println ("      (file-name-as-directory");
++	  w.println ("       (or (getenv \"HOME\")");
++	  w.println ("           (expand-file-name \"..\"");
++	  w.println ("            user-emacs-directory))))");
 +	  w.println ("(dolist (pkg '(\"yeah\" \"gptel\" \"compat\" \"transient\" \"nerd-icons\"))");
 +	  w.println ("  (add-to-list 'load-path");
 +	  w.println ("\t\t     (expand-file-name");

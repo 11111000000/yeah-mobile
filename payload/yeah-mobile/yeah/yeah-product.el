@@ -182,13 +182,32 @@ is named once and not every half second (the bell of 2026-12-21).")
 (defvar-local yeah-product--root nil
   "Project root of the current Yeah session.")
 
+(defun yeah-product--canonical-root (root)
+  "Return ROOT with the app data parent normalized to HOME.
+On Android the UI process may start with `default-directory' at
+`/data/user/0/org.yeah.mobile/', while the durable HOME is its
+`files/' child.  A project under HOME must stay under that child;
+without this, one app update can split the session list into two
+project hashes."
+  (let* ((root (file-name-as-directory
+                (file-truename (or root default-directory))))
+         (home (and (getenv "HOME")
+                    (file-name-as-directory
+                     (file-truename (getenv "HOME"))))))
+    (if (and home
+             (not (equal root home))
+             (string-prefix-p root home))
+        home
+      root)))
+
 (defun yeah-product-project-root ()
   "Return the current project root, or `default-directory' outside projects."
   (let ((project (and (fboundp 'project-current)
                       (project-current nil))))
-    (if project
-        (file-truename (project-root project))
-      (file-truename default-directory))))
+    (yeah-product--canonical-root
+     (if project
+         (project-root project)
+       default-directory))))
 
 (defun yeah-product-session-root (&optional project-root)
   "Return the durable session directory for PROJECT-ROOT.
@@ -197,7 +216,8 @@ The data home IS the directory of Yeah: it holds `projects/', `Trash/'
 and `exports/'.  The sessions of a project live in `projects/<hash>/' of
 it -- once, not twice: the path of a session is what a report names, and
 a doubled segment in it misleads the reader."
-  (let* ((root (file-truename (or project-root (yeah-product-project-root))))
+  (let* ((root (yeah-product--canonical-root
+                (or project-root (yeah-product-project-root))))
          (hash (secure-hash 'sha256 (encode-coding-string root 'utf-8)))
          (directory (expand-file-name
                      (format "projects/%s/" hash) yeah-data-home)))
@@ -323,13 +343,16 @@ This is the answerer of the attached placement: the run lives in the
 Emacs of the person, so the person may answer."
   (yeah-product--human-answerer request))
 
-(defun yeah-product--view (control &optional profile root cache)
+(defun yeah-product--view (control &optional profile root cache journal)
   "Return the journal view of CONTROL.
 PROFILE and ROOT enrich the session metadata without changing the journal.
 CACHE, when given, is the journal's incremental projection cache: the view
-is continued from the last call instead of rebuilt from every record."
+is continued from the last call instead of rebuilt from every record.
+JOURNAL, when given, supplies the active chat or journal view level."
   (let* ((session (yeah-control-session control))
          (records (yeah-session-records session))
+         (yeah-ui--compact-details
+          (not (yeah-journal--details-inline-p journal)))
          (view (if cache
                    (yeah-ui-view-cached records cache)
                  (yeah-ui-view records)))
@@ -368,6 +391,14 @@ is continued from the last call instead of rebuilt from every record."
    :export (lambda (callback)
              (yeah-product-export)
              (when (functionp callback) (funcall callback t)))
+   :view (lambda ()
+           (yeah-product--view
+            control
+            (bound-and-true-p yeah-product--profile)
+            (bound-and-true-p yeah-product--root)
+            (let ((journal (bound-and-true-p yeah-journal--current)))
+              (and journal (yeah-journal-ui-cache journal)))
+            (bound-and-true-p yeah-journal--current)))
    :close (lambda ()
             ;; The journal is the window of the run; when the person
             ;; closes it while the run is live, the run ends honestly:
@@ -393,7 +424,8 @@ is continued from the last call instead of rebuilt from every record."
            journal (yeah-product--view yeah-product--control
                                          yeah-product--profile
                                          yeah-product--root
-                                         (yeah-journal-ui-cache journal))))))))
+                                         (yeah-journal-ui-cache journal)
+                                         journal)))))))
 
 (defun yeah-product-restart ()
   "Restart the controller of the current attached session in place.
@@ -506,7 +538,8 @@ held).  The match is the session id -- ids are unique by construction
              journal (yeah-product--view control
                                          yeah-product--profile
                                          yeah-product--root
-                                         (yeah-journal-ui-cache journal))))))))
+                                         (yeah-journal-ui-cache journal)
+                                         journal)))))))
 
 (defun yeah-product--push-refresh (session _type _fields _id)
   "Refresh the journal of SESSION as soon as a record lands.
