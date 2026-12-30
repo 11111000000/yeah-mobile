@@ -148,7 +148,7 @@ b2fe4fc88aa30ab82f2b22e7e0a883ed2921252a29deebeafcbbe71259c62d80  ./yeah/yeah-sa
 6edaf26dcb04403e2d8cd298609910a9fe0e03c0e093df5a5f709d63ffae9987  ./yeah/yeah-secrets.el
 beca8dfe601ae49bd7477f5cf5b6daf9569123d9abd09ce936c1650f27ead172  ./yeah/yeah-selftest.el
 9a5baec39792f59b42481a046c1658cce36b828ac26d0fde796ae9298aca6849  ./yeah/yeah-service-log.el
-8b1fc598e8a8a616d6a484f39062f16f7962dc48f614ca28381a36c9be10020d  ./yeah/yeah-service-ui.el
+a564e6982e87d4c3929793b2f774eff898bc757b918db036158503d47590a24c  ./yeah/yeah-service-ui.el
 91d7c5adb171eb053d59cee2eb94bc5e477d807b9836a936922f79fa3669c245  ./yeah/yeah-service.el
 ea1141062b268b7f219653c3e6517f58d9b5ed6abf16693a68cf973e609c49f0  ./yeah/yeah-session-list.el
 c5ce1ab88c7713e9496cf4743167690eff76e899838dbaf25ad67c8f78753d0c  ./yeah/yeah-session-mcp.el

@@ -1196,7 +1196,13 @@ Return the journal buffer of the service."
                                            yeah-service-ui--event-id
                                          0))
       (unless same-session-p
-        (clrhash (yeah-journal-ui-cache journal)))
+        (clrhash (yeah-journal-ui-cache journal))
+        ;; A service buffer is reused across sessions.  The local
+        ;; projection above is new, so its rendered predecessor must go
+        ;; too; otherwise an empty new view leaves the old transcript on
+        ;; the screen and the person reads a session that is not active.
+        (setf (yeah-journal-view journal) nil)
+        (yeah-journal-full-render journal nil))
       (when (and same-session-p (null yeah-service-ui--journal-ids))
         (yeah-service-ui--rebuild-record-index))
       (when (and (null init-file) (not reused))

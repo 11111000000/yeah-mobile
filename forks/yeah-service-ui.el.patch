@@ -710,7 +710,7 @@
      (unless (and existing (process-live-p existing))
        ;; RULES may be a function: yeah-service-start calls it only when a
        ;; start is real -- a call that lands on a socket another process
-@@ -717,39 +1149,56 @@
+@@ -717,39 +1149,62 @@
         ;; that raised the service.
         t
         (if (functionp rules) rules (lambda () rules))))
@@ -787,13 +787,19 @@
 +                                           yeah-service-ui--event-id
 +                                         0))
 +      (unless same-session-p
-+        (clrhash (yeah-journal-ui-cache journal)))
++        (clrhash (yeah-journal-ui-cache journal))
++        ;; A service buffer is reused across sessions.  The local
++        ;; projection above is new, so its rendered predecessor must go
++        ;; too; otherwise an empty new view leaves the old transcript on
++        ;; the screen and the person reads a session that is not active.
++        (setf (yeah-journal-view journal) nil)
++        (yeah-journal-full-render journal nil))
 +      (when (and same-session-p (null yeah-service-ui--journal-ids))
 +        (yeah-service-ui--rebuild-record-index))
        (when (and (null init-file) (not reused))
          (yeah-service-ui--append-record
           (yeah-service-ui--note-no-model)))
-@@ -757,11 +1206,12 @@
+@@ -757,11 +1212,12 @@
      ;; The editor is a client of Yeah: it announces the events that ACP
      ;; does not have, so that it sees the queue of the session.  A client
      ;; that announces nothing is served plain ACP.
@@ -811,7 +817,7 @@
      (let ((method (if session-id "session/load" "session/new"))
            (params (if session-id
                        (list :sessionId session-id :cwd root :mcpServers nil)
-@@ -784,8 +1234,16 @@
+@@ -784,8 +1240,16 @@
                 (when-let* ((model (yeah-service-ui--option-value
                                     (plist-get result :configOptions)
                                     yeah-acp-model-option-id)))

@@ -9,6 +9,14 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.79 — 2026-12-30
+
+- Switching a service buffer to another session now clears its rendered
+  transcript as well as its projection and cache.  The phone had shown
+  the previous conversation while the active journal held only the new
+  session's model record, so the visible history could belong to a
+  session that was no longer open.
+
 ## v0.78 — 2026-12-30
 
 - The journal starts in a compact minimal preset: auto-grants, routine
