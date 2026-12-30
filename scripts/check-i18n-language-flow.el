@@ -61,8 +61,12 @@
       (check-flow--note "the en splash carries Cyrillic"
                         (not (string-match-p "[А-Яа-яЁё]" text)))
       (check-flow--note "the en splash misses its primary button"
-                        (or (string-match-p "Open the agent" text)
-                            (string-match-p "Set up the key" text))))
+                        ;; The splash button's label is one atomic tap
+                        ;; target: its spaces are no-break spaces (the
+                        ;; walk of 2026-12-30), so the search reads the
+                        ;; characters the button carries.
+                        (or (string-match-p (yeah-touch--label-key "Open the agent") text)
+                            (string-match-p (yeah-touch--label-key "Set up the key") text))))
     (yeah-settings-open)
     (let ((text (check-flow--buffer-text "*Yeah настройки*")))
       (check-flow--note "the en settings carry Cyrillic"
@@ -81,8 +85,8 @@
     (yeah-splash-show)
     (let ((text (check-flow--buffer-text "*splash*")))
       (check-flow--note "the ru splash misses its primary button"
-                        (or (string-match-p "Открыть агента" text)
-                            (string-match-p "Настроить ключ" text))))
+                        (or (string-match-p (yeah-touch--label-key "Открыть агента") text)
+                            (string-match-p (yeah-touch--label-key "Настроить ключ") text))))
     (yeah-settings-open)
     (let ((text (check-flow--buffer-text "*Yeah настройки*")))
       (check-flow--note "the ru settings miss the Язык row"

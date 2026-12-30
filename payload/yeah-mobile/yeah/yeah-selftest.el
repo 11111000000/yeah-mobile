@@ -363,7 +363,9 @@ state cannot answer for the phone's journal."
                         header-line-format)))
           (setq result
                 (cond
-                 ((not (string-match-p (yeah-tr "New session") body))
+                 ((not (string-match-p
+                        (yeah-touch--label-key (yeah-tr "New session"))
+                        body))
                   (yeah-selftest--fail (yeah-tr "body misses the New session button")))
                  ((string-match-p (yeah-tr "New") header)
                   (yeah-selftest--fail "header still carries the new button"))

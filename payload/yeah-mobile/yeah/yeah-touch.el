@@ -679,13 +679,57 @@ event through `call-interactively'."
     map)
   "The touch road of an `insert-button' on the phone.")
 
+(defun yeah-touch--nobreak-label (label)
+  "Return LABEL with every plain space made non-breaking.
+The label is rebuilt character by character, and each character
+carries its own properties into the new string: the help-echo and
+the face of the icon and of the text ride with their spaces, so
+the filled pill stays one painted stage.  `string-replace' and
+friends were measured on 2026-12-30 and drop the properties at
+the replaced spaces -- a hole in the pill's own paint -- so the
+walk is done by hand.
+
+With the spaces no-break, the space between two buttons stays the
+only break opportunity of a row, and `word-wrap' moves a button
+that does not fit to the next line whole, instead of breaking it
+mid-label (the walk of 2026-12-30).  A label longer than the
+whole line still breaks at the edge -- the worst case is the old
+behavior, never worse."
+  (let ((parts nil))
+    (dotimes (i (length label))
+      (let* ((char (aref label i))
+             (char (if (eq char ?\s) ?\u00A0 char))
+             (props (text-properties-at i label)))
+        (push (if props
+                  (apply #'propertize (string char) props)
+                (string char))
+              parts)))
+    (apply #'concat (nreverse parts))))
+
+(defun yeah-touch--label-key (key)
+  "Return KEY as a body button label reads in the buffer.
+The label is one atomic tap target: its plain spaces are no-break
+spaces (`yeah-touch--nobreak-label'), so a search for a button by
+its label reads the characters the button really carries."
+  (string-replace " " "\u00A0" key))
+
 (defun yeah-touch--insert-button (label &rest properties)
   "Insert LABEL as a button that answers finger and stylus alike.
 PROPERTIES are passed to `insert-button'.  The overlay keeps its
 button action and receives the one phone keymap for body buttons,
-including the guarded drag that keeps a swipe from firing it."
+including the guarded drag that keeps a swipe from firing it.
+
+The label rides as one atomic tap target: its plain spaces become
+no-break spaces (`yeah-touch--nobreak-label') and the buffer
+wraps at words, so a button that does not fit the line moves to
+the next line whole (the walk of 2026-12-30).  The special
+display of the no-break space stays off in the buffer
+(`nobreak-char-display'), or the pill would paint inverse-video
+holes over its own spaces."
   (let ((start (point)))
-    (apply #'insert-button label properties)
+    (setq-local word-wrap t)
+    (setq-local nobreak-char-display nil)
+    (apply #'insert-button (yeah-touch--nobreak-label label) properties)
     (let ((button (button-at start)))
       (when button
         (overlay-put button 'keymap yeah-touch--button-map))
