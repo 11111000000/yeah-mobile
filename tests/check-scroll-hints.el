@@ -492,6 +492,25 @@
     (with-current-buffer buffer
       (erase-buffer))))
 
+;; 15. the edge is not a fault: a fling at either end makes the
+;; pixel scroll signal boundary after boundary.  The guard must swallow
+;; those two signals only -- because Emacs turns every bell on this
+;; port into vibrator traffic; any other error still announces itself.
+(let ((boundary
+       (condition-case err
+           (yeah-scroll--without-gc
+            (lambda () (signal 'end-of-buffer '(the edge))))
+         (error err)))
+      (other
+       (condition-case err
+           (yeah-scroll--without-gc
+            (lambda () (signal 'arith-error '(real failure))))
+         (error err))))
+  (yeah-check--assert (null boundary)
+                      "15: a boundary fling was not quiet -- the bell buzzed again")
+  (yeah-check--assert (eq (car other) 'arith-error)
+                      "15: the boundary guard swallowed a real error"))
+
 (if yeah-check--failures
     (progn
       (message "check-scroll-hints: FAIL (%d)"

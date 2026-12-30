@@ -101,6 +101,7 @@
 
 (require 'subr-x)
 (require 'yeah-i18n)
+(require 'pixel-scroll nil t)
 
 (defgroup yeah-scroll nil
   "Touch scroll hints of the Yeah Mobile UI."
@@ -219,6 +220,38 @@ the live symbol costs one hash lookup, not a mode walk.")
 
 (defvar yeah-scroll-hints--gate-journal-p nil
   "The cached verdict: does `yeah-scroll-hints--gate-buffer' carry the hints?")
+
+(defconst yeah-scroll--gc-threshold (* 64 1024 1024)
+  "The collector threshold used while one pixel-scroll command runs.
+The measured scroll of 2026-12-30 spent more time in two collector
+pauses than in redisplay.  A local bind gives one gesture a private
+allocation budget and restores the ordinary collector when the
+command returns, so scrolling does not move a permanent memory
+policy.")
+
+(defun yeah-scroll--without-gc (original &rest arguments)
+  "Call ORIGINAL scroll ARGUMENTS safely with a local GC budget.
+The bind is scoped to the command, never a global `setq'.  A fling
+that reaches an edge can make the built-in pixel scroll signal for
+every remaining animation frame; on this port each signal rings the
+bell, and the bell is the vibrator the owner felt as an endless
+buzz.  Only the two boundary signals are quiet here: they mean the
+finger asked for more road than the journal has, not a broken
+command.  Every other error keeps its signal."
+  (condition-case boundary
+      (let ((gc-cons-threshold
+             (max gc-cons-threshold yeah-scroll--gc-threshold))
+            (gc-cons-percentage 0.8))
+        (apply original arguments))
+    ((beginning-of-buffer end-of-buffer) nil)))
+
+(defconst yeah-scroll--pixel-commands
+  '(pixel-scroll-precision
+    pixel-scroll-precision-scroll-up
+    pixel-scroll-precision-scroll-down
+    pixel-scroll-precision-scroll-up-page
+    pixel-scroll-precision-scroll-down-page)
+  "Pixel-scroll commands that get the local collector budget.")
 
 ;;; The arrows
 
@@ -753,13 +786,20 @@ scroll, not to the hints."
         (add-hook 'pre-command-hook #'yeah-scroll-hints--pre-command)
         (add-hook 'post-command-hook #'yeah-scroll-hints--post-command)
         (add-hook 'delete-frame-functions
-                  #'yeah-scroll-hints--frame-deleted))
-    (remove-hook 'pre-command-hook #'yeah-scroll-hints--pre-command)
-    (remove-hook 'post-command-hook
-                 #'yeah-scroll-hints--post-command)
-    (remove-hook 'delete-frame-functions
-                 #'yeah-scroll-hints--frame-deleted)
-    (yeah-scroll-hints--destroy)))
+                  #'yeah-scroll-hints--frame-deleted)
+        (dolist (command yeah-scroll--pixel-commands)
+          (when (fboundp command)
+            (advice-add command :around #'yeah-scroll--without-gc
+                        '((name . yeah-scroll-gc))))))
+      (progn
+        (remove-hook 'pre-command-hook #'yeah-scroll-hints--pre-command)
+        (remove-hook 'post-command-hook
+                     #'yeah-scroll-hints--post-command)
+        (remove-hook 'delete-frame-functions
+                     #'yeah-scroll-hints--frame-deleted)
+        (dolist (command yeah-scroll--pixel-commands)
+          (advice-remove command #'yeah-scroll--without-gc))
+        (yeah-scroll-hints--destroy))))
 
 (provide 'yeah-scroll)
 ;;; yeah-scroll.el ends here

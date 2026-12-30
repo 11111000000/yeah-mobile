@@ -9,6 +9,36 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.82 — 2026-12-30
+
+- A fling that reaches the beginning or end of the journal no longer
+  rings the boundary signal for every remaining animation frame.  On
+  this port the bell is the vibrator, so the repeated «End of buffer»
+  road felt like a buzz that would not stop; the scroll now treats the
+  edge as an edge and still lets real errors signal.
+
+## v0.81 — 2026-12-30
+
+- Install the scroll collector guard when scroll hints are enabled, not
+  when they are disabled.  v0.80 carried the helper but missed the mode
+  activation branch, so the advice never reached pixel scrolling.
+
+## v0.80 — 2026-12-30
+
+- Pixel scrolling now runs with a command-local garbage-collector
+  budget and restores the normal collector when the command returns.
+  The live profile showed collector pauses dominating scroll latency;
+  this keeps the pause out of the finger's gesture without changing the
+  app's standing memory policy.
+
+## v0.79 — 2026-12-30
+
+- Switching a service buffer to another session now clears its rendered
+  transcript as well as its projection and cache.  The phone had shown
+  the previous conversation while the active journal held only the new
+  session's model record, so the visible history could belong to a
+  session that was no longer open.
+
 ## v0.78 — 2026-12-30
 
 - The journal starts in a compact minimal preset: auto-grants, routine
