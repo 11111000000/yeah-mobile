@@ -97,6 +97,9 @@
             (yeah-check-journal--kill-ring-after
              #'yeah-journal-copy-at-point)))
     (goto-char (point-min))
+    ;; The compact chat omits tool bodies; the audit view is the surface
+    ;; that still exposes the Arguments block for the copy road.
+    (yeah-journal-toggle-view)
     (search-forward "Arguments")
     (let ((call (yeah-check-journal--kill-ring-after
                  #'yeah-journal-copy-at-point)))

@@ -32,7 +32,7 @@
  (defcustom yeah-data-home
    (expand-file-name "yeah/"
                      (or (getenv "XDG_DATA_HOME")
-@@ -121,6 +134,48 @@
+@@ -121,19 +134,80 @@
  frozen thread the person was looking at.  Without this the phone
  named hours of stall on every return to the app (2026-12-21).")
  
@@ -81,7 +81,52 @@
  (defvar-local yeah-product--profile nil
    "Permission profile of the current Yeah session.")
  
-@@ -261,6 +316,7 @@
+ (defvar-local yeah-product--root nil
+   "Project root of the current Yeah session.")
+ 
++(defun yeah-product--canonical-root (root)
++  "Return ROOT with the app data parent normalized to HOME.
++On Android the UI process may start with `default-directory' at
++`/data/user/0/org.yeah.mobile/', while the durable HOME is its
++`files/' child.  A project under HOME must stay under that child;
++without this, one app update can split the session list into two
++project hashes."
++  (let* ((root (file-name-as-directory
++                (file-truename (or root default-directory))))
++         (home (and (getenv "HOME")
++                    (file-name-as-directory
++                     (file-truename (getenv "HOME"))))))
++    (if (and home
++             (not (equal root home))
++             (string-prefix-p root home))
++        home
++      root)))
++
+ (defun yeah-product-project-root ()
+   "Return the current project root, or `default-directory' outside projects."
+   (let ((project (and (fboundp 'project-current)
+                       (project-current nil))))
+-    (if project
+-        (file-truename (project-root project))
+-      (file-truename default-directory))))
++    (yeah-product--canonical-root
++     (if project
++         (project-root project)
++       default-directory))))
+ 
+ (defun yeah-product-session-root (&optional project-root)
+   "Return the durable session directory for PROJECT-ROOT.
+@@ -142,7 +216,8 @@
+ and `exports/'.  The sessions of a project live in `projects/<hash>/' of
+ it -- once, not twice: the path of a session is what a report names, and
+ a doubled segment in it misleads the reader."
+-  (let* ((root (file-truename (or project-root (yeah-product-project-root))))
++  (let* ((root (yeah-product--canonical-root
++                (or project-root (yeah-product-project-root))))
+          (hash (secure-hash 'sha256 (encode-coding-string root 'utf-8)))
+          (directory (expand-file-name
+                      (format "projects/%s/" hash) yeah-data-home)))
+@@ -261,19 +336,23 @@
                                failure)))))
        scoped)))
  
@@ -89,10 +134,47 @@
  (defun yeah-product-human-answerer (request)
    "Answer REQUEST through a one-key approval of the person.
  This is the answerer of the attached placement: the run lives in the
-@@ -339,6 +395,72 @@
-                                          yeah-product--root
-                                          (yeah-journal-ui-cache journal))))))))
+ Emacs of the person, so the person may answer."
+   (yeah-product--human-answerer request))
  
+-(defun yeah-product--view (control &optional profile root cache)
++(defun yeah-product--view (control &optional profile root cache journal)
+   "Return the journal view of CONTROL.
+ PROFILE and ROOT enrich the session metadata without changing the journal.
+ CACHE, when given, is the journal's incremental projection cache: the view
+-is continued from the last call instead of rebuilt from every record."
++is continued from the last call instead of rebuilt from every record.
++JOURNAL, when given, supplies the active chat or journal view level."
+   (let* ((session (yeah-control-session control))
+          (records (yeah-session-records session))
++         (yeah-ui--compact-details
++          (not (yeah-journal--details-inline-p journal)))
+          (view (if cache
+                    (yeah-ui-view-cached records cache)
+                  (yeah-ui-view records)))
+@@ -312,6 +391,14 @@
+    :export (lambda (callback)
+              (yeah-product-export)
+              (when (functionp callback) (funcall callback t)))
++   :view (lambda ()
++           (yeah-product--view
++            control
++            (bound-and-true-p yeah-product--profile)
++            (bound-and-true-p yeah-product--root)
++            (let ((journal (bound-and-true-p yeah-journal--current)))
++              (and journal (yeah-journal-ui-cache journal)))
++            (bound-and-true-p yeah-journal--current)))
+    :close (lambda ()
+             ;; The journal is the window of the run; when the person
+             ;; closes it while the run is live, the run ends honestly:
+@@ -337,7 +424,74 @@
+            journal (yeah-product--view yeah-product--control
+                                          yeah-product--profile
+                                          yeah-product--root
+-                                         (yeah-journal-ui-cache journal))))))))
++                                         (yeah-journal-ui-cache journal)
++                                         journal)))))))
++
 +(defun yeah-product-restart ()
 +  "Restart the controller of the current attached session in place.
 +The durable JSONL is read again, then a fresh controller is attached
@@ -158,11 +240,20 @@
 +          (yeah-layout-show buffer t)
 +          (message (yeah-tr "The agent was restarted; the history is kept"))
 +          buffer)))))
-+
+ 
  (defun yeah-product--session-moved-p (session)
    "Return non-nil when SESSION changed its records since the last view.
- The cache of the projection lives in `yeah-product--projection': the
-@@ -415,20 +537,28 @@
+@@ -384,7 +538,8 @@
+              journal (yeah-product--view control
+                                          yeah-product--profile
+                                          yeah-product--root
+-                                         (yeah-journal-ui-cache journal))))))))
++                                         (yeah-journal-ui-cache journal)
++                                         journal)))))))
+ 
+ (defun yeah-product--push-refresh (session _type _fields _id)
+   "Refresh the journal of SESSION as soon as a record lands.
+@@ -415,20 +570,28 @@
  A gap the frame spent iconified names nothing: the OS hid the frame
  before it suspended the process, so the silence is background time,
  not a frozen thread -- the phone wrote hours of stall on every return
@@ -196,7 +287,7 @@
       ;; A visible frame held its silence past the threshold: the
       ;; stall the kernel survived, with the number the report owes.
       ((and yeah-product--last-beat
-@@ -437,16 +567,24 @@
+@@ -437,16 +600,24 @@
        (when-let* ((session (and yeah-product--control
                                  (yeah-control-session
                                   yeah-product--control))))
@@ -228,7 +319,7 @@
  
  (defun yeah-product-refresh ()
    "Refresh the current Yeah session buffer."
-@@ -483,6 +621,31 @@
+@@ -483,6 +654,31 @@
      (cancel-timer timer)
      (setq yeah-product--refresh-timer nil)))
  
@@ -260,7 +351,7 @@
  (defvar yeah-product-profile-asker nil
    "When non-nil, the function that asks for the profile of a session.
  It returns the id `plan', `build' or `auto'.  The touch layer of the
-@@ -565,6 +728,107 @@
+@@ -565,6 +761,107 @@
  " tree)
                ""))))
  
@@ -368,7 +459,7 @@
  (defun yeah-product-open (&optional project-root transport answerer budget nudges frozen profile session-id compose)
    "Open or create an interactive Yeah session for PROJECT-ROOT with BUDGET.
  TRANSPORT and ANSWERER are optional kernel inputs used by tests and callers;
-@@ -577,7 +841,23 @@
+@@ -577,7 +874,23 @@
  COMPOSE, when non-nil, opens the composer of the session whatever its age:
  the gesture that picked the session -- the pick in the sidebar -- asked for
  input, and the input is what opens."
@@ -393,7 +484,7 @@
           (existing (yeah-product--live-session-buffer session-id)))
      (if (buffer-live-p existing)
          ;; The session is already open: its journal is the session's
-@@ -590,9 +870,11 @@
+@@ -590,9 +903,11 @@
              (yeah-product-render existing)
              (yeah-sidebar-note-current (plist-get open-session :project)
                                         (plist-get open-session :id))
@@ -406,7 +497,7 @@
            existing)
        (let* ((nudges (or nudges yeah-turn-default-max-nudges))
               (session-root (yeah-product-session-root root))
-@@ -636,30 +918,23 @@
+@@ -636,30 +951,23 @@
            (setq yeah-journal--current journal
                  yeah-product--control control
                  yeah-product--profile profile
@@ -444,7 +535,7 @@
  
  (defun yeah-product--fresh-session-p (session)
    "Return non-nil when SESSION has no person message yet."
-@@ -765,5 +1040,10 @@
+@@ -765,5 +1073,10 @@
    (interactive)
    (yeah-doctor-ui-open))
  

@@ -25,6 +25,13 @@
 ;; binding of a special variable unless the file says so.
 (defvar read-eval)
 
+(defvar yeah-ui--compact-details nil
+  "When non-nil, omit heavy tool bodies from a projected view.
+The compact journal keeps the tool title, state, duration and enough
+metadata to open the full record on demand.  The raw journal remains
+the source of truth; this only keeps the interactive projection
+small.")
+
 (cl-defstruct (yeah-ui--projection (:constructor yeah-ui--make-projection))
   session
   capabilities
@@ -91,7 +98,7 @@ PROJECTION is the projection the block joins."
    projection
    (yeah-ui--block record index :event (yeah-ui--event-block-id record index)
                    :event-type (plist-get record :type)
-                   :record record
+                   :record (unless yeah-ui--compact-details record)
                    :text (if reason
                              (format "%s event (%s)"
                                      (or (plist-get record :type) "unknown")
@@ -269,6 +276,30 @@ EXPLICIT is the activity id supplied by a real activity event, if any."
 
 ;;;; Tool calls
 
+(defun yeah-ui--preview-text (text &optional width)
+  "Return the first line of TEXT shortened to WIDTH columns."
+  (let* ((text (format "%s" (or text "")))
+         (first (car (split-string text "\n")))
+         (trimmed (string-trim first)))
+    (truncate-string-to-width (or trimmed "") (or width 160) nil nil "…")))
+
+(defun yeah-ui--tool-summary (record name)
+  "Return the compact title of tool NAME from RECORD.
+The kernel writes the executable as `:tool' and its arguments as a
+plist/string; the ACP mirror often already carries a titled command.
+Keep one short, human-readable summary in the compact projection."
+  (let* ((name (format "%s" (or name "tool")))
+         (named (plist-get record :named_args))
+         (args (plist-get record :args))
+         (command (or (and (listp named) (plist-get named :command))
+                      (and (listp args) (plist-get args :command))
+                      (and (stringp args) args))))
+    (cond
+     ((string-match-p ": " name) name)
+     ((and (stringp command) (not (string-empty-p command)))
+      (format "%s: %s" name (yeah-ui--preview-text command 120)))
+     (t name))))
+
 (defun yeah-ui--start-call (projection record index request-p stable-p)
   "Create a tool block from RECORD at INDEX into PROJECTION.
 REQUEST-P says whether this is a request rather than an unmatched end.
@@ -285,10 +316,15 @@ STABLE-P says whether the record has a stable tool call id."
                 record index :tool call-id
                 :tool name
                 :name name
-                :args (and request-p (yeah-ui--normalize-args record))
+                :summary (yeah-ui--tool-summary record name)
+                :args (and request-p
+                           (not yeah-ui--compact-details)
+                           (yeah-ui--normalize-args record))
                 :state 'running
                 :ok nil
                 :result nil
+                :result-chars nil
+                :result-lines nil
                 :duration-ms nil
                 :exit-code nil
                 :artifacts nil
@@ -330,17 +366,25 @@ PROJECTION and NAME select the ambiguous candidates; INDEX locates RECORD."
          ;; shows its first lines here, and the full text stays in the
          ;; journal of the session (the walk of 2026-12-18 printed a
          ;; whole paragraph of model guidance into the Activity).
-         (result (if (and (stringp raw-result)
-                          (not ok)
-                          (> (length raw-result) 240))
-                     (concat (substring raw-result 0 240)
-                             "… — the full text is in the journal of the session")
-                   raw-result))
+         (result (unless yeah-ui--compact-details
+                   (if (and (stringp raw-result)
+                            (not ok)
+                            (> (length raw-result) 240))
+                       (concat (substring raw-result 0 240)
+                               "… — the full text is in the journal of the session")
+                     raw-result)))
+         (result-chars (and (stringp raw-result)
+                            (length raw-result)))
+         (result-lines (and (stringp raw-result)
+                            (not (string-empty-p raw-result))
+                            (length (split-string raw-result "\n" t))))
          (duration (yeah-ui--value record :duration_ms :duration-ms))
          (exit-code (yeah-ui--value record :exit_code :exit-code))
-         (nested (and (listp result) result)))
+         (nested (and (listp raw-result) raw-result)))
     (setf (plist-get call :event-id) (plist-get record :id)
           (plist-get call :result) result
+          (plist-get call :result-chars) result-chars
+          (plist-get call :result-lines) result-lines
           (plist-get call :duration-ms) duration
           (plist-get call :exit-code) exit-code
           (plist-get call :artifacts)
@@ -789,10 +833,15 @@ It also sets STATE."
       ("assistant-message"
        (yeah-ui--message projection record index :assistant "assistant"))
       ("reasoning"
-       (yeah-ui--simple-event projection record index :reasoning
-                              (list :text (or (plist-get record :payload)
-                                              (plist-get record :text)))
-                              'running))
+       (let ((text (or (plist-get record :payload)
+                       (plist-get record :text))))
+         (yeah-ui--simple-event
+          projection record index :reasoning
+          (list :text (if yeah-ui--compact-details
+                          (yeah-ui--preview-text text)
+                        text)
+                :preview (and yeah-ui--compact-details t))
+          'running)))
       ("activity"
        (yeah-ui--start-activity
         projection record index

@@ -49,6 +49,7 @@ yeah-look.el
 yeah-actions.el
 yeah-secrets.el
 yeah-selftest.el
+yeah-journal-details.el
 yeah-settings.el
 yeah-scroll.el
 yeah-splash.el

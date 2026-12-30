@@ -39,6 +39,8 @@ their own."
               'yeah-settings--delay-cycle 'long-press)
         (list (yeah-tr "Progress notifications") 'yeah-settings--notify-value
               'yeah-settings--notify-cycle 'notifications)
+        (list (yeah-tr "Journal") 'yeah-settings--journal-value
+              'yeah-settings--journal-cycle 'logs)
         (list (yeah-tr "Language") 'yeah-settings--language-value
               'yeah-settings--language-cycle 'language)))
 
@@ -79,6 +81,32 @@ their own."
    "^(setq yeah-mobile--notify-turn-end-enabled .*)$"
    (format "(setq yeah-mobile--notify-turn-end-enabled %S)"
            yeah-mobile--notify-turn-end-enabled)))
+
+(defun yeah-settings--journal-value ()
+  "Return the label of the active journal preset."
+  (pcase (if (boundp 'yeah-journal-preset)
+             yeah-journal-preset
+           'minimal)
+    ('conversation (yeah-tr "conversation"))
+    ('audit (yeah-tr "audit"))
+    (_ (yeah-tr "minimal"))))
+
+(defun yeah-settings--journal-cycle ()
+  "Cycle the journal preset and persist the choice."
+  (require 'yeah-journal nil t)
+  (let* ((current (if (boundp 'yeah-journal-preset)
+                      yeah-journal-preset
+                    'minimal))
+         (next (pcase current
+                 ('minimal 'conversation)
+                 ('conversation 'audit)
+                 (_ 'minimal))))
+    (setq yeah-journal-preset next)
+    (when (fboundp 'yeah-journal-set-preset)
+      (yeah-journal-set-preset next))
+    (yeah-mobile--settings-replace-line
+     "^(setq yeah-journal-preset .*)$"
+     (format "(setq yeah-journal-preset '%S)" next))))
 
 (defun yeah-settings--language-value ()
   "Return the label of the active interface language."

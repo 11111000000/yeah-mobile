@@ -129,6 +129,27 @@ grants everything: there is nobody to ask."
 (defvar-local yeah-service-ui--records nil
   "Canonical local projection of the ACP updates in this buffer.")
 
+(defvar-local yeah-service-ui--records-tail nil
+  "The tail cons of `yeah-service-ui--records', for append-only growth.")
+
+(defvar-local yeah-service-ui--stream-text nil
+  "The assistant text currently streaming outside the committed records.")
+
+(defvar-local yeah-service-ui--stream-id nil
+  "The stable id of the assistant block being streamed.")
+
+(defvar-local yeah-service-ui--stream-journal-id nil
+  "The journal record id of the assistant block being streamed, or nil.")
+
+(defvar-local yeah-service-ui--last-view-ms nil
+  "Milliseconds of the last service view projection, or nil.")
+
+(defvar-local yeah-service-ui--last-view-gc 0
+  "Garbage collections during the last service view projection.")
+
+(defvar-local yeah-service-ui--last-view-gc-seconds 0.0
+  "Seconds spent in GC during the last service view projection.")
+
 (defvar-local yeah-service-ui--event-id 0
   "Counter used for local records that do not carry an ACP id.")
 
@@ -148,6 +169,61 @@ keeps a replay of the same journal from duplicating the transcript.")
       (when-let ((id (plist-get record :journal_id)))
         (puthash id index yeah-service-ui--journal-ids))
       (setq index (1+ index)))))
+
+(defun yeah-service-ui--replace-records (records)
+  "Replace `yeah-service-ui--records' with RECORDS and reset its tail.
+The journal projection cache sees the new head and rebuilds; this is
+the correct road for replay reconciliation and rare replacements."
+  (setq yeah-service-ui--records records
+        yeah-service-ui--records-tail (last records))
+  (when-let* ((journal (bound-and-true-p yeah-journal--current)))
+    (clrhash (yeah-journal-ui-cache journal)))
+  records)
+
+(defun yeah-service-ui--append-cons (record)
+  "Append RECORD to the live record list without changing its head.
+The head stays `eq' for `yeah-ui-view-cached', so ordinary ACP growth
+is incremental instead of a full projection of every record."
+  (let ((cell (list record)))
+    (unless (and (consp yeah-service-ui--records-tail)
+                 (null (cdr yeah-service-ui--records-tail)))
+      (setq yeah-service-ui--records-tail (last yeah-service-ui--records)))
+    (if yeah-service-ui--records-tail
+        (progn
+          (setcdr yeah-service-ui--records-tail cell)
+          (setq yeah-service-ui--records-tail cell))
+      (setq yeah-service-ui--records cell
+            yeah-service-ui--records-tail cell)))
+  record)
+
+(defun yeah-service-ui--update-journal-id (update)
+  "Return the journal record id carried by ACP UPDATE, or nil."
+  (and update
+       (or (plist-get update :recordId)
+           (plist-get update :record_id))))
+
+(defun yeah-service-ui--flush-stream ()
+  "Commit the assistant text that is currently streaming.
+The canonical record receives the same id as the temporary block, so
+the journal replaces the live block without a second row.  The
+streaming state stays outside `records' until this point, which keeps
+ordinary chunk updates out of the full-projection road."
+  (when (and (stringp yeah-service-ui--stream-text)
+             (not (string-empty-p yeah-service-ui--stream-text)))
+    (let* ((id (or yeah-service-ui--stream-id
+                   (yeah-service-ui--next-id "assistant")))
+           (text yeah-service-ui--stream-text)
+           (journal-id yeah-service-ui--stream-journal-id)
+           (yeah-service-ui--rendering-update
+            (when journal-id
+              (list :recordId journal-id))))
+      (setq yeah-service-ui--stream-text nil
+            yeah-service-ui--stream-id nil
+            yeah-service-ui--stream-journal-id nil)
+      (yeah-service-ui--append-record
+       (list :type "assistant-message"
+             :id id
+             :payload text)))))
 
 (defvar yeah-service-ui-permission-prompter
   #'yeah-service-ui--approval-prompter
@@ -231,15 +307,15 @@ session."
       ;; the same history.  Attach the id to the old row instead of
       ;; printing the replayed message a second time.
       (let ((i (cl-position untagged yeah-service-ui--records :test #'eq)))
-        (setq yeah-service-ui--records
-              (let ((n 0))
-                (mapcar (lambda (item)
-                          (prog1 (if (= n i)
-                                     (yeah-service-ui--merge-replayed
-                                      untagged record)
-                                   item)
-                            (setq n (1+ n))))
-                        yeah-service-ui--records)))
+        (yeah-service-ui--replace-records
+         (let ((n 0))
+           (mapcar (lambda (item)
+                     (prog1 (if (= n i)
+                                (yeah-service-ui--merge-replayed
+                                 untagged record)
+                              item)
+                       (setq n (1+ n))))
+                   yeah-service-ui--records)))
         (unless yeah-service-ui--journal-ids
           (yeah-service-ui--rebuild-record-index))
         (puthash journal-id i yeah-service-ui--journal-ids)))
@@ -247,15 +323,15 @@ session."
       ;; A second `session/load' is a snapshot of the same journal: replace
       ;; the already shown record instead of appending its second copy.
       (let ((old (nth index yeah-service-ui--records)))
-        (setq yeah-service-ui--records
-              (let ((i 0))
-                (mapcar (lambda (item)
-                          (prog1 (if (= i index)
-                                     (yeah-service-ui--merge-replayed
-                                      old record)
-                                   item)
-                            (setq i (1+ i))))
-                        yeah-service-ui--records)))))
+        (yeah-service-ui--replace-records
+         (let ((i 0))
+           (mapcar (lambda (item)
+                     (prog1 (if (= i index)
+                                (yeah-service-ui--merge-replayed
+                                 old record)
+                              item)
+                       (setq i (1+ i))))
+                   yeah-service-ui--records)))))
      (journal-id
       (unless yeah-service-ui--journal-ids
         (setq yeah-service-ui--journal-ids
@@ -267,11 +343,9 @@ session."
             (setq i (1+ i)))))
       (puthash journal-id (length yeah-service-ui--records)
                yeah-service-ui--journal-ids)
-      (setq yeah-service-ui--records
-            (append yeah-service-ui--records (list record))))
+      (yeah-service-ui--append-cons record))
      (t
-      (setq yeah-service-ui--records
-            (append yeah-service-ui--records (list record)))))
+      (yeah-service-ui--append-cons record)))
     record))
 
 (defun yeah-service-ui--same-untagged-p (old new)
@@ -342,15 +416,52 @@ the journal does not repaint the whole transcript."
 
 (defun yeah-service-ui--view ()
   "Return the journal view of the local ACP projection."
-  (let* ((view (yeah-ui-view yeah-service-ui--records))
+  (let* ((started (float-time))
+         (g0 gcs-done)
+         (gc0 gc-elapsed)
+         (journal (bound-and-true-p yeah-journal--current))
+         (cache (and journal (yeah-journal-ui-cache journal)))
+         (compact (and journal
+                       (not (yeah-journal--details-inline-p journal))))
+         (yeah-ui--compact-details compact)
+         (view (copy-sequence
+                (if cache
+                    (yeah-ui-view-cached yeah-service-ui--records cache)
+                  (yeah-ui-view yeah-service-ui--records))))
          (session (plist-put (copy-sequence (plist-get view :session))
                              :placement "service"))
          (state (pcase yeah-service-ui--busy
                   (:cancelling "cancelling")
-                  (_ (if yeah-service-ui--busy "running" "idle")))))
+                  (_ (if yeah-service-ui--busy "running" "idle"))))
+         (stream (and (stringp yeah-service-ui--stream-text)
+                      (not (string-empty-p yeah-service-ui--stream-text))
+                      yeah-service-ui--stream-text)))
     (plist-put session :title (yeah-tr "Yeah service"))
     (plist-put view :session session)
     (plist-put view :status (list :state state :active-tool-count 0 :error nil))
+    (when stream
+      (let* ((id (or yeah-service-ui--stream-id
+                     (setq yeah-service-ui--stream-id
+                           (yeah-service-ui--next-id "assistant"))))
+             (block (list :kind :assistant
+                          :id (format "event:%s" id)
+                          :event-id id
+                          :role "assistant"
+                          :text stream
+                          :streaming t)))
+        (plist-put view :blocks
+                   (append (plist-get view :blocks) (list block)))
+        (plist-put view :transcript
+                   (append (plist-get view :transcript) (list block)))
+        (plist-put view :status
+                   (list :state (if (eq yeah-service-ui--busy :cancelling)
+                                    "cancelling"
+                                  "running")
+                         :active-tool-count 0 :error nil))))
+    (setq yeah-service-ui--last-view-ms
+          (* 1000 (- (float-time) started))
+          yeah-service-ui--last-view-gc (- gcs-done g0)
+          yeah-service-ui--last-view-gc-seconds (- gc-elapsed gc0))
     view))
 
 (defun yeah-service-ui--update-journal ()
@@ -463,7 +574,13 @@ UPDATE carries the event payload and PARAMS the notification envelope."
              (update (plist-get params :update))
              (kind (plist-get update :sessionUpdate))
              (content (plist-get update :content)))
-        (let ((yeah-service-ui--rendering-update update))
+        (unless (equal kind "agent_message_chunk")
+          ;; An assistant stream ends when any other update arrives.  The
+          ;; stream itself stays outside the canonical records, so chunks
+          ;; do not force a full projection on every delta.
+          (yeah-service-ui--flush-stream))
+        (let ((yeah-service-ui--rendering-update update)
+              (journal-id (yeah-service-ui--update-journal-id update)))
           (pcase kind
           ("user_message_chunk"
            (yeah-service-ui--append-record
@@ -471,30 +588,29 @@ UPDATE carries the event payload and PARAMS the notification envelope."
                   :id (yeah-service-ui--next-id "user")
                   :payload (yeah-service-ui--content-text content))))
           ("agent_message_chunk"
-           (let* ((text (yeah-service-ui--content-text content))
-                  (last (car (last yeah-service-ui--records))))
-             (if (and last (equal (plist-get last :type) "assistant-message"))
-                 (let ((accumulated (or (plist-get last :payload) "")))
-                   ;; A chunk that carries everything shown so far and
-                   ;; more is the writer replacing its own text: the
-                   ;; person reads one copy, never the settled record
-                   ;; repeating what the stream carried twice (the walk
-                   ;; of 2026-12-18 read the answer three times).  A
-                   ;; plain delta appends as it always did.
-                   (cond
-                    ;; The settled message may arrive after the stream, or
-                    ;; a retry may send a prefix of the text already shown:
-                    ;; either way the transcript keeps one copy.
-                    ((string-prefix-p accumulated text)
-                     (plist-put last :payload text))
-                    ((string-prefix-p text accumulated)
-                     (plist-put last :payload accumulated))
-                    (t
-                     (plist-put last :payload (concat accumulated text)))))
-               (yeah-service-ui--append-record
-                (list :type "assistant-message"
-                      :id (yeah-service-ui--next-id "assistant")
-                      :payload text)))))
+           (let ((text (yeah-service-ui--content-text content)))
+             (when (and (stringp yeah-service-ui--stream-text)
+                        (not (string-empty-p yeah-service-ui--stream-text))
+                        journal-id
+                        yeah-service-ui--stream-journal-id
+                        (not (equal journal-id
+                                    yeah-service-ui--stream-journal-id)))
+               (yeah-service-ui--flush-stream))
+             (when journal-id
+               (setq yeah-service-ui--stream-journal-id journal-id))
+             (let ((current (or yeah-service-ui--stream-text "")))
+               ;; A chunk that carries everything shown so far and more is
+               ;; the writer replacing its own text; a plain delta appends.
+               ;; The stream stays outside `records' until a non-assistant
+               ;; event or prompt completion commits it.
+               (setq yeah-service-ui--stream-text
+                     (cond
+                      ((string-prefix-p current text) text)
+                      ((string-prefix-p text current) current)
+                      (t (concat current text)))))
+             (setq yeah-service-ui--stream-id
+                   (or yeah-service-ui--stream-id
+                       (yeah-service-ui--next-id "assistant")))))
           ("permission_auto"
            (yeah-service-ui--append-record
             (list :type "permission-auto"
@@ -634,6 +750,7 @@ is the disconnected service the buffer must name."
     (user-error (yeah-tr "The service disconnected; restart the agent")))
   (when yeah-service-ui--busy
     (user-error (yeah-tr "The service is answering; cancel it first (C-c C-k)")))
+  (yeah-service-ui--flush-stream)
   (let ((buffer (current-buffer)))
     (setq yeah-service-ui--busy t)
     (yeah-service-ui--update-journal)
@@ -646,6 +763,7 @@ is the disconnected service the buffer must name."
            (when (buffer-live-p buffer)
              (with-current-buffer buffer
                (setq yeah-service-ui--busy nil)
+               (yeah-service-ui--flush-stream)
                (if error
                    (yeah-service-ui--append-record
                     (list :type "error" :id (yeah-service-ui--next-id "error")
@@ -657,6 +775,7 @@ is the disconnected service the buffer must name."
            (when (functionp callback) (funcall callback result error))))
       (error
        (setq yeah-service-ui--busy nil)
+       (yeah-service-ui--flush-stream)
        (yeah-service-ui--update-journal)
        (user-error (yeah-tr "The service request failed: %s"
                             (error-message-string err)))))))
@@ -806,6 +925,7 @@ Interactively, open the full steering composer."
 
 (defun yeah-service-ui--export ()
   "Export this service journal as an Org file and open it."
+  (yeah-service-ui--flush-stream)
   (let* ((session (list :id (or yeah-service-ui--session-id "service")
                         :path "service"
                         :records yeah-service-ui--records))
@@ -864,15 +984,16 @@ records are reconciled by their journal ids instead of appended twice."
          (data-home yeah-service-ui--data-home))
     ;; The old connection is ours to close; its sentinel must not stamp a
     ;; disconnect error on a restart the person asked for.
+    (yeah-service-ui--flush-stream)
     (when (and yeah-service-ui--client
                (yeah-client-p yeah-service-ui--client)
                (yeah-service-ui--client-live-p yeah-service-ui--client))
       (yeah-client-close yeah-service-ui--client))
     (setq yeah-service-ui--client nil
           yeah-service-ui--busy nil)
-    (setq yeah-service-ui--records
-          (cl-remove-if #'yeah-service-ui--disconnect-message-p
-                        yeah-service-ui--records))
+    (yeah-service-ui--replace-records
+     (cl-remove-if #'yeah-service-ui--disconnect-message-p
+                   yeah-service-ui--records))
     (yeah-service-ui--rebuild-record-index)
     (yeah-service-stop name)
     (setq yeah-service-ui--session-id session-id)
@@ -933,6 +1054,7 @@ records are reconciled by their journal ids instead of appended twice."
                   (with-current-buffer (yeah-journal-buffer journal)
                     (yeah-service-ui--export))
                   (when (functionp callback) (funcall callback t)))
+        :view #'yeah-service-ui--view
         :capabilities '(:ask :steer :cancel :export)))
 
 (defun yeah-service-ui--connect (name buffer)
@@ -954,6 +1076,7 @@ an old connection must never poison the current one."
      (when (buffer-live-p buffer)
        (with-current-buffer buffer
          (when (eq client yeah-service-ui--client)
+           (yeah-service-ui--flush-stream)
            (setq yeah-service-ui--busy nil)
            (unless (cl-some (lambda (record)
                               (plist-get record :disconnected))
@@ -978,6 +1101,8 @@ session again (`session/load') instead of starting a new one.
 Return the journal buffer of the service."
   (let* ((name (or name "default"))
          (root (or root
+                   (and (fboundp 'yeah-product-project-root)
+                        (yeah-product-project-root))
                    (and (fboundp 'project-current)
                         (when-let* ((project (project-current)))
                           (project-root project)))
@@ -1051,12 +1176,27 @@ Return the journal buffer of the service."
             yeah-service-ui--records (if same-session-p
                                          yeah-service-ui--records
                                        nil)
+            yeah-service-ui--records-tail (if same-session-p
+                                              yeah-service-ui--records-tail
+                                            nil)
+            yeah-service-ui--stream-text (if same-session-p
+                                             yeah-service-ui--stream-text
+                                           nil)
+            yeah-service-ui--stream-id (if same-session-p
+                                           yeah-service-ui--stream-id
+                                         nil)
+            yeah-service-ui--stream-journal-id
+            (if same-session-p
+                yeah-service-ui--stream-journal-id
+              nil)
             yeah-service-ui--journal-ids (if same-session-p
                                              yeah-service-ui--journal-ids
                                            (make-hash-table :test 'equal))
             yeah-service-ui--event-id (if same-session-p
                                            yeah-service-ui--event-id
                                          0))
+      (unless same-session-p
+        (clrhash (yeah-journal-ui-cache journal)))
       (when (and same-session-p (null yeah-service-ui--journal-ids))
         (yeah-service-ui--rebuild-record-index))
       (when (and (null init-file) (not reused))
@@ -1103,6 +1243,7 @@ Return the journal buffer of the service."
                           yeah-service-ui--records)
                    (yeah-service-ui--append-record
                     (yeah-service-ui--record-model model))))
+               (yeah-service-ui--flush-stream)
                (yeah-service-ui--update-journal)))))))
     (yeah-layout-show buffer t)
     buffer))
