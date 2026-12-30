@@ -37,12 +37,15 @@
 (declare-function yeah-look--locate-icon-font "yeah-look" ())
 (declare-function yeah-version-file "yeah-version" (path))
 
-(defvar yeah-data-home nil)
-(defvar yeah-product-placement nil)
-(defvar yeah-journal-bookkeeping nil)
-(defvar yeah-journal-default-view nil)
-(defvar yeah-product-refresh-interval nil)
-(defvar yeah-look--icon-font-file nil)
+;; Declare the kernel variables as special without giving them a value:
+;; these declarations run while `yeah-product' is still being loaded, and
+;; a nil initializer would defeat its Android `service' defcustom.
+(defvar yeah-data-home)
+(defvar yeah-product-placement)
+(defvar yeah-journal-bookkeeping)
+(defvar yeah-journal-default-view)
+(defvar yeah-product-refresh-interval)
+(defvar yeah-look--icon-font-file)
 
 (defgroup yeah-selftest nil
   "On-device feature probes of Yeah Mobile."
@@ -518,10 +521,13 @@ screen.  REFRESH re-runs it; a cross returns to the origin."
       (setq-local header-line-format
                   (concat
                    (propertize title 'face 'mode-line-emphasis)
-                   (yeah-touch--header-button (yeah-tr "Refresh") refresh)
-                   (yeah-touch--header-button (yeah-tr "Copy") #'yeah-selftest-copy)
-                   (yeah-touch--header-button
-                    (yeah-tr "Save") #'yeah-selftest-write-ui-diagnostics)
+                   (yeah-touch--header-action-button
+                    'refresh (yeah-tr "Refresh") refresh)
+                   (yeah-touch--header-action-button
+                    'copy (yeah-tr "Copy") #'yeah-selftest-copy)
+                   (yeah-touch--header-action-button
+                    'save (yeah-tr "Save")
+                    #'yeah-selftest-write-ui-diagnostics)
                    (yeah-touch--close-button #'yeah-selftest-close nil 5)))
       (goto-char (point-min))))
   (yeah-layout-show buffer t)

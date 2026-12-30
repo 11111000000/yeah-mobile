@@ -55,7 +55,7 @@ diff --git a/java/org/gnu/emacs/EmacsApplication.java b/java/org/gnu/emacs/Emacs
 index d5d3b01..d3ffadc 100644
 --- a/java/org/gnu/emacs/EmacsApplication.java
 +++ b/java/org/gnu/emacs/EmacsApplication.java
-@@ -153,7 +153,357 @@
+@@ -153,7 +153,359 @@
      /* Locate a suitable dump file.  */
      findDumpFile (this);
  
@@ -227,7 +227,9 @@ index d5d3b01..d3ffadc 100644
 +	    w.println ("\t\t       yeah-mobile-home)");
 +	    w.println ("     yeah-mobile-settings t)");
 +	    w.println ("    (yeah-splash--first-run-settings-hint yeah-mobile-settings))");
-+	    w.println ("  (load yeah-mobile-settings nil t)");
++	    w.println ("  (if (fboundp 'yeah-splash--load-settings)");
++	    w.println ("      (yeah-splash--load-settings)");
++	    w.println ("    (load yeah-mobile-settings nil t))");
 +	    w.println ("  (when (stringp gptel-api-key)");
 +	    w.println ("    (setq gptel-api-key (string-trim gptel-api-key)))");
 +	    w.println ("  (when (and gptel-api-key gptel-backend)");

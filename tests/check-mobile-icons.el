@@ -107,9 +107,9 @@ getter the registry does not own."
 ;; Law two, the dressed display: the same call with a font the
 ;; station carries -- the build and display predicates are stubbed
 ;; the way `check-header-close-glyph' stubs the build, because a
-;; batch session cannot answer for a frame that does not exist.  The
-;; icon rides BEFORE the word and the word stays whole: an icon that
-;; replaces the text is the regression this law forbids.
+;; batch session cannot answer for a frame that does not exist.  In
+;; the session surfaces the icon is the whole status when the font is
+;; ready; the word survives as the fontless fallback and in help-echo.
 (cl-letf (((symbol-function 'display-multi-font-p) (lambda () t))
           ((symbol-function 'char-displayable-p) (lambda (&rest _) t))
           ((symbol-function 'yeah-faces--android-build-p) (lambda () nil)))
@@ -126,12 +126,9 @@ getter the registry does not own."
        glyph
        (format "the registry names no icon for the %s state" status))
       (yeah-check-icons--assert
-       (and at (string-search (concat glyph " " word) line))
-       (format "the sidebar line does not ride the icon beside %s"
+       (and at (not (string-search word line)))
+       (format "the sidebar line kept the status word beside the %s icon"
                status))
-      (yeah-check-icons--assert
-       (string-search word line)
-       (format "the sidebar line lost the word of %s" status))
       (yeah-check-icons--assert
        (and at (equal (get-text-property at 'face line)
                       (get-text-property 0 'face glyph)))
@@ -143,24 +140,11 @@ getter the registry does not own."
       (let* ((entry (nth 1 (yeah-session-list--entry
                             (list :id "s1" :title "Test" :status status
                                   :mtime nil))))
-             (cell (aref entry 2))
-             ;; The session list prints the short label of its own
-             ;; map (the complaint of 2026-12-28: a fourteen-column
-             ;; column truncated `awaiting-approval'); the icon law
-             ;; speaks of the word the column actually prints, and
-             ;; `check-session-list-labels' holds the help-echo side.
-             (label (yeah-session-list--status-label status)))
+             (cell (aref entry 2)))
         (yeah-check-icons--assert
          (and glyph
-              (string-search (concat glyph " " label)
-                             (substring-no-properties cell)))
-         (format "the session-list cell does not ride the icon beside %s"
-                 status))
-        (yeah-check-icons--assert
-         (and glyph
-              (equal (substring-no-properties cell)
-                     (concat glyph " " label)))
-         (format "the session-list cell dressed the word away for %s"
+              (equal (substring-no-properties cell) glyph))
+         (format "the session-list cell does not show only the %s icon"
                  status)))))
   ;; A state the project's tables do not name stays quiet even where
   ;; a font could answer: unknown is the list's own word for absence.
@@ -182,7 +166,7 @@ getter the registry does not own."
   (yeah-look-enable)
   (unwind-protect
       (progn
-        (dolist (kind '(running success grants))
+        (dolist (kind '(running success grants reasoning))
           (let ((glyph (yeah-faces-icon kind 'yeah-faces-metadata)))
             (yeah-check-icons--assert
              (and glyph (yeah-check-icons--decorated-p glyph))

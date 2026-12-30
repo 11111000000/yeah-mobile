@@ -30,6 +30,7 @@
 (require 'yeah-skill)
 (require 'yeah-org)
 (require 'yeah-result)
+(require 'yeah-secrets)
 (require 'yeah-session-list)
 (require 'yeah-tools)
 (require 'yeah-ui)
@@ -394,6 +395,72 @@ is continued from the last call instead of rebuilt from every record."
                                          yeah-product--root
                                          (yeah-journal-ui-cache journal))))))))
 
+(defun yeah-product-restart ()
+  "Restart the controller of the current attached session in place.
+The durable JSONL is read again, then a fresh controller is attached
+to the same journal buffer.  The transcript remains on screen because
+the journal buffer is never killed; a restarted run sees the same
+session id and the pending queue that the journal recorded."
+  (interactive)
+  (let* ((buffer (and (derived-mode-p 'yeah-mode) (current-buffer)))
+         (control (and (buffer-live-p buffer)
+                       (with-current-buffer buffer yeah-product--control))))
+    (unless (and (buffer-live-p buffer)
+                 (derived-mode-p 'yeah-journal-mode)
+                 control)
+      (user-error (yeah-tr "No attached session is open to restart")))
+    (with-current-buffer buffer
+      (let* ((journal yeah-journal--current)
+             (old-session (yeah-control-session control))
+             (id (plist-get old-session :id))
+             (root (or yeah-product--root
+                       (plist-get old-session :project-root)
+                       (yeah-product-project-root)))
+             (profile (or yeah-product--profile "build"))
+             (budget (yeah-control-budget control))
+             (nudges (yeah-control-max-nudges control))
+             (frozen (yeah-control-frozen-defaults control))
+             (tools (yeah-control-tools control))
+             (transport (yeah-control-transport control))
+             (answerer (yeah-control-answerer control))
+             (guidance (yeah-control-guidance-fn control)))
+        (unless (and (stringp id) (not (string-empty-p id)))
+          (user-error (yeah-tr "The current session has no id to restart")))
+        ;; Cancel the old turn before reading the journal again.  The
+        ;; cancel record is written synchronously, so the new controller
+        ;; sees the same terminal state the screen is about to show.
+        (yeah-control-cancel control "the agent was restarted")
+        (when-let* ((timer yeah-product--refresh-timer))
+          (cancel-timer timer)
+          (setq yeah-product--refresh-timer nil))
+        (let* ((fresh-session
+                (yeah-session-open
+                 id (yeah-product-session-root root) root))
+               (fresh-control
+                (yeah-control-new
+                 fresh-session
+                 (or transport
+                     (lambda (prompt callback)
+                       (yeah-gptel-request
+                        prompt callback
+                        :system (yeah-product--system-prompt root))))
+                 (or answerer
+                     (yeah-approval-profile-answerer
+                      profile #'yeah-product--human-answerer))
+                 budget nudges frozen tools guidance)))
+          (setq yeah-product--control fresh-control
+                yeah-product--profile profile
+                yeah-product--root root
+                yeah-product--projection nil
+                yeah-product--last-refresh-error nil)
+          (setf (yeah-journal-driver journal)
+                (yeah-product--driver fresh-control))
+          (yeah-product--start-refresh-timer journal)
+          (yeah-product-render buffer)
+          (yeah-layout-show buffer t)
+          (message (yeah-tr "The agent was restarted; the history is kept"))
+          buffer)))))
+
 (defun yeah-product--session-moved-p (session)
   "Return non-nil when SESSION changed its records since the last view.
 The cache of the projection lives in `yeah-product--projection': the
@@ -554,6 +621,31 @@ it slept; the schema accepts the breakdown (wave i302)."
     (cancel-timer timer)
     (setq yeah-product--refresh-timer nil)))
 
+(defun yeah-product--start-refresh-timer (journal)
+  "Start the one heartbeat that refreshes JOURNAL in its own buffer."
+  (when-let* ((timer yeah-product--refresh-timer))
+    (cancel-timer timer))
+  (setq yeah-product--refresh-timer
+        (run-at-time yeah-product-refresh-interval
+                     yeah-product-refresh-interval
+                     (lambda ()
+                       (when (buffer-live-p (yeah-journal-buffer journal))
+                         (with-current-buffer (yeah-journal-buffer journal)
+                           ;; A hidden frame does no work: the OS froze
+                           ;; the process in the background.
+                           (unless (eq (frame-visible-p (selected-frame))
+                                       'icon)
+                             (condition-case err
+                                 (progn
+                                   (yeah-product--note-beat)
+                                   (yeah-product--refresh))
+                               (error
+                                (let ((msg (error-message-string err)))
+                                  (unless (equal msg
+                                                 yeah-product--last-refresh-error)
+                                    (setq yeah-product--last-refresh-error msg)
+                                    (message "Yeah: refresh failed: %s" msg))))))))))))
+
 (defvar yeah-product-profile-asker nil
   "When non-nil, the function that asks for the profile of a session.
 It returns the id `plan', `build' or `auto'.  The touch layer of the
@@ -653,6 +745,7 @@ The tree is a map, not a task: read the files it names.
 (require 'gptel)
 (require 'gptel-openai)
 (require 'yeah-gptel)
+(require 'yeah-secrets)
 (load (expand-file-name \"yeah-mobile/settings.el\" user-emacs-directory) nil t)
 (require 'yeah-accounts)
 (let ((provider
@@ -825,27 +918,8 @@ input, and the input is what opens."
           (setq yeah-journal--current journal
                 yeah-product--control control
                 yeah-product--profile profile
-                yeah-product--root root
-                yeah-product--refresh-timer
-                (run-at-time yeah-product-refresh-interval
-                             yeah-product-refresh-interval
-                           (lambda ()
-                             (when (buffer-live-p (yeah-journal-buffer journal))
-                               (with-current-buffer
-                                   (yeah-journal-buffer journal)
-                                 ;; A hidden frame does no work: the OS
-                                 ;; froze the process in the background.
-                                 (unless (eq (frame-visible-p (selected-frame))
-                                             'icon)
-                                   (condition-case err
-                                       (progn
-                                         (yeah-product--note-beat)
-                                         (yeah-product--refresh))
-                                     (error
-                                      (let ((msg (error-message-string err)))
-                                        (unless (equal msg yeah-product--last-refresh-error)
-                                          (setq yeah-product--last-refresh-error msg)
-                                          (message "Yeah: refresh failed: %s" msg))))))))))))
+                yeah-product--root root)
+          (yeah-product--start-refresh-timer journal))
         ;; A fresh session has nothing to read yet: the composer is the
         ;; first screen.  A resumed session opens the transcript the
         ;; person left -- and an explicit COMPOSE opens the input over

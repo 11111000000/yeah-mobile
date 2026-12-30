@@ -174,9 +174,11 @@ called again (wave i104)."
 
 (defun yeah-compose--send-button ()
   "Return the read-only Send button that sits inside the field."
-  (yeah-faces-pressable (yeah-tr "Send") #'yeah-compose-send
-                        'yeah-touch-button
-                        'yeah-compose-control t))
+  (yeah-touch--pressable
+   (yeah-actions-label 'send (yeah-tr "Send")
+                       'yeah-actions-icon nil)
+   #'yeah-compose-send 'yeah-touch-button
+   'yeah-compose-control t))
 
 (defun yeah-compose--install-controls ()
   "Put the read-only Send footer at the end of the field."

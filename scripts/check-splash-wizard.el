@@ -73,7 +73,8 @@
 (unless (buffer-live-p (get-buffer "*splash*"))
   (yeah-check--fail "the splash buffer died with the setup error"))
 (with-current-buffer "*splash*"
-  (unless (string-match-p "Настройка не прошла: ключ не читается"
+  (unless (string-match-p
+           (regexp-quote (yeah-tr "Setup failed: %s" "ключ не читается"))
                           (buffer-string))
     (yeah-check--fail "the error reason never reached the splash")))
 (message "check: the splash survives the error of the setup")

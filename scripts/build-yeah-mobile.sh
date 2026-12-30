@@ -60,6 +60,7 @@ java/res/mipmap/emacs_icon.png"
 if ! grep -q yeah-mobile-agent-presets "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
    || ! grep -q yeah-mobile-tools-bin "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
    || ! grep -q '"emacsclient"' "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
+   || ! grep -q 'yeah-splash--load-settings' "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
    || ! grep -q yeah-mobile-keypreime-down "$SRC/java/org/gnu/emacs/EmacsView.java" \
    || ! grep -q yeah-mobile-boot-overlay "$SRC/java/org/gnu/emacs/EmacsActivity.java" \
    || ! grep -q 'launcher tile' "$SRC/java/org/gnu/emacs/EmacsActivity.java"; then
@@ -344,6 +345,10 @@ echo "== 4.5 user paths: каждый основной путь тапается
 ( cd "$HERE" && emacs -Q --batch -L "$PAYLOAD/yeah" -L "$PAYLOAD/gptel" \
   -L "$PAYLOAD/compat" -L "$PAYLOAD/transient" -L "$PAYLOAD/nerd-icons" \
   -l "$HERE/tests/check-user-paths.el" )
+
+echo "== 4.55 action icons: the semantic glyph is in the bundled font =="
+( cd "$HERE" && emacs -Q --batch -L "$PAYLOAD/yeah" \
+  -L "$PAYLOAD/nerd-icons" -l "$HERE/tests/check-actions.el" )
 
 echo "== 4.6 chords: аккорды переживают русскую раскладку =="
 ( cd "$HERE" && emacs -Q --batch -L "$PAYLOAD/yeah" -l "$HERE/tests/check-chord-translation.el" )

@@ -26,7 +26,15 @@
 (require 'yeah-settings)
 (require 'yeah-touch)
 
+(declare-function yeah-look-enable "yeah-look" ())
+
 (defvar yeah-splash--done nil)
+(defvar yeah-mobile-provider-keys nil
+  "Alist of provider id to API key, written by the wizard block.")
+(defvar yeah-mobile-provider-auth nil
+  "Authentication kind of the active provider: token or none.")
+(defvar yeah-mobile-provider-id nil
+  "Active provider id written by the wizard block.")
 
 (defconst yeah-splash--brand "#3D3D6B"
   "The brand colour of Yeah Mobile: the disc of the logo.")
@@ -65,19 +73,33 @@ port draws where the text is.")
   "The face of the main action while pressed.")
 
 (defface yeah-splash--field-face
-  '((t :foreground "#3D3D6B" :weight bold))
-  "The brackets of a wizard input field.
-The brackets draw the input on both themes: a bare value looked
-like dead text, and the field refused a tap (the walk of
-2026-12-21).")
+  '((t :box (:line-width 2 :style flat-button :color "#3D3D6B")
+       :height 1.35))
+  "The boxed editable stage of a wizard input field.
+The box and the padded empty value make the field a finger-sized
+target; the old two brackets looked like dead text and missed taps.")
 
-(defun yeah-splash--insert-button (label action &optional primary-p)
+(defun yeah-splash--decorate-label (label action)
+  "Return LABEL decorated with the semantic icon of ACTION.
+The outer air of the splash button label is preserved: it is the
+tap target of the filled stage, not a style of the word alone."
+  (if (and action (stringp label))
+      (let ((leading (and (string-match-p "\\`[ \t]+" label) "  "))
+            (trailing (and (string-match-p "[ \t]+\\'" label) "  ")))
+        (concat (or leading "")
+                (yeah-actions-label action (string-trim label)
+                                    'yeah-actions-icon nil)
+                (or trailing "")))
+    label))
+
+(defun yeah-splash--insert-button (label action &optional primary-p action-id)
   "Insert LABEL as a touch button that runs ACTION.
 PRIMARY-P selects the filled brand style; the default is the
-outlined one.  The mouse face mirrors the style so a press is
-visible."
+outlined one.  ACTION-ID, when given, names the action in
+`yeah-actions' and adds its semantic icon where the display can draw
+it.  The mouse face mirrors the style so a press is visible."
   (yeah-touch--insert-button
-   label
+   (yeah-splash--decorate-label label action-id)
    'face (if primary-p
              yeah-splash--button-primary-face
            yeah-splash--button-face)
@@ -86,14 +108,16 @@ visible."
                  yeah-splash--button-hover-face)
    'action (lambda (_) (funcall action))))
 
-(defun yeah-splash--button-row (label1 action1 label2 action2)
+(defun yeah-splash--button-row (label1 action1 label2 action2
+                                      &optional action-id1 action-id2)
   "Insert two touch buttons side by side: LABEL1/ACTION1, LABEL2/ACTION2.
 Two buttons on one line double the buttons a splash screen holds;
 the splash is the launch board, and vertical space is the phone's
-scarcest good (the walk of 2026-12-21)."
-  (yeah-splash--insert-button label1 action1)
+scarcest good (the walk of 2026-12-21).  ACTION-ID1 and ACTION-ID2
+name the semantic icons of the two buttons."
+  (yeah-splash--insert-button label1 action1 nil action-id1)
   (insert " ")
-  (yeah-splash--insert-button label2 action2)
+  (yeah-splash--insert-button label2 action2 nil action-id2)
   (insert "\n\n"))
 
 (defun yeah-splash--settings-cookie (content)
@@ -115,14 +139,36 @@ pre-i18n template is not configured either -- a phone that upgrades
 keeps its old settings.el, and the sentinel check retires with the
 last such phone.  One implementation answers for the bootstrap, the
 splash and the walk test."
-  (and (boundp 'gptel-api-key)
-       (stringp gptel-api-key)
-       (not (string-empty-p gptel-api-key))
-       (not (string-match-p "ВСТАВЬТЕ" gptel-api-key))))
+  (or (and (boundp 'yeah-mobile-provider-auth)
+           (equal yeah-mobile-provider-auth "none"))
+      (and (boundp 'gptel-api-key)
+           (stringp gptel-api-key)
+           (not (string-empty-p gptel-api-key))
+           (not (string-match-p "ВСТАВЬТЕ" gptel-api-key)))))
 
 (defun yeah-splash--key-present-p ()
   "Non-nil when a non-empty API key is already configured."
   (yeah-mobile--key-configured-p))
+
+(defun yeah-splash--load-settings ()
+  "Load settings.el safely and apply the mobile key policy.
+The app starts the UI with -Q and the generated init does not read
+the person's settings file unless the splash does.  Without this the
+first splash after a restart sees no `gptel-api-key' and says «not
+configured» even though settings.el holds the key.  A broken file is
+named, never fatal; the wizard remains its repair road."
+  (let* ((home (if (and (boundp 'yeah-mobile-home)
+                        (stringp yeah-mobile-home))
+                   yeah-mobile-home
+                 (expand-file-name "yeah-mobile" user-emacs-directory)))
+         (settings (expand-file-name "settings.el" home)))
+    (when (file-readable-p settings)
+      (condition-case err
+          (load settings nil t)
+        (error
+         (message (yeah-tr "settings.el: %s" (error-message-string err))))))
+    (when (fboundp 'yeah-touch--cspc-default)
+      (yeah-touch--cspc-default))))
 
 (defun yeah-splash--first-run-settings-hint (settings)
   "Append the first-run hint and its save button to the SETTINGS file.
@@ -152,13 +198,15 @@ strings live in the catalog; the Java bootstrap only calls this."
     (erase-buffer)
     (insert "Yeah Mobile\n\n")
     (insert (yeah-tr "Fill in the settings (settings.el) and press:\n"))
-    (insert-button (yeah-tr "[Open settings]")
-                   'action (lambda (_) (find-file yeah-mobile-settings))
-                   'face 'link)
+    (yeah-splash--insert-button
+     (yeah-tr "[Open settings]")
+     (lambda () (find-file yeah-mobile-settings))
+     nil 'settings)
     (insert "  ")
-    (insert-button (yeah-tr "[Open the agent]")
-                   'action (lambda (_) (yeah-attached))
-                   'face 'link)
+    (yeah-splash--insert-button
+     (yeah-tr "[Open the agent]")
+     (lambda () (yeah-attached))
+     nil 'agent)
     (insert "\n")
     (switch-to-buffer-other-window (current-buffer))))
 
@@ -309,10 +357,11 @@ rewrites its block, but the key line lives only in the old file."
     (yeah-splash--insert-button
      (yeah-tr "  Save and open the agent  ")
      #'yeah-splash--key-form-save
-     t)
+     t 'save)
     (insert "\n\n")
     (yeah-touch--insert-button
-     (yeah-tr "  Settings file…  ")
+     (yeah-splash--decorate-label
+      (yeah-tr "  Settings file…  ") 'settings)
      'face yeah-splash--button-face
      'action (lambda (_) (yeah-splash--settings)))
     (setq buffer-read-only nil)))
@@ -431,13 +480,16 @@ under /content/storage."
     (insert (yeah-tr "updates, but uninstall removes it. The\n"))
     (insert (yeah-tr "backup folder survives everything.\n\n"))
     (yeah-splash--insert-button (yeah-tr "  1. Choose a folder  ")
-                                #'yeah-splash--backup-request)
+                                #'yeah-splash--backup-request
+                                nil 'backup)
     (insert "\n\n")
     (yeah-splash--insert-button (yeah-tr "  2. Save a copy  ")
-                                #'yeah-splash--backup-save)
+                                #'yeah-splash--backup-save
+                                nil 'save)
     (insert "\n\n")
     (yeah-splash--insert-button (yeah-tr "  3. Restore from the folder  ")
-                                #'yeah-splash--backup-restore)
+                                #'yeah-splash--backup-restore
+                                nil 'restore)
     (insert "\n\n")
     (insert (yeah-tr "The chosen folder appears in /content/storage.\n"))
     (insert (yeah-tr "Choose one folder for the whole life of the\n"))
@@ -604,6 +656,67 @@ dead origin falls back to the splash.")
                :key #'car)
     (car (yeah-splash--wizard-all-presets))))
 
+(defun yeah-splash--preset-id (preset)
+  "Return the provider id of PRESET as a string.
+The static presets carry a symbol, the bundled free-method snapshot
+carries a string; both name the same entry of the key map."
+  (format "%s" (or (plist-get preset :id)
+                   (plist-get preset :name)
+                   yeah-splash--wizard-kind
+                   "provider")))
+
+(defun yeah-splash--provider-keys ()
+  "Return the durable provider-id -> key alist from settings.el."
+  (if (and (boundp 'yeah-mobile-provider-keys)
+           (listp yeah-mobile-provider-keys))
+      yeah-mobile-provider-keys
+    nil))
+
+(defun yeah-splash--provider-key (provider-id)
+  "Return the saved key for PROVIDER-ID, or the active key as fallback."
+  (let* ((id (format "%s" provider-id))
+         (entry (cl-find-if
+                 (lambda (pair)
+                   (equal (format "%s" (car pair)) id))
+                 (yeah-splash--provider-keys))))
+    (or (and entry (cdr entry))
+        (and (boundp 'yeah-mobile-provider-id)
+             (equal (format "%s" yeah-mobile-provider-id) id)
+             (boundp 'gptel-api-key)
+             (stringp gptel-api-key)
+             gptel-api-key)
+        "")))
+
+(defun yeah-splash--remember-provider-key (provider-id key)
+  "Return the key map after recording KEY for PROVIDER-ID.
+An empty KEY removes the provider's entry; every other provider's
+key stays untouched."
+  (let* ((id (format "%s" provider-id))
+         (map (copy-alist (yeah-splash--provider-keys)))
+         (entry (cl-find-if
+                 (lambda (pair)
+                   (equal (format "%s" (car pair)) id))
+                 map)))
+    (cond
+     ((string-empty-p key)
+      (cl-remove-if
+       (lambda (pair) (equal (format "%s" (car pair)) id))
+       map))
+     (entry
+      (setcdr entry key)
+      map)
+     (t
+      (append map (list (cons id key)))))))
+
+(defun yeah-splash--key-required-p (preset)
+  "Return non-nil when PRESET requires an API key.
+The wizard form and the save use this one predicate; the older code
+read :auth in the form and :key-required in the save, so a paid
+preset could slip an empty key past the refusal."
+  (if (plist-member preset :key-required)
+      (plist-get preset :key-required)
+    (not (equal "none" (plist-get preset :auth)))))
+
 (defun yeah-splash--wizard-tier-label (preset)
   "Return the translated tier label of PRESET, or nil."
   (pcase (plist-get preset :tier)
@@ -644,8 +757,8 @@ the echo area said «провайдер записан» (the walk of 2026-12-27
                         (not (eq yeah-splash--wizard-origin (current-buffer))))))
     (concat
      (when closeable
-       (concat (yeah-touch--header-button
-                (yeah-tr "← Back") #'yeah-splash--wizard-return)
+       (concat (yeah-touch--header-action-button
+                'back (yeah-tr "Back") #'yeah-splash--wizard-return)
                " "))
      (yeah-touch--header-strip)
      (when closeable
@@ -686,7 +799,7 @@ the echo area said «провайдер записан» (the walk of 2026-12-27
            (format "  %s  "
                    (yeah-splash--wizard-provider-label (cdr preset)))
            (lambda () (yeah-splash--wizard-form (car preset)))
-           t)
+           t 'provider)
           (insert "\n\n")))
       (when paid
         (when free
@@ -698,7 +811,7 @@ the echo area said «провайдер записан» (the walk of 2026-12-27
            (format "  %s  "
                    (yeah-splash--wizard-provider-label (cdr preset)))
            (lambda () (yeah-splash--wizard-form (car preset)))
-           t)
+           t 'provider)
           (insert "\n\n"))))
     (insert (yeah-tr "The wizard writes the choice into settings.el: host, endpoint,\n"))
     (insert (yeah-tr "models and key -- code you can read.\n")))
@@ -706,28 +819,26 @@ the echo area said «провайдер записан» (the walk of 2026-12-27
 
 (defun yeah-splash--wizard-field (label value)
   "Insert one wizard field: LABEL and its editable VALUE.
-The label is read-only, the value sits between read-only brackets
-that draw the input -- two bare lines looked like dead text and the
-field refused a tap (the walk of 2026-12-21) -- and the fences are
-markers so the save reads exactly what the person edited.  The
-fence answers as (BEGIN . END)."
+The label is read-only; the value is a boxed padded stage that a
+finger can hit.  The markers are the fences of the editable text, so
+the save reads exactly what the person edited; the padding is
+trimmed by `yeah-splash--wizard-read'.  The fence answers as
+(BEGIN . END)."
   ;; front-sticky only: a rear-sticky read-only label would spread
   ;; the property onto the very text the person is supposed to edit.
   (insert (propertize (concat label "\n")
-                      'read-only t 'front-sticky t))
-  (insert (propertize "[" 'face 'yeah-splash--field-face
-                      'read-only t 'rear-nonsticky t))
+                      'read-only t 'front-sticky t 'rear-nonsticky t))
   (let (begin end)
     (setq begin (point-marker))
-    (insert (or value ""))
+    (insert (propertize (concat "      " (or value "") "      ")
+                        'face 'yeah-splash--field-face
+                        'help-echo (yeah-tr "Tap to edit")))
     (setq end (point-marker))
-    (insert (propertize "]" 'face 'yeah-splash--field-face
-                        'read-only t))
-    ;; nil type keeps the fence before the closing bracket; switched
-    ;; to advance only now, so every character the person types at
-    ;; the field end extends the fence instead of falling behind it
-    (set-marker-insertion-type end t)
     (insert "\n\n")
+    ;; The newlines land after the fence; switching to advance only
+    ;; now makes every character typed at the field end extend the
+    ;; fence instead of falling behind it.
+    (set-marker-insertion-type end t)
     (cons begin end)))
 
 (defun yeah-splash--wizard-form (kind)
@@ -736,11 +847,9 @@ fence answers as (BEGIN . END)."
   (setq yeah-splash--wizard-kind kind
         yeah-splash--wizard-fields nil)
   (let* ((preset (cdr (yeah-splash--wizard-preset)))
-         (key-required
-          (not (equal "none" (plist-get preset :auth))))
-         (key (and (boundp 'gptel-api-key)
-                   (stringp gptel-api-key)
-                   gptel-api-key)))
+         (key-required (yeah-splash--key-required-p preset))
+         (key (yeah-splash--provider-key
+               (yeah-splash--preset-id preset))))
     (switch-to-buffer (get-buffer-create "*Yeah мастер*"))
     ;; The road home lives in the header line: the form is long, a
     ;; back button at the bottom sat below the fold, and a person who
@@ -773,7 +882,7 @@ fence answers as (BEGIN . END)."
                             'face '(:height 0.9)
                             'read-only t)))
       (yeah-splash--insert-button (yeah-tr "  Save  ")
-                                  #'yeah-splash--wizard-save t)
+                                  #'yeah-splash--wizard-save t 'save)
       (insert "\n\n")
       (insert (propertize (yeah-tr "The wizard rewrites its own block in settings.el;\n")
                           'face '(:height 0.9) 'read-only t))
@@ -791,28 +900,34 @@ fence answers as (BEGIN . END)."
     (if fence
         (string-trim
          (buffer-substring-no-properties (car fence) (cdr fence))
-         "[ \t\n\r]+\"'`" "[ \t\n\r]+\"'`")
+         "[ \t\n\r\"'`]+" "[ \t\n\r\"'`]+")
       "")))
 
-(defun yeah-splash--wizard-block (preset host endpoint models)
+(defun yeah-splash--wizard-block (preset host endpoint models
+                                         &optional provider-keys)
   "Return the settings.el block the wizard writes.
 HOST, ENDPOINT and MODELS are the person's values; the key travels
 as the variable `gptel-api-key', which the wizard writes before the
-block.  The block is code a person reads, and the wizard replaces it
-whole on the next run."
+block.  PROVIDER-KEYS is the durable provider-id -> key map, and the
+block carries the active provider's auth kind so a keyless local
+provider is not reported as unconfigured.  The block is code a person
+reads, and the wizard replaces it whole on the next run."
   (let* ((local (equal "local" (plist-get preset :access)))
          (auth-none (equal "none" (plist-get preset :auth)))
          (protocol (if local "http" "https"))
          (key-form (if auth-none
                        "nil"
                      "(if (boundp 'gptel-api-key) gptel-api-key \"\")"))
-         (provider-id (or (plist-get preset :id)
-                          yeah-splash--wizard-kind))
+         (provider-id (format "%s"
+                              (or (plist-get preset :id)
+                                  yeah-splash--wizard-kind)))
          (model-list (mapconcat #'identity
                                 (split-string models "," t "[ \t]+") " "))
          (first-model (car (split-string models "," t "[ \t]+"))))
-    (format "%s\n(require '%s)\n(setq yeah-mobile-provider-id '%s)\n(setq gptel-backend\n      (%s \"yeah-mobile\"\n        :host %S\n        :endpoint %S\n        :protocol %S\n        :key %s\n        :models '(%s)\n        :stream t))\n(setq gptel-model '%s)\n%s\n"
+    (format "%s\n(setq yeah-mobile-provider-keys '%S)\n(setq yeah-mobile-provider-auth %S)\n(require '%s)\n(setq yeah-mobile-provider-id %S)\n(setq gptel-backend\n      (%s \"yeah-mobile\"\n        :host %S\n        :endpoint %S\n        :protocol %S\n        :key %s\n        :models '(%s)\n        :stream t))\n(setq gptel-model '%s)\n%s\n"
           yeah-splash--wizard-begin
+          provider-keys
+          (or (plist-get preset :auth) "token")
           (plist-get preset :feature)
           provider-id
           (plist-get preset :constructor)
@@ -839,7 +954,8 @@ Elisp before the wizard calls it done -- a settings file that does
 not load is an error named, never a pretend success."
   (interactive)
   (let* ((preset (cdr (yeah-splash--wizard-preset)))
-         (key-required (plist-get preset :key-required))
+         (provider-id (yeah-splash--preset-id preset))
+         (key-required (yeah-splash--key-required-p preset))
          (auth-none (equal "none" (plist-get preset :auth)))
          (key (yeah-splash--wizard-read :key))
          (host (yeah-splash--wizard-read :host))
@@ -867,21 +983,23 @@ not load is an error named, never a pretend success."
                                 "lib/settings-template.el" yeah-mobile-home))
                               (buffer-string))
                           "")))
+             (provider-keys
+              (yeah-splash--remember-provider-key
+               provider-id
+               (if auth-none "" key)))
+             (active-key (if auth-none "" key))
              (with-key
-              (if (or auth-none
-                      (and (not key-required)
-                           (string-empty-p key)))
-                  content
-                (if (string-match-p "^(setq gptel-api-key .*)$" content)
-                    (replace-regexp-in-string
-                     "^(setq gptel-api-key .*)$"
-                     (format "(setq gptel-api-key %S)" key)
-                     content t t)
-                  (concat content
-                          (format "(setq gptel-api-key %S)\n" key)))))
+              (if (string-match-p "^(setq gptel-api-key .*)$" content)
+                  (replace-regexp-in-string
+                   "^(setq gptel-api-key .*)$"
+                   (format "(setq gptel-api-key %S)" active-key)
+                   content t t)
+                (concat content
+                        (format "(setq gptel-api-key %S)\n" active-key))))
              (updated (yeah-splash--settings-replace-block
                        with-key
-                       (yeah-splash--wizard-block preset host endpoint models)))
+                       (yeah-splash--wizard-block
+                        preset host endpoint models provider-keys)))
              (updated (yeah-splash--settings-cookie updated))
              (tmp (concat settings ".tmp")))
         ;; the candidate is validated before it replaces the file: a
@@ -926,9 +1044,9 @@ not load is an error named, never a pretend success."
                                     key))))
                  (fresh (yeah-splash--settings-cookie
                          (yeah-splash--settings-replace-block
-                          template-key
-                          (yeah-splash--wizard-block
-                           preset host endpoint models)))))
+                         template-key
+                         (yeah-splash--wizard-block
+                          preset host endpoint models provider-keys)))))
             (with-temp-file tmp (insert fresh))
             (if (condition-case nil
                     (progn (load tmp nil t) t)
@@ -993,9 +1111,9 @@ the agent setup failed, on the screen the person returns to."
             "\n\n")
     (if key
         (yeah-splash--insert-button (yeah-tr "  Open the agent  ")
-                                    #'yeah-splash--continue t)
+                                    #'yeah-splash--continue t 'agent)
       (yeah-splash--insert-button (yeah-tr "  Set up the key  ")
-                                  #'yeah-splash--wizard-open t))
+                                  #'yeah-splash--wizard-open t 'key))
     (insert "\n\n")
     ;; Every label on the screen names a different action: a row that
     ;; repeated the primary button drew two «Открыть агента», and the
@@ -1003,21 +1121,26 @@ the agent setup failed, on the screen the person returns to."
     (if key
         (yeah-splash--button-row
          (yeah-tr "  Settings  ") #'yeah-settings-open
-         (yeah-tr "  Provider and models  ") #'yeah-splash--wizard-open)
+         (yeah-tr "  Provider and models  ") #'yeah-splash--wizard-open
+         'settings 'provider)
       (yeah-splash--button-row
        (yeah-tr "  Open the agent  ") #'yeah-splash--continue
-       (yeah-tr "  Settings  ") #'yeah-settings-open))
+       (yeah-tr "  Settings  ") #'yeah-settings-open
+       'agent 'settings))
     (insert "\n\n")
     (yeah-splash--button-row
      (yeah-tr "  Theme  ") #'yeah-mobile--theme-toggle
-     (yeah-tr "  Update the agent  ") #'yeah-update-run)
+     (yeah-tr "  Update the agent  ") #'yeah-update-run
+     'theme 'update)
     (insert "\n\n")
     (yeah-splash--button-row
      (yeah-tr "  Diagnostics  ") #'yeah-splash--doctor
-     (yeah-tr "  Backup  ") #'yeah-splash--backup-open)
+     (yeah-tr "  Backup  ") #'yeah-splash--backup-open
+     'diagnostics 'backup)
     (insert "\n\n")
     (yeah-splash--insert-button (yeah-tr "  Project  ")
-                                #'yeah-splash--open-project)
+                                #'yeah-splash--open-project
+                                nil 'project)
     (insert "\n\n")
     (insert (propertize (yeah-tr "The key lives in settings.el and is sent nowhere.")
 			'face '(:height 0.9)) "\n")
@@ -1036,6 +1159,14 @@ the agent setup failed, on the screen the person returns to."
 (defun yeah-splash-run ()
   "Show the Yeah Mobile dashboard."
   (yeah-splash--ensure-directories)
+  ;; The UI is a clean -Q Emacs.  The generated init does not load
+  ;; settings.el; the splash owns that first read, so the key line and
+  ;; the C-SPC ownership answer for the settings that are really there.
+  (when (fboundp 'yeah-look-enable)
+    (condition-case nil
+        (yeah-look-enable)
+      (error nil)))
+  (yeah-splash--load-settings)
   (if (display-graphic-p)
       (yeah-splash-show)
     (yeah-mobile--setup)))

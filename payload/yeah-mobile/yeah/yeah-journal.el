@@ -178,6 +178,16 @@ converted, so what is shown is what the record says."
         ((< duration-ms 1000) (format "%dms" duration-ms))
         (t (format "%.1fs" (/ duration-ms 1000.0)))))
 
+(defun yeah-journal--outline-icon (kind face)
+  "Return the semantic Android icon for a journal heading KIND, or nil.
+The icon replaces the redundant outline marker on the phone; the
+heading text then suppresses its own second icon.  Off Android, or
+without the bundled family, the presentation marker keeps its own
+fallback."
+  (when (and (eq window-system 'android)
+             (fboundp 'yeah-faces-icon))
+    (yeah-faces-icon kind face)))
+
 (defun yeah-journal--outline-stars (level face kind &optional machine)
   "Return the outline stars of a heading at LEVEL with FACE.
 KIND names the semantic kind of the heading: the presentation layer
@@ -191,7 +201,12 @@ heading as part of the machinery of the run."
     (put-text-property 0 (length stars) 'yeah-journal-heading level stars)
     (when machine
       (put-text-property 0 (length stars) 'yeah-journal-machine t stars))
-    (let ((marker (yeah-presentation-marker kind level)))
+    (let* ((icon (yeah-journal--outline-icon kind face))
+           (marker (or (and icon
+                            (if (> level 1)
+                                (concat (make-string (1- level) ?\s) icon)
+                              icon))
+                       (yeah-presentation-marker kind level))))
       (when marker
         (put-text-property 0 (length stars) 'display marker stars)))
     stars))
@@ -204,7 +219,9 @@ dimmed.  The text stays readable without an icon package: the label is
 the fallback of `yeah-faces-label'."
   (concat (yeah-journal--outline-stars level face kind)
           " "
-          (yeah-faces-label kind label)
+          (yeah-faces-label
+           kind label
+           (and (yeah-journal--outline-icon kind face) 'never))
           (when (and clock (not (string-empty-p clock)))
           (concat " " (yeah-faces-metadata clock)))))
 
@@ -405,11 +422,16 @@ what the truth is."
                         (yeah-journal--render-approval child 2)
                       (yeah-journal--render-tool child 2))
                     "\n")))
-    (concat
-     (yeah-journal--outline-stars 1 'yeah-faces-metadata 'activity t)
-     " "
-     (yeah-faces-label 'activity "Activity")
-     (if (equal text "") "" (concat "\n" text)))))
+    ;; The auto grant closes the activity in the projection.  Once the
+    ;; next call continues the same activity, its heading is already
+    ;; above the grant and the continued calls ride beneath it.
+    (if (plist-get activity :continued)
+        text
+      (concat
+       (yeah-journal--outline-stars 1 'yeah-faces-metadata 'activity t)
+       " "
+       (yeah-faces-label 'activity "Activity")
+       (if (equal text "") "" (concat "\n" text))))))
 
 (defun yeah-journal--event-kind (event-type)
   "Return the semantic kind of the quiet line for EVENT-TYPE.
@@ -653,12 +675,25 @@ old header printed as columns rides in the tooltip of the title."
          (width (or width yeah-journal--default-header-width))
          (view-name (symbol-name (yeah-journal--view-level)))
          (full-hints "a ask · s steer · c stop · v view · w copy · ? menu")
-         (short-hints "? menu")
+         (touch-strip
+          (and (eq window-system 'android)
+               (fboundp 'yeah-touch--header-strip)
+               (yeah-touch--header-strip)))
+         (touch-width
+          (if (and (stringp touch-strip)
+                   (not (string-empty-p touch-strip)))
+              (+ 2 (string-width touch-strip))
+            0))
+         (short-hints (if (and (stringp touch-strip)
+                               (not (string-empty-p touch-strip)))
+                          ""
+                        "? menu"))
          (brand (propertize "Yeah" 'face 'mode-line-emphasis))
          (view-part (propertize view-name 'face 'mode-line-emphasis))
          (fixed (+ (string-width "Yeah") 2
                    (string-width view-name) 2
-                   (string-width short-hints) 2))
+                   (string-width short-hints) 2
+                   touch-width))
          (title-budget (max 4 (min 36 (- width fixed))))
          (title-part (yeah-journal--compact title title-budget 'bold))
          (title-help
@@ -672,21 +707,26 @@ old header printed as columns rides in the tooltip of the title."
                   (format "model: %s" model)))
            "\n"))
          (hints
-          (propertize
-           (if (<= (+ fixed (string-width title-part)
-                      (- (string-width full-hints)
-                         (string-width short-hints)))
-                   width)
-               full-hints
-             short-hints)
-           'face 'shadow)))
+          (if (string-empty-p short-hints)
+              ""
+            (propertize
+             (if (<= (+ fixed (string-width title-part)
+                        (- (string-width full-hints)
+                           (string-width short-hints)))
+                     width)
+                 full-hints
+               short-hints)
+             'face 'shadow))))
     (add-text-properties 0 (length title-part)
                          (list 'help-echo title-help)
                          title-part)
     (append
      (list
       brand "  " title-part "  " view-part "  ")
-     (list hints))))
+     (list hints)
+     (when (and (stringp touch-strip)
+                (not (string-empty-p touch-strip)))
+       (list "  " touch-strip)))))
 
 (defun yeah-journal--save-window-state (buffer)
   "Return a saved point/window state for BUFFER.

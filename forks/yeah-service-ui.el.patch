@@ -1,0 +1,629 @@
+--- lib/yeah-service-ui.el
++++ payload/yeah-mobile/yeah/yeah-service-ui.el
+@@ -108,6 +108,18 @@
+ (defvar-local yeah-service-ui--name nil
+   "The name of the service this buffer drives.")
+ 
++(defvar-local yeah-service-ui--root nil
++  "The project root of the current service session.")
++
++(defvar-local yeah-service-ui--init-file nil
++  "The clean service init file used by this buffer, or nil.")
++
++(defvar-local yeah-service-ui--rules nil
++  "The standing permission rules of this service buffer.")
++
++(defvar-local yeah-service-ui--data-home nil
++  "The durable data home configured for this service buffer.")
++
+ (defvar-local yeah-service-ui--session-id nil
+   "The ACP session id of this buffer.")
+ 
+@@ -120,6 +132,23 @@
+ (defvar-local yeah-service-ui--event-id 0
+   "Counter used for local records that do not carry an ACP id.")
+ 
++(defvar-local yeah-service-ui--journal-ids nil
++  "Hash table mapping a journal record id to its local record index.
++It is rebuilt when records are replaced outside `append-record' and
++keeps a replay of the same journal from duplicating the transcript.")
++
++(defvar yeah-service-ui--rendering-update nil
++  "The ACP update currently being folded into a service buffer.")
++
++(defun yeah-service-ui--rebuild-record-index ()
++  "Rebuild the local journal-id index from `yeah-service-ui--records'."
++  (setq yeah-service-ui--journal-ids (make-hash-table :test 'equal))
++  (let ((index 0))
++    (dolist (record yeah-service-ui--records)
++      (when-let ((id (plist-get record :journal_id)))
++        (puthash id index yeah-service-ui--journal-ids))
++      (setq index (1+ index)))))
++
+ (defvar yeah-service-ui-permission-prompter
+   #'yeah-service-ui--approval-prompter
+   "Function answering a permission request of the service.
+@@ -178,9 +207,124 @@
+ 
+ (defun yeah-service-ui--append-record (record)
+   "Append RECORD to the local canonical projection."
+-  (setq yeah-service-ui--records
+-        (append yeah-service-ui--records (list record)))
+-  record)
++  (let* ((update (bound-and-true-p yeah-service-ui--rendering-update))
++         (journal-id (and update
++                          (or (plist-get update :recordId)
++                              (plist-get update :record_id))))
++         (record (if journal-id
++                     (let ((copy (copy-sequence record)))
++                       (plist-put copy :journal_id journal-id))
++                   record))
++         (index (and journal-id
++                     yeah-service-ui--journal-ids
++                     (gethash journal-id yeah-service-ui--journal-ids)))
++         (untagged (and journal-id
++                        (null index)
++                        (cl-find-if
++                         (lambda (item)
++                           (and (null (plist-get item :journal_id))
++                                (yeah-service-ui--same-untagged-p item record)))
++                         yeah-service-ui--records))))
++    (cond
++     (untagged
++      ;; Records streamed before record ids reached the wire are still
++      ;; the same history.  Attach the id to the old row instead of
++      ;; printing the replayed message a second time.
++      (let ((i (cl-position untagged yeah-service-ui--records :test #'eq)))
++        (setq yeah-service-ui--records
++              (let ((n 0))
++                (mapcar (lambda (item)
++                          (prog1 (if (= n i)
++                                     (yeah-service-ui--merge-replayed
++                                      untagged record)
++                                   item)
++                            (setq n (1+ n))))
++                        yeah-service-ui--records)))
++        (unless yeah-service-ui--journal-ids
++          (yeah-service-ui--rebuild-record-index))
++        (puthash journal-id i yeah-service-ui--journal-ids)))
++     ((and journal-id index (< index (length yeah-service-ui--records)))
++      ;; A second `session/load' is a snapshot of the same journal: replace
++      ;; the already shown record instead of appending its second copy.
++      (let ((old (nth index yeah-service-ui--records)))
++        (setq yeah-service-ui--records
++              (let ((i 0))
++                (mapcar (lambda (item)
++                          (prog1 (if (= i index)
++                                     (yeah-service-ui--merge-replayed
++                                      old record)
++                                   item)
++                            (setq i (1+ i))))
++                        yeah-service-ui--records)))))
++     (journal-id
++      (unless yeah-service-ui--journal-ids
++        (setq yeah-service-ui--journal-ids
++              (make-hash-table :test 'equal))
++        (let ((i 0))
++          (dolist (item yeah-service-ui--records)
++            (when-let ((id (plist-get item :journal_id)))
++              (puthash id i yeah-service-ui--journal-ids))
++            (setq i (1+ i)))))
++      (puthash journal-id (length yeah-service-ui--records)
++               yeah-service-ui--journal-ids)
++      (setq yeah-service-ui--records
++            (append yeah-service-ui--records (list record))))
++     (t
++      (setq yeah-service-ui--records
++            (append yeah-service-ui--records (list record)))))
++    record))
++
++(defun yeah-service-ui--same-untagged-p (old new)
++  "Return non-nil when OLD is the untagged form of NEW.
++Only fields that identify a replayed transcript row are compared; a
++local id and timestamps are deliberately not part of the identity."
++  (let ((type (plist-get new :type)))
++    (and (equal type (plist-get old :type))
++         (pcase type
++           ((or "user-message" "assistant-message")
++            (let ((old-text (plist-get old :payload))
++                  (new-text (plist-get new :payload)))
++              (and (stringp old-text) (stringp new-text)
++                   (or (equal old-text new-text)
++                       (string-prefix-p old-text new-text)
++                       (string-prefix-p new-text old-text)))))
++           ("permission-auto"
++            (and (equal (plist-get old :action) (plist-get new :action))
++                 (equal (plist-get old :resource) (plist-get new :resource))
++                 (equal (plist-get old :effect) (plist-get new :effect))))
++           (_
++            (equal (yeah-service-ui--without-fields
++                    old '(:id :journal_id :timestamp :disconnected))
++                   (yeah-service-ui--without-fields
++                    new '(:id :journal_id :timestamp :disconnected))))))))
++
++(defun yeah-service-ui--without-fields (plist fields)
++  "Return a copy of PLIST without the keyword keys in FIELDS."
++  (let (result)
++    (while plist
++      (let ((key (car plist))
++            (value (cadr plist)))
++        (unless (memq key fields)
++          (push key result)
++          (push value result)))
++      (setq plist (cddr plist)))
++    (nreverse result)))
++
++(defun yeah-service-ui--merge-replayed (old new)
++  "Merge a replayed NEW record with the already shown OLD record.
++The replay is authoritative for the words (a full message supersedes
++the chunks that were visible live), while the local id stays stable so
++the journal does not repaint the whole transcript."
++  (let ((merged (copy-sequence new)))
++    (when (and (equal (plist-get old :type) "assistant-message")
++               (stringp (plist-get old :payload))
++               (stringp (plist-get new :payload))
++               (string-prefix-p (plist-get old :payload)
++                                (plist-get new :payload)))
++      (plist-put merged :payload (plist-get new :payload)))
++    (when-let ((id (plist-get old :id)))
++      (plist-put merged :id id))
++    merged))
+ 
+ (defun yeah-service-ui--permission-action (title)
+   "Return the action named by TITLE."
+@@ -319,7 +463,8 @@
+              (update (plist-get params :update))
+              (kind (plist-get update :sessionUpdate))
+              (content (plist-get update :content)))
+-        (pcase kind
++        (let ((yeah-service-ui--rendering-update update))
++          (pcase kind
+           ("user_message_chunk"
+            (yeah-service-ui--append-record
+             (list :type "user-message"
+@@ -336,9 +481,16 @@
+                    ;; repeating what the stream carried twice (the walk
+                    ;; of 2026-12-18 read the answer three times).  A
+                    ;; plain delta appends as it always did.
+-                   (if (string-prefix-p accumulated text)
+-                       (plist-put last :payload text)
+-                     (plist-put last :payload (concat accumulated text))))
++                   (cond
++                    ;; The settled message may arrive after the stream, or
++                    ;; a retry may send a prefix of the text already shown:
++                    ;; either way the transcript keeps one copy.
++                    ((string-prefix-p accumulated text)
++                     (plist-put last :payload text))
++                    ((string-prefix-p text accumulated)
++                     (plist-put last :payload accumulated))
++                    (t
++                     (plist-put last :payload (concat accumulated text)))))
+                (yeah-service-ui--append-record
+                 (list :type "assistant-message"
+                       :id (yeah-service-ui--next-id "assistant")
+@@ -349,7 +501,11 @@
+                   :id (yeah-service-ui--next-id "permission")
+                   :action (plist-get update :action)
+                   :resource (plist-get update :resource)
+-                  :effect (plist-get update :effect))))
++                  :effect (plist-get update :effect)
++                  :tool_call_id
++                  (or (plist-get update :toolCallId)
++                      (plist-get update :tool_call_id)
++                      (plist-get update :tool-call-id)))))
+           ("usage"
+            (yeah-service-ui--append-record
+             (list :type "usage-summary"
+@@ -358,24 +514,24 @@
+                   :output (plist-get update :output)
+                   :model (plist-get update :model))))
+           ("tool_call"
+-           (yeah-service-ui--append-record
+-            (list :type "tool-request"
+-                  :id (or (plist-get update :toolCallId)
+-                           (yeah-service-ui--next-id "tool"))
+-                  :tool (or (plist-get update :title) "tool")
+-                  :args (or (plist-get update :rawInput) "")
+-                  :tool_call_id (or (plist-get update :toolCallId)
+-                                   (yeah-service-ui--next-id "tool")))))
++           (let ((call-id (or (plist-get update :toolCallId)
++                              (yeah-service-ui--next-id "tool"))))
++             (yeah-service-ui--append-record
++              (list :type "tool-request"
++                    :id call-id
++                    :tool (or (plist-get update :title) "tool")
++                    :args (or (plist-get update :rawInput) "")
++                    :tool_call_id call-id))))
+           ("tool_call_update"
+-           (yeah-service-ui--append-record
+-            (list :type "tool-end"
+-                  :id (or (plist-get update :toolCallId)
+-                           (yeah-service-ui--next-id "tool"))
+-                  :tool (or (plist-get update :title) "tool")
+-                  :ok (not (equal (plist-get update :status) "failed"))
+-                  :payload (yeah-service-ui--content-text content)
+-                  :tool_call_id (or (plist-get update :toolCallId)
+-                                   (yeah-service-ui--next-id "tool")))))
++           (let ((call-id (or (plist-get update :toolCallId)
++                              (yeah-service-ui--next-id "tool"))))
++             (yeah-service-ui--append-record
++              (list :type "tool-end"
++                    :id call-id
++                    :tool (or (plist-get update :title) "tool")
++                    :ok (not (equal (plist-get update :status) "failed"))
++                    :payload (yeah-service-ui--content-text content)
++                    :tool_call_id call-id))))
+           ((pred yeah-service-ui--queue-kind-p)
+            (let ((record (yeah-service-ui--queue-record kind update params)))
+              (when record
+@@ -390,7 +546,7 @@
+              (when model
+                (yeah-service-ui--append-record
+                 (yeah-service-ui--record-model model)))))
+-          (_ nil))
++          (_ nil)))
+         (yeah-service-ui--update-journal)))))
+ 
+ ;;;; The requests of the core
+@@ -444,31 +600,66 @@
+     (_
+      (funcall respond nil))))
+ 
++(defun yeah-service-ui--client-live-p (client)
++  "Return non-nil when CLIENT still has a live connection.
++A non-client value is accepted for the light test doubles that answer
++the wire with `cl-letf'; a real `yeah-client' without a live process
++is the disconnected service the buffer must name."
++  (if (and (fboundp 'yeah-client-p) (yeah-client-p client))
++      (let ((connection (yeah-client-connection client)))
++        (and connection (process-live-p connection)))
++    (and client t)))
++
++(defun yeah-service-ui--disconnected-record ()
++  "Return the one transient record that names a dead service connection."
++  (list :type "error"
++        :id (yeah-service-ui--next-id "error")
++        :payload (yeah-tr "The service disconnected.")
++        :disconnected t))
++
+ (defun yeah-service-ui--send-prompt (prompt callback)
+   "Send PROMPT through this buffer's service session with CALLBACK."
+   (unless (and yeah-service-ui--client yeah-service-ui--session-id)
+     (user-error (yeah-tr "No service session in this buffer")))
++  (unless (yeah-service-ui--client-live-p yeah-service-ui--client)
++    (setq yeah-service-ui--busy nil)
++    (let ((record (yeah-service-ui--disconnected-record)))
++      (unless (cl-some (lambda (item)
++                         (and (plist-get item :disconnected)
++                              (equal (plist-get item :payload)
++                                     (plist-get record :payload))))
++                       yeah-service-ui--records)
++        (yeah-service-ui--append-record record)))
++    (yeah-service-ui--update-journal)
++    (user-error (yeah-tr "The service disconnected; restart the agent")))
+   (when yeah-service-ui--busy
+     (user-error (yeah-tr "The service is answering; cancel it first (C-c C-k)")))
+   (let ((buffer (current-buffer)))
+     (setq yeah-service-ui--busy t)
+     (yeah-service-ui--update-journal)
+-    (yeah-client-request
+-     yeah-service-ui--client "session/prompt"
+-     (list :sessionId yeah-service-ui--session-id
+-           :prompt (vector (list :type "text" :text prompt)))
+-     (lambda (result error)
+-       (when (buffer-live-p buffer)
+-         (with-current-buffer buffer
+-           (setq yeah-service-ui--busy nil)
+-           (if error
+-               (yeah-service-ui--append-record
+-                (list :type "error" :id (yeah-service-ui--next-id "error")
+-                      :payload (format "%s" error)))
+-             (yeah-service-ui--append-record
+-              (yeah-service-ui--outcome-record (plist-get result :stopReason))))
+-           (yeah-service-ui--update-journal)))
+-       (when (functionp callback) (funcall callback result error))))))
++    (condition-case err
++        (yeah-client-request
++         yeah-service-ui--client "session/prompt"
++         (list :sessionId yeah-service-ui--session-id
++               :prompt (vector (list :type "text" :text prompt)))
++         (lambda (result error)
++           (when (buffer-live-p buffer)
++             (with-current-buffer buffer
++               (setq yeah-service-ui--busy nil)
++               (if error
++                   (yeah-service-ui--append-record
++                    (list :type "error" :id (yeah-service-ui--next-id "error")
++                          :payload (format "%s" error)))
++                 (yeah-service-ui--append-record
++                  (yeah-service-ui--outcome-record
++                   (plist-get result :stopReason))))
++               (yeah-service-ui--update-journal)))
++           (when (functionp callback) (funcall callback result error))))
++      (error
++       (setq yeah-service-ui--busy nil)
++       (yeah-service-ui--update-journal)
++       (user-error (yeah-tr "The service request failed: %s"
++                            (error-message-string err)))))))
+ 
+ (defun yeah-service-ui--outcome-record (stop-reason)
+   "Return the record of the outcome of a prompt that ended with STOP-REASON.
+@@ -511,6 +702,10 @@
+   (interactive)
+   (unless (and yeah-service-ui--client yeah-service-ui--session-id)
+     (user-error (yeah-tr "No service session in this buffer")))
++  (unless (yeah-service-ui--client-live-p yeah-service-ui--client)
++    (setq yeah-service-ui--busy nil)
++    (yeah-service-ui--update-journal)
++    (user-error (yeah-tr "The service disconnected; restart the agent")))
+   (yeah-client-notify yeah-service-ui--client "session/cancel"
+                       (list :sessionId yeah-service-ui--session-id))
+   (let ((payload
+@@ -535,6 +730,8 @@
+ CALLBACK, when given, receives the ACP result and error."
+   (unless (and yeah-service-ui--client yeah-service-ui--session-id)
+     (user-error (yeah-tr "No service session in this buffer")))
++  (unless (yeah-service-ui--client-live-p yeah-service-ui--client)
++    (user-error (yeah-tr "The service disconnected; restart the agent")))
+   (let ((buffer (current-buffer)))
+     (yeah-client-request
+      yeah-service-ui--client method params
+@@ -629,11 +826,72 @@
+   (interactive)
+   (let ((name (or yeah-service-ui--name "default")))
+     (when (and yeah-service-ui--client
++               (yeah-client-p yeah-service-ui--client)
+                (yeah-client-connection yeah-service-ui--client))
+       (yeah-client-close yeah-service-ui--client))
+     (yeah-service-stop name)
+     (kill-buffer)))
+ 
++(defun yeah-service-ui--disconnect-message-p (record)
++  "Return non-nil when RECORD is one of the transient disconnect notes."
++  (and (equal (plist-get record :type) "error")
++       (or (plist-get record :disconnected)
++           (equal (plist-get record :payload)
++                  (yeah-tr "The service disconnected."))
++           (string-match-p
++            "service disconnected\\|unknown ACP session"
++            (or (plist-get record :payload) "")))))
++
++(defun yeah-service-ui-restart ()
++  "Restart the service child without discarding this session's history.
++The local transcript stays in the buffer while the old child ends;
++the same session id is loaded when the new child answers, and replay
++records are reconciled by their journal ids instead of appended twice."
++  (interactive)
++  (unless (derived-mode-p 'yeah-service-ui-mode)
++    (user-error "Not in a Yeah service buffer"))
++  (let* ((buffer (current-buffer))
++         (name (or yeah-service-ui--name "default"))
++         (root (or yeah-service-ui--root
++                   (and (fboundp 'yeah-journal-current-session)
++                        (condition-case nil
++                            (plist-get (yeah-journal-current-session) :project)
++                          (error nil)))
++                   default-directory))
++         (session-id yeah-service-ui--session-id)
++         (init-file yeah-service-ui--init-file)
++         (rules yeah-service-ui--rules)
++         (data-home yeah-service-ui--data-home))
++    ;; The old connection is ours to close; its sentinel must not stamp a
++    ;; disconnect error on a restart the person asked for.
++    (when (and yeah-service-ui--client
++               (yeah-client-p yeah-service-ui--client)
++               (yeah-service-ui--client-live-p yeah-service-ui--client))
++      (yeah-client-close yeah-service-ui--client))
++    (setq yeah-service-ui--client nil
++          yeah-service-ui--busy nil)
++    (setq yeah-service-ui--records
++          (cl-remove-if #'yeah-service-ui--disconnect-message-p
++                        yeah-service-ui--records))
++    (yeah-service-ui--rebuild-record-index)
++    (yeah-service-stop name)
++    (setq yeah-service-ui--session-id session-id)
++    (yeah-service-open
++     :name name
++     :root root
++     :rules rules
++     :init-file init-file
++     :session-id session-id
++     :data-home data-home)
++    (when (buffer-live-p buffer)
++      (with-current-buffer buffer
++        (setq yeah-service-ui--name name
++              yeah-service-ui--root root
++              yeah-service-ui--init-file init-file
++              yeah-service-ui--rules rules
++              yeah-service-ui--data-home data-home)
++        buffer))))
++
+ (defvar yeah-service-ui-mode-map
+   (let ((map (make-sparse-keymap)))
+     (define-key map (kbd "a") #'yeah-journal-ask-command)
+@@ -641,6 +899,7 @@
+     (define-key map (kbd "c") #'yeah-service-ui--cancel)
+     (define-key map (kbd "r") #'yeah-service-ui-recover)
+     (define-key map (kbd "w") #'yeah-service-ui-withdraw)
++    (define-key map (kbd "R") #'yeah-service-ui-restart)
+     (define-key map (kbd "Q") #'yeah-service-ui-stop)
+     map)
+   "Keymap of the Yeah service buffer.")
+@@ -653,6 +912,7 @@
+   (define-key yeah-service-ui-mode-map (kbd "c") #'yeah-service-ui--cancel)
+   (define-key yeah-service-ui-mode-map (kbd "r") #'yeah-service-ui-recover)
+   (define-key yeah-service-ui-mode-map (kbd "w") #'yeah-service-ui-withdraw)
++  (define-key yeah-service-ui-mode-map (kbd "R") #'yeah-service-ui-restart)
+   (define-key yeah-service-ui-mode-map (kbd "Q") #'yeah-service-ui-stop))
+ 
+ ;;;; The mode and the command
+@@ -675,6 +935,33 @@
+                   (when (functionp callback) (funcall callback t)))
+         :capabilities '(:ask :steer :cancel :export)))
+ 
++(defun yeah-service-ui--connect (name buffer)
++  "Connect the service NAME and route its messages into BUFFER.
++The callbacks capture BUFFER, not a transient value from the caller:
++the buffer can be reused while the connection is alive, and a close of
++an old connection must never poison the current one."
++  (yeah-client-connect
++   (yeah-service-socket-path name)
++   :on-notification
++   (lambda (message)
++     (when (equal (plist-get message :method) "session/update")
++       (yeah-service-ui--render-update buffer message)))
++   :on-request
++   (lambda (method params respond)
++     (yeah-service-ui--handle-request buffer method params respond))
++   :on-close
++   (lambda (client)
++     (when (buffer-live-p buffer)
++       (with-current-buffer buffer
++         (when (eq client yeah-service-ui--client)
++           (setq yeah-service-ui--busy nil)
++           (unless (cl-some (lambda (record)
++                              (plist-get record :disconnected))
++                            yeah-service-ui--records)
++             (yeah-service-ui--append-record
++              (yeah-service-ui--disconnected-record)))
++           (yeah-service-ui--update-journal)))))))
++
+ ;;;###autoload
+ (cl-defun yeah-service-open (&key name root rules init-file session-id data-home)
+   "Start or connect to a Yeah service Emacs NAME and drive it from a buffer.
+@@ -697,9 +984,29 @@
+                    default-directory))
+          (existing (gethash name yeah-service--processes))
+          (reused (yeah-service-ui--journal-live-p name))
+-         (buffer nil)
++         (journal (yeah-service-ui--journal-for name))
++         (buffer (yeah-journal-buffer journal))
++         (current-session-id
++          (and (buffer-live-p buffer)
++               (with-current-buffer buffer
++                 (and (derived-mode-p 'yeah-service-ui-mode)
++                      yeah-service-ui--session-id))))
++         (same-session-p (and session-id current-session-id
++                              (equal session-id current-session-id)))
++         (old-client (and (buffer-live-p buffer)
++                          (with-current-buffer buffer
++                            (and (derived-mode-p 'yeah-service-ui-mode)
++                                 yeah-service-ui--client))))
++         (reuse-client (and old-client
++                            (yeah-service-ui--client-live-p old-client)))
+          (client nil)
+-         (journal nil))
++         (fresh-client nil))
++    ;; One buffer owns one live connection: re-opening the same session
++    ;; focuses it, and switching sessions reuses the connection instead
++    ;; of leaking another socket client into the service.
++    (when (and same-session-p reuse-client)
++      (yeah-layout-show buffer t)
++      (cl-return-from yeah-service-open buffer))
+     (unless (and existing (process-live-p existing))
+       ;; RULES may be a function: yeah-service-start calls it only when a
+       ;; start is real -- a call that lands on a socket another process
+@@ -717,39 +1024,41 @@
+        ;; that raised the service.
+        t
+        (if (functionp rules) rules (lambda () rules))))
+-    (setq client
+-          (yeah-client-connect
+-           (yeah-service-socket-path name)
+-           :on-notification
+-           (lambda (message)
+-             (when (equal (plist-get message :method) "session/update")
+-               (yeah-service-ui--render-update buffer message)))
+-           :on-request
+-           (lambda (method params respond)
+-             (yeah-service-ui--handle-request buffer method params respond))
+-           :on-close
+-           (lambda (_client)
+-             (when (buffer-live-p buffer)
+-               (with-current-buffer buffer
+-                 (setq yeah-service-ui--busy nil)
+-                 (yeah-service-ui--append-record
+-                  (list :type "error" :id (yeah-service-ui--next-id "error")
+-                        :payload (yeah-tr "The service disconnected.")))
+-                 (yeah-service-ui--update-journal))))))
+-    (setq journal (yeah-service-ui--journal-for name))
++    (if reuse-client
++        (setq client old-client)
++      (when old-client
++        ;; A dead connection is closed before its replacement; an old
++        ;; sentinel must not append a second disconnect record.
++        (yeah-client-close old-client))
++      (setq client (yeah-service-ui--connect name buffer)
++            fresh-client t))
+     (setf (yeah-journal-driver journal) (yeah-service-ui--driver journal))
+-    (setq buffer (yeah-journal-buffer journal))
+     (with-current-buffer buffer
+       (yeah-service-ui-mode)
+       (setq yeah-journal--current journal
+             yeah-service-ui--name name
++            yeah-service-ui--root root
++            yeah-service-ui--init-file init-file
++            yeah-service-ui--rules rules
++            yeah-service-ui--data-home data-home
+             yeah-service-ui--client client
+-            yeah-service-ui--session-id nil
++            ;; A replay is a snapshot for the session it names.  The
++            ;; same session keeps its rendered history and reconciles
++            ;; replay records by journal id; another session starts a
++            ;; clean local projection.
++            yeah-service-ui--session-id (if same-session-p session-id nil)
+             yeah-service-ui--busy nil
+-            ;; A reopened service continues its transcript: the records
+-            ;; and their ids stay, only the connection is fresh.
+-            yeah-service-ui--records (if reused yeah-service-ui--records nil)
+-            yeah-service-ui--event-id (if reused yeah-service-ui--event-id 0))
++            yeah-service-ui--records (if same-session-p
++                                         yeah-service-ui--records
++                                       nil)
++            yeah-service-ui--journal-ids (if same-session-p
++                                             yeah-service-ui--journal-ids
++                                           (make-hash-table :test 'equal))
++            yeah-service-ui--event-id (if same-session-p
++                                           yeah-service-ui--event-id
++                                         0))
++      (when (and same-session-p (null yeah-service-ui--journal-ids))
++        (yeah-service-ui--rebuild-record-index))
+       (when (and (null init-file) (not reused))
+         (yeah-service-ui--append-record
+          (yeah-service-ui--note-no-model)))
+@@ -757,11 +1066,12 @@
+     ;; The editor is a client of Yeah: it announces the events that ACP
+     ;; does not have, so that it sees the queue of the session.  A client
+     ;; that announces nothing is served plain ACP.
+-    (yeah-client-request client "initialize"
+-                         (list :protocolVersion yeah-acp-protocol-version
+-                               :clientCapabilities
+-                               (yeah-acp-queue-events-capabilities))
+-                         (lambda (_result _error) nil))
++    (when fresh-client
++      (yeah-client-request client "initialize"
++                           (list :protocolVersion yeah-acp-protocol-version
++                                 :clientCapabilities
++                                 (yeah-acp-queue-events-capabilities))
++                           (lambda (_result _error) nil)))
+     (let ((method (if session-id "session/load" "session/new"))
+           (params (if session-id
+                       (list :sessionId session-id :cwd root :mcpServers nil)
+@@ -784,8 +1094,15 @@
+                (when-let* ((model (yeah-service-ui--option-value
+                                    (plist-get result :configOptions)
+                                    yeah-acp-model-option-id)))
+-                 (yeah-service-ui--append-record
+-                  (yeah-service-ui--record-model model)))
++                 (unless (cl-some
++                          (lambda (record)
++                            (and (equal (plist-get record :type)
++                                        "session-model")
++                                 (equal (format "%s" (plist-get record :model))
++                                        (format "%s" model))))
++                          yeah-service-ui--records)
++                   (yeah-service-ui--append-record
++                    (yeah-service-ui--record-model model))))
+                (yeah-service-ui--update-journal)))))))
+     (yeah-layout-show buffer t)
+     buffer))

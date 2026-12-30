@@ -552,9 +552,9 @@ Return non-nil when the tap happened."
                (yeah-touch--build-tool-bar-map)))))
   (let ((items 0))
     (map-keymap (lambda (_key _binding) (setq items (1+ items))) map)
-    (yeah-check--note-equal "the live journal toolbar lost a button" items 9)
+    (yeah-check--note-equal "the live journal toolbar lost a button" items 10)
     (dolist (key '([home] [agent] [sessions] [logs] [back] [forward]
-                  [input] [stop] [menu]))
+                  [input] [stop] [menu] [new-session]))
       (yeah-check--note-true (lookup-key map key)
                              (format "the tool bar lost %S" key)))))
 (let ((before (frame-parameter (selected-frame) 'tool-bar-position)))
@@ -572,7 +572,7 @@ Return non-nil when the tap happened."
 (let* ((home (file-name-as-directory (make-temp-file "yeah-toolbar-" t)))
        (icons (expand-file-name "yeah-mobile/lib/yeah/icons/" home))
        (user-emacs-directory home)
-       (names '("yeah-agent" "yeah-sessions" "yeah-compose"
+       (names '("yeah-agent" "yeah-new-session" "yeah-sessions" "yeah-compose"
                 "yeah-stop" "yeah-menu" "yeah-splash"
                 "yeah-logs" "yeah-back" "yeah-forward")))
   (make-directory icons t)

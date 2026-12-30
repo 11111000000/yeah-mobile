@@ -1433,7 +1433,12 @@ editor learns the queue from the journal and keeps no state of its own."
           (list :sessionUpdate "permission_auto"
                 :action (plist-get fields :action)
                 :resource (plist-get fields :resource)
-                :effect (plist-get fields :effect))))
+                :effect (plist-get fields :effect)
+                ;; The service UI settles the matching pending question
+                ;; by tool call id.  The journal always carried it; the
+                ;; wire used to drop it, leaving phantom approvals.
+                :toolCallId (or (plist-get fields :tool_call_id)
+                                (plist-get fields :tool-call-id)))))
     ("usage-summary"
      ;; The cost of the run is part of the visible run: the status line
      ;; of the editor read "usage unknown" through a whole live session
@@ -1751,6 +1756,12 @@ whether its summary is a report or the answer."
                       (yeah-acp--content-chunk
                        "agent_thought_chunk" unseen)
                     nil)))))
+      ;; Carry the journal id beside the transcript update.  The editor
+      ;; uses it to reconcile a live record with a later replay of the
+      ;; same session; ACP clients that do not know the field ignore it.
+      (when (and update id)
+        (setq update (plist-put (copy-sequence update)
+                                :recordId id)))
       (if (and (equal type "request-started")
                (> (or yeah-acp-wait-marker-delay 0) 0))
           ;; The request began and nothing else was said: the marker of
@@ -1802,7 +1813,11 @@ the session, in the order the journal holds them."
                        (yeah-session-project session)
                        queue-events)))
           (when update
-            (yeah-acp--send-update (plist-get state :id) update output)
+            (yeah-acp--send-update
+             (plist-get state :id)
+             (plist-put (copy-sequence update)
+                        :recordId (plist-get record :id))
+             output)
             (setq count (1+ count))))))
     count))
 

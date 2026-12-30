@@ -4,7 +4,7 @@
     "text": "Yeah Mobile: a private Android distribution of Emacs with bundled POSIX tools, TLS and the Yeah agent preinstalled",
     "scope": [
       "build/", "install/", "waves/", "PLAN.md", "scripts/", "artifacts/",
-      "patches/", "payload/", "branding/"
+      "patches/", "payload/", "branding/", "forks/", "tests/"
     ],
     "by": "p.b.kosov@yandex.ru",
     "at": 1798286681,
@@ -341,7 +341,7 @@
     },
     {
       "id": "the-payload-kernel-is-a-projection",
-      "text": "the kernel files of the payload are a byte-identical projection of lib/ of the parent yeah at the SHA recorded in KERNEL.sha, except the six named mobile forks and six mobile-only files, and no unexpected kernel file rides in the payload",
+      "text": "the kernel files of the payload are a byte-identical projection of lib/ of the parent yeah at the SHA recorded in KERNEL.sha, except the named mobile forks and mobile-only files listed in scripts/sync-kernel.sh, and no unexpected kernel file rides in the payload",
       "scope": [ "payload/", "scripts/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
@@ -700,7 +700,7 @@
     },
     {
       "id": "the-system-layout-owns-c-spc",
-      "text": "with the Samsung keyboard C-SPC rides to the system layout switch: the touch layer migrates an installation whose settings.el carries no explicit choice line to the system, the fresh template ships the active nil line, the mark chord is C-; bound directly, and an explicit choice line in settings.el always wins",
+      "text": "with the Samsung keyboard C-SPC rides to the system layout switch, always: the touch layer forces android-intercept-control-space nil on Android, an old settings.el line cannot bring Emacs set-mark back, the mark chord is C-; bound directly, and the fresh template ships the active nil line",
       "scope": [ "payload/", "scripts/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
@@ -714,9 +714,9 @@
           "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l scripts/check-cspc-owner.el"
         }
       ],
-      "falsifier": "the gate stays green when the migration flips a settings.el that already carries an explicit choice, when the template ships no active nil choice line, or when C-; stops binding set-mark-command",
+      "falsifier": "the gate stays green when an explicit settings.el t keeps C-SPC on Emacs set-mark, when the template ships no active nil choice line, or when C-; stops binding set-mark-command",
       "register": "fact",
-      "control": "sed -i 's/(setq android-intercept-control-space nil)))/(setq android-intercept-control-space android-intercept-control-space)))/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "control": "sed -i 's/(setq android-intercept-control-space nil)/(setq android-intercept-control-space t)/' payload/yeah-mobile/yeah/yeah-touch.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
@@ -904,7 +904,7 @@
     },
     {
       "id": "the-session-list-header-verbs",
-      "text": "The *Yeah Sessions* list creates a session from a body button (the catalog's New session label, in the language of the person), not a plus in the header line; the header rides the refresh verb with its registry glyph where the display is ready and closes with the cross of every touch screen at the right border — never the Close word and never the new-session verb; the words are the catalog's answers under the active setting.",
+      "text": "The *Yeah Sessions* list creates a session from a body button (the catalog's New session label, in the language of the person), not a plus in the header line; the header rides the refresh verb as the registry glyph alone where the display is ready (the readable word stays in the tooltip), closes with the cross of every touch screen at the right border, and shows a session's status as the semantic icon alone when the font is ready; it never carries the Close word or the new-session verb in the header.",
       "scope": [ "payload/yeah-mobile/yeah/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
@@ -918,7 +918,7 @@
           "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/nerd-icons -l tests/check-header-icons.el"
         }
       ],
-      "falsifier": "the check stays green while the session-list header misses the leading Новая button, does not ride the refresh glyph on a ready display, or carries the word Закрыть instead of the cross",
+      "falsifier": "the check stays green while the session-list body misses New session, the header keeps the Refresh word under a ready glyph, drops the close cross, or the status cell keeps the status word beside its icon",
       "register": "fact",
       "control": "sed -i 's/(yeah-tr \"  New session  \")/(yeah-tr \"  Empty  \")/' payload/yeah-mobile/yeah/yeah-session-list.el",
       "catches": null,
@@ -1148,7 +1148,7 @@
     {
       "id": "the-header-buttons-answer-the-raw-touch",
       "text": "the header button keymap answers the raw Emacs 30/31 touchscreen events directly: header-line touchscreen-begin records the press, header-line touchscreen-end runs the button command only for the same touch id, on the same button command and within the click fuzz; a press, a drag, a cancelled touch or a foreign id runs nothing. The slider binds the real event names, so a tap no longer depends on the translated mouse event finding the header keymap, and the mouse road stays for a mouse",
-      "scope": ["payload/yeah-mobile/yeah/", "tests/"],
+      "scope": [ "payload/yeah-mobile/yeah/", "tests/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -1342,8 +1342,7 @@
       "id": "the-phone-reads-the-free-ai-method-snapshot",
       "text": "The phone bundles the generated yeah-free-ai method snapshot and the existing splash/settings wizard shows the free, trial and local methods first, saves a local or anonymous method without a key, writes a keyed method's key only into settings.el, and keeps the static paid presets available; the clean service child then maps the selected key one way into YEAH_ACP_ACCOUNT_<ID>_KEY.",
       "scope": [
-        "payload/yeah-mobile/yeah/",
-        "scripts/check-free-ai-methods.sh",
+        "payload/yeah-mobile/yeah/", "scripts/check-free-ai-methods.sh",
         "scripts/check-free-ai-methods.el",
         "scripts/sync-free-ai-methods.sh",
         "tests/check-service-init-carries-gptel.el"
@@ -1396,8 +1395,7 @@
       "id": "the-phone-ships-the-emacsclient-bridge",
       "text": "the build can ship the emacsclient bridge on Android: the cross-built aarch64 emacsclient rides as libtool-emacsclient.so and the bootstrap copies it to files/bin/emacsclient, the generated UI init starts the Emacs server on a fixed socket, the clean service init registers bridge__eval, bridge__buffer_read and bridge__buffer_edit against that socket, and YEAH_MOBILE_ANDROID_DEBUG=1 selects the debuggable Android build",
       "scope": [
-        "scripts/build-yeah-mobile.sh",
-        "scripts/check-mobile-bridge.sh",
+        "scripts/build-yeah-mobile.sh", "scripts/check-mobile-bridge.sh",
         "patches/EmacsApplication-bootstrap.patch",
         "payload/yeah-mobile/yeah/yeah-product.el"
       ],
@@ -1436,6 +1434,198 @@
       "falsifier": "the UI report is missing, names the wrong source, omits a display/font/icon gate, the self-test screen has no Save button bound to the writer, a global/journal menu does not route UI report to the writer, or the Android external mirror is absent",
       "register": "fact",
       "control": "sed -i 's/(defconst yeah-selftest-ui-report-source \"ui\"/(defconst yeah-selftest-ui-report-source \"service\"/' payload/yeah-mobile/yeah/yeah-selftest.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-mobile-action-icons-are-semantic",
+      "text": "every mobile action button gets its icon from one semantic registry: the registry's codicons resolve against the bundled Symbols Nerd Font Mono, action labels preserve the icon's own face when the touch stage is added, compact header verbs carry the icon alone with the readable word in the tooltip, and a fontless display keeps the word",
+      "scope": [ "payload/", "tests/", "branding/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/nerd-icons -l tests/check-actions.el"
+        }
+      ],
+      "falsifier": "the check passes while an action has no glyph, the icon face loses the bundled family, a compact header keeps the word, or the splash action loses its semantic icon",
+      "register": "fact",
+      "control": "sed -i 's/(save . \"nf-cod-save\")/(save . \"nf-cod-nope\")/' payload/yeah-mobile/yeah/yeah-actions.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-secret-guard-keeps-provider-keys-out",
+      "text": "the mobile file and result boundary refuses settings.el and secret files on read/grep/discovery and masks every known provider key at the tool result boundary, so a provider key cannot reach the model, the journal, or a transcript",
+      "scope": [ "payload/", "tests/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-secrets-mask.el"
+        }
+      ],
+      "falsifier": "the check passes when settings.el can be read or grepped, discovery exposes it, or a known provider key or sk- secret survives the tool result boundary",
+      "register": "fact",
+      "control": "sed -i 's/(yeah-secrets-install)/(ignore)/' payload/yeah-mobile/yeah/yeah-secrets.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-phone-remembers-provider-keys",
+      "text": "the wizard loads settings at a cold UI start, keeps one key per provider id instead of overwriting or prefilling another provider, writes a quoted provider-key alist and the active auth kind, and renders the key field as a finger-sized boxed stage without brackets",
+      "scope": [ "payload/", "scripts/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/nerd-icons -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -l scripts/check-wizard-return.el"
+        }
+      ],
+      "falsifier": "the check passes when cold start ignores settings.el, one provider inherits another provider's key, the key map is written as an unreadable form, or the key field is a tiny bracketed target",
+      "register": "fact",
+      "control": "sed -i 's/(yeah-splash--load-settings)/(ignore)/' payload/yeah-mobile/yeah/yeah-splash.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-auto-grant-keeps-its-place",
+      "text": "the mobile projection keeps each permission-auto grant immediately after its own tool call and before the next call, and continues the same activity without a second Activity heading; an ambiguous grant never settles the wrong call",
+      "scope": [ "payload/", "tests/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-auto-grant-beside-call.el"
+        }
+      ],
+      "falsifier": "the check passes when auto grants collect after the activity, a continued call gets a second heading, or the grant is hidden inside the folded call",
+      "register": "fact",
+      "control": "sed -i 's/(yeah-ui--close-activity projection))/(yeah-ui--close-activity projection) (ignore)/' payload/yeah-mobile/yeah/yeah-ui.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-session-picker-lists-every-session",
+      "text": "the Agent command lists every durable session from the project catalogs, newest first with its status, model and project, and offers both New session and Restart agent; with no journal it opens the session list whose first road is New session",
+      "scope": [ "payload/", "tests/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-session-picker.el"
+        }
+      ],
+      "falsifier": "the check passes when the picker misses a durable session, omits New session or Restart, or opens an empty menu where a session list can answer",
+      "register": "fact",
+      "control": "sed -i 's/(null journal)/(and (null journal) (null sessions))/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-model-is-chosen-from-the-mode-line",
+      "text": "the model segment of the phone mode line is a pressable picker: a service selection sends session/set_config_option with the model option and the selected value, an attached selection changes gptel-model and journals session-model, and the compact phone keeps the picker reachable",
+      "scope": [ "payload/", "tests/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-model-picker.el"
+        }
+      ],
+      "falsifier": "the check passes when the mode-line model has no picker keymap, the service sends the wrong config option, or the attached next run keeps the old model",
+      "register": "fact",
+      "control": "sed -i \"s/(define-key map \\[mode-line mouse-1\\] 'yeah-mobile-model-picker)/(define-key map [mode-line mouse-1] 'ignore)/\" payload/yeah-mobile/yeah/yeah-look.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-service-replay-is-a-snapshot",
+      "text": "session/load reconciles a replayed transcript by journal record id instead of appending a second prompt, answer or permission; permission-auto carries its tool-call id across the wire, and a dead connection is one named state with a reconnect road rather than a pile of unknown-session errors",
+      "scope": [ "payload/", "tests/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-service-replay.el"
+        },
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-product-restart.el"
+        }
+      ],
+      "falsifier": "the check passes when a replayed prompt or permission is duplicated, permission-auto loses its tool-call id, or a streamed answer is duplicated by its settled replay",
+      "register": "fact",
+      "control": "sed -i 's/(plist-put copy :journal_id journal-id)/(ignore)/' payload/yeah-mobile/yeah/yeah-service-ui.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-phone-can-restart-its-agent",
+      "text": "the service and attached placements expose an explicit Restart agent command that keeps the same session id and on-screen history, cancels the old run, reconnects once, and clears transient disconnect notes; the Agent session picker and global/journal menus carry the road",
+      "scope": [ "payload/", "tests/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-service-replay.el"
+        },
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-product-restart.el"
+        }
+      ],
+      "falsifier": "the check passes when restart drops the history, forgets the session id, leaves the old service or client alive, or keeps the stale disconnect error",
+      "register": "fact",
+      "control": "sed -i 's/(yeah-service-ui--rebuild-record-index)/(ignore)/' payload/yeah-mobile/yeah/yeah-service-ui.el",
       "catches": null,
       "control_twin": null,
       "waiver": null

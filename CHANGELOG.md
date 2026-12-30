@@ -9,6 +9,33 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.77 — 2026-12-30
+
+- Icons now come from one semantic action registry and are checked
+  against the bundled Symbols Nerd Font Mono.  The journal headings and
+  quiet lines use the shipped semantic glyphs, header verbs collapse to
+  their icon with the readable word in the tooltip, and the session list
+  shows a status icon without a duplicate word when the font is ready.
+  Action icons inherit the button's own foreground and background,
+  including hover, instead of painting a separate white tile.
+- The toolbar gained a New session button; the Agent button opens all
+  durable sessions with New session and Restart agent, and the sidebar
+  keeps New session as its first road.
+- The model segment of the mode line opens a model picker.  Service
+  placement changes the model through `session/set_config_option`;
+  attached placement changes `gptel-model` and journals the choice.
+- The agent can be restarted without losing the session history: the
+  service or attached controller is rebuilt with the same session id,
+  replay is reconciled by journal ids, duplicate prompts are suppressed,
+  and stale disconnect errors are cleared.
+- Provider keys are kept per provider, survive a cold UI start, and are
+  protected from file reads, greps, discovery and tool-result leaks.
+  The key field is a larger boxed target rather than two literal
+  brackets.
+- C-SPC belongs to the Android system layout switch; C-; remains the
+  Emacs mark chord.  Auto-allowed permission notes stay beside their
+  tool calls instead of collecting at the end of an Activity.
+
 ## v0.76 — 2026-12-29
 
 - The agent in a separate process reaches its turn from the phone
