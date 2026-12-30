@@ -9,6 +9,12 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.81 — 2026-12-30
+
+- Install the scroll collector guard when scroll hints are enabled, not
+  when they are disabled.  v0.80 carried the helper but missed the mode
+  activation branch, so the advice never reached pixel scrolling.
+
 ## v0.80 — 2026-12-30
 
 - Pixel scrolling now runs with a command-local garbage-collector

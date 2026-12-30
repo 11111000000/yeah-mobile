@@ -85,6 +85,7 @@
 
 (require 'subr-x)
 (require 'yeah-i18n)
+(require 'pixel-scroll nil t)
 
 (defgroup yeah-scroll nil
   "Touch scroll hints of the Yeah Mobile UI."
@@ -656,18 +657,19 @@ scroll, not to the hints."
       (progn
         (add-hook 'post-command-hook #'yeah-scroll-hints--post-command)
         (add-hook 'delete-frame-functions
-                  #'yeah-scroll-hints--frame-deleted))
-      (dolist (command yeah-scroll--pixel-commands)
-        (when (fboundp command)
-          (advice-add command :around #'yeah-scroll--without-gc
-                      '((name . yeah-scroll-gc)))))
-    (remove-hook 'post-command-hook
-                 #'yeah-scroll-hints--post-command)
-    (remove-hook 'delete-frame-functions
-                 #'yeah-scroll-hints--frame-deleted)
-    (dolist (command yeah-scroll--pixel-commands)
-      (advice-remove command #'yeah-scroll--without-gc))
-    (yeah-scroll-hints--destroy)))
+                  #'yeah-scroll-hints--frame-deleted)
+        (dolist (command yeah-scroll--pixel-commands)
+          (when (fboundp command)
+            (advice-add command :around #'yeah-scroll--without-gc
+                        '((name . yeah-scroll-gc))))))
+      (progn
+        (remove-hook 'post-command-hook
+                     #'yeah-scroll-hints--post-command)
+        (remove-hook 'delete-frame-functions
+                     #'yeah-scroll-hints--frame-deleted)
+        (dolist (command yeah-scroll--pixel-commands)
+          (advice-remove command #'yeah-scroll--without-gc))
+        (yeah-scroll-hints--destroy))))
 
 (provide 'yeah-scroll)
 ;;; yeah-scroll.el ends here
