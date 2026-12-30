@@ -29,6 +29,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'json)
 (require 'yeah-i18n)
 ;; The mobile Russian data merges into the ru catalog the kernel
 ;; data file registers; a build without the file still answers
@@ -38,6 +39,11 @@
 (require 'easymenu)
 (require 'face-remap)
 (require 'yeah-faces)
+(require 'yeah-control)
+(require 'yeah-model)
+(require 'yeah-mode-line)
+(require 'yeah-sessions)
+(require 'yeah-actions)
 ;; The scroll hints (the request of 2026-12-26): the edge arrows
 ;; ride on top of the buffer while the finger scrolls.  The wiring
 ;; lives here because the hints are input chrome -- they listen to
@@ -54,6 +60,7 @@
 (declare-function yeah-journal-buffer "yeah-journal" (journal))
 (declare-function yeah-journal-view "yeah-journal" (journal))
 (declare-function yeah-compose--owner-buffer "yeah-compose" ())
+(declare-function yeah-selftest-write-ui-diagnostics "yeah-selftest" ())
 (declare-function yeah-product-project-root "yeah-product" ())
 (declare-function yeah-product-open "yeah-product"
                   (&optional project-root transport answerer budget nudges
@@ -61,13 +68,21 @@
 (declare-function yeah-product--choose-profile "yeah-product" ())
 (declare-function yeah-journal-current-session "yeah-journal" ())
 (declare-function yeah-control-active-turn "yeah-control" (control))
+(declare-function yeah-control-session "yeah-control" (control))
 (declare-function yeah-turn-done "yeah-turn" (turn))
 (declare-function yeah-settings-open "yeah-settings" ())
 (declare-function yeah-doctor-ui-open "yeah-doctor-ui" ())
 (declare-function yeah-logs-menu "yeah-logs" ())
 (declare-function yeah-splash--backup-open "yeah-splash" ())
+(declare-function yeah-splash--load-settings "yeah-splash" ())
 (declare-function yeah-approval-ui-count "yeah-approval-ui" ())
 (declare-function yeah-approval-ui-raise "yeah-approval-ui" ())
+(declare-function yeah-service-ui--request-control "yeah-service-ui"
+                  (method params &optional callback))
+(declare-function yeah-service-ui-restart "yeah-service-ui" ())
+(declare-function yeah-product-render "yeah-product" (&optional buffer))
+(declare-function yeah-product-restart "yeah-product" ())
+(declare-function yeah-look-enable "yeah-look" ())
 
 (defgroup yeah-touch nil
   "The touch layer of the Yeah Mobile UI."
@@ -191,13 +206,8 @@ activation that runs again replaces the advice with itself."
                            (derived-mode-p 'yeah-journal-mode))))
                   (buffer-list))))
 
-(defun yeah-mobile-agent-command ()
-  "Return to the agent: the current session fills the screen.
-The session the person was reading shows in the main window of the
-layout.  When this Emacs holds no session yet, the tap opens the
-session list; the person chooses a journal instead of answering a
-keyboard question about a session they cannot see."
-  (interactive)
+(defun yeah-mobile-agent-focus-command ()
+  "Return to the current session, or the sidebar when none is open."
   (if-let* ((buffer (yeah-mobile--journal-buffer)))
       (yeah-layout-show buffer t)
     (require 'yeah-sidebar nil t)
@@ -206,6 +216,181 @@ keyboard question about a session they cannot see."
          (and (fboundp 'yeah-product-project-root)
               (yeah-product-project-root)))
       (yeah-attached))))
+
+(defun yeah-mobile--data-home ()
+  "Return the durable data home visible to the mobile UI."
+  (if (and (boundp 'yeah-data-home)
+           (stringp yeah-data-home)
+           (not (string-empty-p yeah-data-home)))
+      yeah-data-home
+    (expand-file-name
+     "yeah/"
+     (or (getenv "XDG_DATA_HOME")
+         (expand-file-name ".local/share/" (getenv "HOME"))))))
+
+(defun yeah-mobile--session-project-root (project-dir id)
+  "Return the project root named by session ID under PROJECT-DIR."
+  (when (and (stringp id) (not (string-empty-p id)))
+    (let ((file (expand-file-name
+                 (concat id ".jsonl")
+                 (expand-file-name "sessions" project-dir))))
+      (when (file-readable-p file)
+        (with-temp-buffer
+          (insert-file-contents file nil 0 4096)
+          (goto-char (point-min))
+          (condition-case nil
+              (let ((record (json-parse-string
+                             (buffer-substring-no-properties
+                              (point-min) (line-end-position))
+                             :object-type 'plist
+                             :null-object nil
+                             :false-object nil)))
+                (or (plist-get record :cwd)
+                    (plist-get record :project)))
+            (error nil)))))))
+
+(defun yeah-mobile--sessions-across-projects ()
+  "Return every durable session, newest first, with its project root."
+  (let ((base (expand-file-name "projects/" (yeah-mobile--data-home)))
+        (sessions nil))
+    (when (file-directory-p base)
+      (dolist (project-dir
+               (directory-files base t directory-files-no-dot-files-regexp t))
+        (when (file-directory-p (expand-file-name "sessions" project-dir))
+          (condition-case nil
+              (dolist (session (yeah-sessions-index project-dir))
+                (let ((root (yeah-mobile--session-project-root
+                             project-dir (plist-get session :id))))
+                  (push (append session
+                                (list :project-root root
+                                      :project-name
+                                      (and root
+                                           (file-name-nondirectory
+                                            (directory-file-name root)))))
+                        sessions)))
+            (error nil)))))
+    (sort (nreverse sessions)
+          (lambda (a b)
+            (let ((ta (plist-get a :mtime))
+                  (tb (plist-get b :mtime)))
+              (cond ((and ta tb) (time-less-p tb ta))
+                    (ta t)
+                    (tb nil)
+                    (t (string< (format "%s" (plist-get a :id))
+                                (format "%s" (plist-get b :id))))))))))
+
+(defun yeah-mobile--current-session-id ()
+  "Return the id of the journal on screen, or nil."
+  (let ((buffer (yeah-mobile--journal-buffer)))
+    (when (buffer-live-p buffer)
+      (with-current-buffer buffer
+        (or (and (boundp 'yeah-service-ui--session-id)
+                 yeah-service-ui--session-id)
+            (and (boundp 'yeah-product--control)
+                 yeah-product--control
+                 (fboundp 'yeah-control-session)
+                 (plist-get (yeah-control-session yeah-product--control) :id))
+            (and (fboundp 'yeah-journal-current-session)
+                 (plist-get (yeah-journal-current-session) :id)))))))
+
+(defun yeah-mobile--session-label (session current)
+  "Return the tappable label of SESSION, marking CURRENT."
+  (let* ((status (or (plist-get session :status) 'unknown))
+         (face (cond
+                ((memq status '(running awaiting-approval))
+                 'yeah-faces-running)
+                ((eq status 'completed) 'yeah-faces-success)
+                ((memq status '(error unfinished cancelled))
+                 'yeah-faces-warning)
+                (t 'yeah-faces-metadata)))
+         (kind (or (cdr (assq status yeah-mode-line--state-icons))
+                   (cdr (assq status yeah-faces--status-kinds))))
+         (icon (and kind (yeah-faces-icon kind face)))
+         (title (or (plist-get session :title)
+                    (plist-get session :id)))
+         (model (plist-get session :model))
+         (project (plist-get session :project-name)))
+    (concat (if (equal (plist-get session :id) current) "✓ " "")
+            (if icon icon (concat (format "%s" status) " "))
+            " "
+            (truncate-string-to-width (format "%s" title) 40 nil nil "…")
+            (when model (format " · %s" model))
+            (when (and project (not (string-empty-p project)))
+              (format " · %s" project)))))
+
+(defun yeah-mobile--open-session (session)
+  "Open SESSION in its project, preserving its durable history."
+  (let ((root (or (plist-get session :project-root)
+                  (and (fboundp 'yeah-product-project-root)
+                       (yeah-product-project-root)))))
+    (unless (and (stringp root) (not (string-empty-p root)))
+      (user-error (yeah-tr "No journal is open")))
+    (require 'yeah-product nil t)
+    (if (fboundp 'yeah-product-open)
+        (yeah-product-open root nil nil nil nil nil
+                           (plist-get session :profile)
+                           (plist-get session :id) nil)
+      (user-error "No session opener is available"))))
+
+(defun yeah-mobile-agent-command ()
+  "Open the tappable session picker and the New session road."
+  (interactive)
+  (let* ((current (yeah-mobile--current-session-id))
+         (sessions (yeah-mobile--sessions-across-projects))
+         (journal (yeah-mobile--journal-buffer))
+         (groups nil))
+    (cond
+     ;; With no journal the session list, whose first road is New session,
+     ;; is the most useful screen; the list is also the one place that
+     ;; names every durable session before one is open.
+     ((null journal)
+      (require 'yeah-sidebar nil t)
+      (if (fboundp 'yeah-sidebar-show)
+          (yeah-sidebar-show
+           (and (fboundp 'yeah-product-project-root)
+                (yeah-product-project-root)))
+        (user-error "No session opener is available")))
+     (t
+      (when sessions
+        (push (cons (yeah-tr "Sessions")
+                    (mapcar (lambda (session)
+                              (cons (yeah-mobile--session-label session current)
+                                    (lambda ()
+                                      (interactive)
+                                      (yeah-mobile--open-session session))))
+                            sessions))
+              groups))
+      (push (cons (yeah-tr "Other")
+                  (append
+                   (list (cons (yeah-tr "New session")
+                               'yeah-mobile-new-session-command))
+                   (when current
+                     (list (cons (yeah-tr "Restart agent")
+                                 'yeah-mobile-restart-agent)))))
+            groups)
+      (yeah-touch--command-menu-open
+       (yeah-tr "Sessions")
+       (nreverse groups)
+       (and (buffer-live-p journal) journal))))))
+
+(defun yeah-mobile-restart-agent ()
+  "Restart the agent of the session on screen without losing its history."
+  (interactive)
+  (let ((buffer (yeah-mobile--journal-buffer)))
+    (unless (buffer-live-p buffer)
+      (user-error (yeah-tr "No journal is open")))
+    (with-current-buffer buffer
+      (cond
+       ((derived-mode-p 'yeah-service-ui-mode)
+        (unless (fboundp 'yeah-service-ui-restart)
+          (require 'yeah-service-ui nil t))
+        (funcall #'yeah-service-ui-restart))
+       ((derived-mode-p 'yeah-mode)
+        (unless (fboundp 'yeah-product-restart)
+          (require 'yeah-product nil t))
+        (funcall #'yeah-product-restart))
+       (t
+        (user-error (yeah-tr "This session does not support restart")))))))
 
 (defun yeah-mobile-input-command ()
   "Open or focus the composer of the displayed journal.
@@ -224,6 +409,100 @@ global toggle that can hide another session's composer."
           t)))
    (t
     (yeah-mobile-agent-command))))
+
+(defun yeah-mobile--current-model (buffer)
+  "Return the model of BUFFER's session, or the model default."
+  (with-current-buffer buffer
+    (cond
+     ((derived-mode-p 'yeah-service-ui-mode)
+      (or (let ((records (and (boundp 'yeah-service-ui--records)
+                              yeah-service-ui--records)))
+            (and (listp records)
+                 (cl-loop for record in (reverse records)
+                          when (and (equal (plist-get record :type)
+                                           "session-model")
+                                    (plist-get record :model))
+                          return (format "%s" (plist-get record :model)))))
+          (yeah-model-default)))
+     ((and (boundp 'yeah-product--control)
+           yeah-product--control)
+      (or (let ((session (and (fboundp 'yeah-control-session)
+                              (yeah-control-session
+                               yeah-product--control))))
+            (and session
+                 (plist-get session :model)
+                 (format "%s" (plist-get session :model))))
+          (and (boundp 'gptel-model)
+               gptel-model
+               (format "%s" gptel-model))
+          (yeah-model-default)))
+     (t (yeah-model-default)))))
+
+(defun yeah-mobile--select-model (model)
+  "Make MODEL the model of the current session's next run."
+  (let ((buffer (yeah-mobile--journal-buffer)))
+    (unless (buffer-live-p buffer)
+      (user-error (yeah-tr "No journal is open")))
+    (with-current-buffer buffer
+      (cond
+       ((derived-mode-p 'yeah-service-ui-mode)
+        (unless (and (boundp 'yeah-service-ui--client)
+                     yeah-service-ui--client
+                     (boundp 'yeah-service-ui--session-id)
+                     yeah-service-ui--session-id
+                     (fboundp 'yeah-service-ui--request-control))
+          (user-error (yeah-tr "No service session in this buffer")))
+        (yeah-service-ui--request-control
+         "session/set_config_option"
+         (list :sessionId yeah-service-ui--session-id
+               :configId (if (boundp 'yeah-acp-model-option-id)
+                             yeah-acp-model-option-id
+                           "model")
+               :value model))
+        (message (yeah-tr "Model: %s" model)))
+       ((and (boundp 'yeah-product--control)
+             yeah-product--control)
+        (let ((session (yeah-control-session yeah-product--control)))
+          (setq gptel-model (yeah-model-symbol model))
+          (when (fboundp 'yeah-events-write)
+            (yeah-events-write session "session-model" :model model))
+          (when (fboundp 'yeah-product-render)
+            (yeah-product-render buffer))
+          (force-mode-line-update)
+          (message (yeah-tr "Model: %s" model))))
+       (t
+        (user-error (yeah-tr "No active session model")))))))
+
+(defun yeah-mobile-model-picker ()
+  "Open a tappable list of the models a session may run on."
+  (interactive)
+  (let* ((buffer (or (let ((journal (yeah-mobile--journal-buffer)))
+                       (and (buffer-live-p journal) journal))
+                     (current-buffer)))
+         (current (if (buffer-live-p buffer)
+                      (yeah-mobile--current-model buffer)
+                    (yeah-model-default)))
+         (models (yeah-model-names)))
+    (when (and (null models)
+               (fboundp 'yeah-splash--load-settings))
+      (yeah-splash--load-settings)
+      (setq models (yeah-model-names)))
+    (unless models
+      (user-error (yeah-tr "No models are configured")))
+    (yeah-touch--command-menu-open
+     (yeah-tr "Model")
+     (list
+      (cons (yeah-tr "Choose a model")
+            (mapcar
+             (lambda (model)
+               (cons (if (equal model current)
+                         (concat "✓ " model)
+                       model)
+                     (lambda ()
+                       (interactive)
+                       (yeah-mobile--select-model model))))
+             models)))
+     buffer)))
 
 (defun yeah-mobile-context-menu (menu menu-prefix)
   "Append the Yeah section to the touch context MENU.
@@ -582,6 +861,9 @@ device, and a stale map drew a bar with no buttons at all."
     (yeah-touch--tool-bar-item map [agent] (yeah-tr "Agent")
                               #'yeah-mobile-agent-command
                               (yeah-touch--icon "yeah-agent"))
+    (yeah-touch--tool-bar-item map [new-session] (yeah-tr "New session")
+                              #'yeah-mobile-new-session-command
+                              (yeah-touch--icon "yeah-new-session"))
     (yeah-touch--tool-bar-item map [sessions] (yeah-tr "Sessions")
                               #'yeah-sidebar-toggle
                               (yeah-touch--icon "yeah-sessions"))
@@ -822,10 +1104,21 @@ walk of 2026-12-29 found the recursive menu's close buttons dead)."
         (pcase-dolist (`(,section . ,commands) groups)
           (insert (propertize (concat section "\n")
                               'face '(:weight bold) 'read-only t))
-          (dolist (pair commands)
-            (let ((command (cdr pair)))
+          (dolist (entry commands)
+            (let* ((tail (cdr entry))
+                   (descriptor (and (consp tail)
+                                    (commandp (car tail))
+                                    (symbolp (cadr tail))
+                                    (null (cddr tail))))
+                   (label (car entry))
+                   (command (if descriptor (car tail) tail))
+                   (action (and descriptor (cadr tail)))
+                   (shown (if action
+                              (yeah-actions-label
+                               action label 'yeah-actions-icon nil)
+                            label)))
               (yeah-touch--insert-button
-               (concat "  " (car pair) "  ")
+               (concat "  " shown "  ")
                'face '(:height 1.2 :box (:line-width 1 :color "#3D3D6B"))
                'mouse-face 'highlight
                'action (lambda (_button)
@@ -850,15 +1143,28 @@ walk of 2026-12-29 found the recursive menu's close buttons dead)."
   (yeah-touch--command-menu-open
    (yeah-tr "Menu")
    (list (cons (yeah-tr "Screens")
-               (list (cons (yeah-tr "Home") 'yeah-splash-show)
-                     (cons (yeah-tr "Agent") 'yeah-mobile-agent-command)
-                     (cons (yeah-tr "Sessions") 'yeah-sidebar-toggle)))
+               (list (list (yeah-tr "Home") 'yeah-splash-show 'home)
+                     (list (yeah-tr "Agent") 'yeah-mobile-agent-command 'agent)
+                     (list (yeah-tr "Sessions") 'yeah-sidebar-toggle 'sessions)
+                     (list (yeah-tr "New session")
+                           'yeah-mobile-new-session-command 'new-session)))
          (cons (yeah-tr "Other")
-               (list (cons (yeah-tr "Settings") 'yeah-settings-open)
-                     (cons (yeah-tr "Messages") 'view-echo-area-messages)
-                     (cons (yeah-tr "Diagnostics") 'yeah-doctor-ui-open)
-                     (cons (yeah-tr "Backup") 'yeah-splash--backup-open))))
+               (list (list (yeah-tr "Settings") 'yeah-settings-open 'settings)
+                     (list (yeah-tr "Messages") 'view-echo-area-messages 'logs)
+                     (list (yeah-tr "Diagnostics") 'yeah-doctor-ui-open 'diagnostics)
+                     (list (yeah-tr "Model") 'yeah-mobile-model-picker 'model)
+                     (list (yeah-tr "Restart agent")
+                           'yeah-mobile-restart-agent 'restart)
+                     (list (yeah-tr "UI report")
+                           'yeah-mobile-ui-report-command 'diagnostics)
+                     (list (yeah-tr "Backup") 'yeah-splash--backup-open 'backup))))
    nil))
+
+(defun yeah-mobile-ui-report-command ()
+  "Write the live UI's display and font diagnostics for the service."
+  (interactive)
+  (require 'yeah-selftest)
+  (call-interactively #'yeah-selftest-write-ui-diagnostics))
 
 (defun yeah-mobile-menu-command ()
   "Open the tappable menu of the current toolbar context.
@@ -921,10 +1227,27 @@ mouse-face highlight over the whole contiguous run of equal values,
 so three buttons concatenated with \='highlight' lit as one strip
 (the complaint of 2026-12-30), and the person read them as one
 button."
-  (propertize (concat " " label " ")
-              'face (or face 'yeah-touch-button)
-              'mouse-face (yeah-touch--mouse-face)
-              'keymap (yeah-touch--close-keymap command)))
+  (let ((text (concat " " label " ")))
+    ;; A glyph the provider dressed carries its own :family; adding the
+    ;; button face must not overwrite it, or the port boxes the glyph.
+    (add-face-text-property 0 (length text)
+                            (or face 'yeah-touch-button) t text)
+    (propertize text
+                'mouse-face (yeah-touch--mouse-face)
+                'keymap (yeah-touch--close-keymap command))))
+
+(defun yeah-touch--header-action-button (action label command
+                                                &optional face compact)
+  "Return a header button for ACTION with LABEL and COMMAND.
+ACTION names an entry of `yeah-actions': the icon is the semantic
+prefix of LABEL where the bundled font is ready, and the compact form
+keeps the icon alone with LABEL as its help text.  FACE styles the
+stage; the icon keeps its provider face because `yeah-touch--header-button'
+adds the button face without replacing it."
+  (yeah-touch--header-button
+   (yeah-actions-label action label 'yeah-actions-icon
+                       (or compact (yeah-actions-compact-p)))
+   command face))
 
 (defun yeah-touch--drag-stayed (event)
   "Return non-nil when the drag EVENT ended in the header line.
@@ -1111,11 +1434,30 @@ text: the tap target is the whole stage, not the glyph alone --
 the walk of 2026-12-24 saw the bare ✕ highlight and refuse the
 tap, because a release that drifted a hair off a one-column glyph
 landed on the unpropertized space beside it."
-  (propertize (concat " " label " ")
-              'face 'yeah-touch-button
-              'mouse-face (yeah-touch--mouse-face)
-              'help-echo (or help label)
-              'keymap (yeah-touch--close-keymap command)))
+  (let ((text (concat " " label " ")))
+    (add-face-text-property 0 (length text) 'yeah-touch-button t text)
+    (propertize text
+                'mouse-face (yeah-touch--mouse-face)
+                'help-echo (or help label)
+                'keymap (yeah-touch--close-keymap command))))
+
+(defun yeah-touch--pressable (label command &optional face &rest properties)
+  "Return a body button string labelled LABEL running COMMAND.
+This is the body analogue of `yeah-faces-pressable' with the one
+difference the Android port needs: its stage face is appended to the
+label instead of replacing the face of a semantic icon embedded in
+LABEL.  PROPERTIES are carried on the whole stage, as in the kernel
+helper."
+  (let* ((plain (substring-no-properties label))
+         (text (concat "    " label "    "))
+         (map (yeah-touch--press-keymap command)))
+    (add-face-text-property 0 (length text)
+                            (or face 'yeah-faces-press) t text)
+    (apply #'propertize text
+           'mouse-face 'highlight
+           'help-echo (format "%s -- click, tap or RET" plain)
+           'keymap map
+           properties)))
 
 (defun yeah-touch--right-align-space (columns)
   "Return the space that ends COLUMNS short of the right edge.
@@ -1148,7 +1490,7 @@ fonts and the Android readiness all have to agree, and nil means the
 word stands alone.  The word never rides alone *because* of the icon:
 the icon decorates the label beside it (the law of wave i274).  No
 `nf-' literal appears here — the call reads a kind, not a glyph."
-  (yeah-faces-icon kind 'yeah-faces-press))
+  (yeah-faces-icon kind 'yeah-actions-icon))
 
 (defun yeah-touch--close-label ()
   "Return the label of a close button for this build.
@@ -1163,27 +1505,25 @@ check stub it.
 The registry of the kernel has the last word: when
 `yeah-faces-icon' answers for the `close' kind -- the codicon mark
 the decoration font carries, gated by `yeah-icons', the display and
-the font-readiness of `auto' -- that glyph dresses the label, riding
-before the build's mark, never in place of it (the law of wave
-i274: an icon decorates, the text stands).  The glyph comes through
-the registry alone: this file names no `nf-' literal, so the icon
-of the verb adjusts in one place.  A fontless build -- the batch,
-or a phone that never received the family -- answers nil and the
-plain mark of the day before stays."
-  (let ((glyph (yeah-faces-icon 'close 'yeah-faces-press)))
-    (concat (or (and glyph (concat glyph " ")) "")
-            (if (yeah-faces--android-build-p) "×" "✕"))))
+the font-readiness of `auto' -- that glyph is the whole label: one
+close mark, never a glyph plus the fallback cross.  The glyph comes
+through the registry alone: this file names no `nf-' literal, so the
+icon of the verb adjusts in one place.  A fontless build -- the
+batch, or a phone that never received the family -- answers nil and
+the plain cross is the label."
+  (let ((glyph (yeah-faces-icon 'close 'yeah-actions-icon)))
+    ;; One mark, never two: the registry glyph replaces the readable
+    ;; cross when the display carries the decoration font; the cross is
+    ;; the fallback of the fontless screen.
+    (or glyph
+        (if (yeah-faces--android-build-p) "×" "✕"))))
 
 (defun yeah-touch--new-label ()
   "Return the label of the new-session header button for this build.
-The registry names no `new' kind yet, so the button leads with the
-plain plus: U+002B is ASCII, every font the build ships draws it,
-the same law that chose U+00D7 for the close mark (the walk of
-2026-12-24 read the glyphless box of U+2715).  When the kernel
-enters a `new' kind into `yeah-faces--kind-specs', the registry
-glyph rides ahead of the word here and no surface changes — the
-button reads a kind, never a glyph."
-  (concat (or (yeah-touch--verb-icon 'new) "+") " " (yeah-tr "New")))
+The semantic action registry supplies the plus; a fontless display
+falls back to the plain word rather than a geometric glyph the
+system font cannot draw."
+  (yeah-actions-label 'new-session (yeah-tr "New")))
 
 (defcustom yeah-touch-composer-always t
   "When non-nil, the input of an active session is never a hunt.
@@ -1355,14 +1695,34 @@ composer -- override the default and are never seen here."
   (condition-case nil
       (if (and (memq (window-system) '(nil android))
                (derived-mode-p 'yeah-journal-mode))
-          (concat
-           (when (> (yeah-touch--permission-count) 0)
-             (concat (yeah-touch--permission-button) " "))
-           (mapconcat
-            (lambda (pair)
-              (yeah-touch--header-button (car pair) (cdr pair)))
-            (yeah-touch--agent-strip)
-            " "))
+          (let ((buttons
+                 (append
+                  (when-let* ((journal (and (fboundp 'yeah-mobile--journal-buffer)
+                                            (yeah-mobile--journal-buffer))))
+                    (list (list 'model
+                                (or (and (fboundp 'yeah-mobile--current-model)
+                                         (condition-case nil
+                                             (yeah-mobile--current-model journal)
+                                           (error nil)))
+                                    (yeah-tr "Model"))
+                                #'yeah-mobile-model-picker)))
+                  (list
+                   (list 'write (yeah-tr "Write")
+                         #'yeah-mobile-input-command)
+                   (when (yeah-touch--context-live-p)
+                     (list 'stop (yeah-tr "Stop")
+                           #'yeah-journal-cancel-command))
+                   (list 'menu (yeah-tr "Menu")
+                         #'yeah-touch--journal-menu-open)))))
+            (concat
+             (when (> (yeah-touch--permission-count) 0)
+               (concat (yeah-touch--permission-button) " "))
+             (mapconcat
+              (lambda (pair)
+                (yeah-touch--header-action-button
+                 (nth 0 pair) (nth 1 pair) (nth 2 pair)))
+              (delq nil buttons)
+              " ")))
         "")
     (error "")))
 
@@ -1374,14 +1734,16 @@ already asks every journal to redraw its lines, so the strip pays
 no second timer of its own (PLAN §18 T4.7).  The tap walks the road
 the queue names: one question takes the view, more than one opens
 the list the person picks from."
-  (yeah-touch--header-button
-   (yeah-touch--permission-label)
-   (if (> (yeah-touch--permission-count) 1)
-       #'yeah-approval-ui-pick
-     #'yeah-approval-ui-raise)
-   (if (and (boundp 'yeah-approval-ui--blink) yeah-approval-ui--blink)
-       'yeah-touch-button
-     '(:inherit yeah-touch-button :foreground "grey50"))))
+  (let ((label (yeah-touch--permission-label)))
+    (yeah-touch--header-action-button
+     'permission
+     label
+     (if (> (yeah-touch--permission-count) 1)
+         #'yeah-approval-ui-pick
+       #'yeah-approval-ui-raise)
+     (if (and (boundp 'yeah-approval-ui--blink) yeah-approval-ui--blink)
+         'yeah-touch-button
+       '(:inherit yeah-touch-button :foreground "grey50")))))
 
 (defconst yeah-touch--qwerty-cyrillic
   '((?й . "q") (?ц . "w") (?у . "e") (?к . "r") (?е . "t") (?н . "y")
@@ -1423,32 +1785,16 @@ plain «с» carries no modifier bits and stays text."
 ;; that is already defined keeps its value.
 (defvar android-intercept-control-space t)
 
-(defconst yeah-touch--cspc-settings-line
-  "^[ \t]*(setq[ \t]+android-intercept-control-space[ \t]"
-  "The regexp of an explicit C-SPC choice line in settings.el.
-A commented line is history, not a choice: the choice is the line
-the settings row writes.")
-
-(defun yeah-touch--settings-chose-cspc-p ()
-  "Non-nil when settings.el carries an explicit C-SPC choice."
-  (and (boundp 'yeah-mobile-home) (stringp yeah-mobile-home)
-       (let ((settings (expand-file-name "settings.el" yeah-mobile-home)))
-         (and (file-exists-p settings)
-              (with-temp-buffer
-                (insert-file-contents settings)
-                (goto-char (point-min))
-                (re-search-forward yeah-touch--cspc-settings-line
-                                   nil t))))))
-
 (defun yeah-touch--cspc-default ()
-  "Hand C-SPC to the system layout switch unless settings.el chose.
+  "Hand C-SPC to the system layout switch, always.
 The port intercepts C-SPC for set-mark by default; on the phone of
 2026-12-27 the key belongs to the system layout switch (Samsung
-keyboard), so an installation whose settings.el carries no explicit
-choice line flips to nil.  An explicit line wins: the file loads
-around the touch layer, and the settings row keeps writing it."
+keyboard).  The mark chord is C-; and C-SPC never starts a selection
+on the phone: an old explicit settings line cannot bring set-mark
+back, so the policy is applied again after settings.el is loaded."
   (when (and (boundp 'android-intercept-control-space)
-             (not (yeah-touch--settings-chose-cspc-p)))
+             (or (eq window-system 'android)
+                 (featurep 'android)))
     (setq android-intercept-control-space nil)))
 
 (defun yeah-touch--install-mark-chord ()
@@ -1475,20 +1821,30 @@ session of the journal's project (the owner walk of 2026-12-29)."
     (yeah-touch--command-menu-open
      (yeah-tr "Journal menu")
      (list (cons (yeah-tr "Run")
-                 (list (cons (yeah-tr "Write") 'yeah-journal-open-composer-command)
-                       (cons (yeah-tr "Steer") 'yeah-journal-steer-command)
-                       (cons (yeah-tr "Stop") 'yeah-journal-cancel-command)
-                       (cons (yeah-tr "New session") 'yeah-mobile-new-session-command)))
+                 (list (list (yeah-tr "Write")
+                             'yeah-journal-open-composer-command 'write)
+                       (list (yeah-tr "Model") 'yeah-mobile-model-picker 'model)
+                       (list (yeah-tr "Steer") 'yeah-journal-steer-command 'send)
+                       (list (yeah-tr "Stop") 'yeah-journal-cancel-command 'stop)
+                       (list (yeah-tr "New session")
+                             'yeah-mobile-new-session-command 'new-session)
+                       (list (yeah-tr "Restart agent")
+                             'yeah-mobile-restart-agent 'restart)))
            (cons (yeah-tr "View")
-                 (list (cons (yeah-tr "Next") 'yeah-journal-goto-next)
-                       (cons (yeah-tr "Previous") 'yeah-journal-goto-previous)
-                       (cons (yeah-tr "Refresh") 'yeah-journal-refresh)
-                       (cons (yeah-tr "View mode") 'yeah-journal-toggle-view)
-                       (cons (yeah-tr "Export") 'yeah-journal-export)
-                       (cons "Diff" 'yeah-journal-diff)))
+                 (list (list (yeah-tr "Next") 'yeah-journal-goto-next 'forward)
+                       (list (yeah-tr "Previous")
+                             'yeah-journal-goto-previous 'back)
+                       (list (yeah-tr "Refresh") 'yeah-journal-refresh 'refresh)
+                       (list (yeah-tr "View mode")
+                             'yeah-journal-toggle-view 'diagnostics)
+                       (list (yeah-tr "Export") 'yeah-journal-export 'save)
+                       (list "Diff" 'yeah-journal-diff 'tests)))
            (cons (yeah-tr "Other")
-                 (list (cons (yeah-tr "Bury") 'yeah-journal-bury)
-                       (cons (yeah-tr "Messages") 'view-echo-area-messages))))
+                 (list (list (yeah-tr "Bury") 'yeah-journal-bury 'close)
+                       (list (yeah-tr "Messages")
+                             'view-echo-area-messages 'logs)
+                       (list (yeah-tr "UI report")
+                             'yeah-mobile-ui-report-command 'diagnostics))))
      target)))
 
 (defvar yeah-touch--active nil
@@ -1580,7 +1936,10 @@ nothing on the screen named it."
     ;; 3. decorations, each guarded separately
     (yeah-touch--safe
      "mode-line"
-     (lambda () (setopt mode-line-compact t)))
+     (lambda ()
+       (when (fboundp 'yeah-look-enable)
+         (yeah-look-enable))
+       (setopt mode-line-compact t)))
     (yeah-touch--safe
      "events"
      (lambda ()

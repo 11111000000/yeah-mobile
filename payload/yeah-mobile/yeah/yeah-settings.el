@@ -33,11 +33,14 @@
 The labels are literal keys of the catalog, translated at render
 time, never at load; the value readers answer translated labels of
 their own."
-  (list (list (yeah-tr "Theme") 'yeah-settings--theme-value 'yeah-mobile--theme-toggle)
-        (list (yeah-tr "C-SPC keys") 'yeah-settings--cspc-value 'yeah-settings--cspc-cycle)
-        (list (yeah-tr "Long-press (s)") 'yeah-settings--delay-value 'yeah-settings--delay-cycle)
-        (list (yeah-tr "Progress notifications") 'yeah-settings--notify-value 'yeah-settings--notify-cycle)
-        (list (yeah-tr "Language") 'yeah-settings--language-value 'yeah-settings--language-cycle)))
+  (list (list (yeah-tr "Theme") 'yeah-settings--theme-value
+              'yeah-mobile--theme-toggle 'theme)
+        (list (yeah-tr "Long-press (s)") 'yeah-settings--delay-value
+              'yeah-settings--delay-cycle 'long-press)
+        (list (yeah-tr "Progress notifications") 'yeah-settings--notify-value
+              'yeah-settings--notify-cycle 'notifications)
+        (list (yeah-tr "Language") 'yeah-settings--language-value
+              'yeah-settings--language-cycle 'language)))
 
 (defvar yeah-settings--origin nil
   "The buffer the settings screen was opened over.")
@@ -46,22 +49,6 @@ their own."
   "Return the label of the active theme."
   (if (member 'modus-vivendi custom-enabled-themes)
       (yeah-tr "dark") (yeah-tr "light")))
-
-(defun yeah-settings--cspc-value ()
-  "Return the label of the C-SPC owner."
-  (if (and (boundp 'android-intercept-control-space)
-           (eq android-intercept-control-space nil))
-      (yeah-tr "system: layout") (yeah-tr "Emacs: set-mark")))
-
-(defun yeah-settings--cspc-cycle ()
-  "Hand C-SPC to the other side and persist the choice."
-  (let ((next (if (and (boundp 'android-intercept-control-space)
-                       (eq android-intercept-control-space nil))
-                  t nil)))
-    (setq android-intercept-control-space next)
-    (yeah-mobile--settings-replace-line
-     "^(setq android-intercept-control-space .*)$"
-     (format "(setq android-intercept-control-space %S)" next))))
 
 (defun yeah-settings--delay-value ()
   "Return the label of the long-press delay."
@@ -111,12 +98,13 @@ next run."
      (format "(setq yeah-language '%S)" next))
     (yeah-touch--refresh-tool-bar)))
 
-(defun yeah-settings--row (label value action)
+(defun yeah-settings--row (label value action action-id)
   "Insert one settings row: LABEL, a VALUE button running ACTION."
   (insert (propertize label 'read-only t))
   (insert "  ")
   (yeah-touch--insert-button
-   (format "  %s  " value)
+   (format "  %s  "
+           (yeah-actions-label action-id value 'yeah-actions-icon nil))
    'face '(:inherit yeah-touch-button :height 1.2)
    'action (lambda (_)
              (funcall action)
@@ -161,29 +149,44 @@ next run."
         (insert (propertize (yeah-tr "Settings\n\n")
                             'face '(:height 1.6 :weight bold)
                             'read-only t 'front-sticky t))
-        (pcase-dolist (`(,label ,value ,action) (yeah-settings--rows))
+        (pcase-dolist (`(,label ,value ,action ,action-id)
+                       (yeah-settings--rows))
           (yeah-settings--row
            label
            (condition-case nil (funcall value) (error "?"))
-           action))
+           action action-id))
         (insert (yeah-tr "More:\n\n"))
         (yeah-touch--insert-button
-         (yeah-tr "  Wizard (key, host, models)  ")
+         (format "  %s  "
+                  (yeah-actions-label
+                  'key (string-trim
+                        (yeah-tr "  Wizard (key, host, models)  "))
+                  'yeah-actions-icon nil))
          'face '(:inherit yeah-touch-button :height 1.2)
          'action (lambda (_) (yeah-splash--wizard-open)))
         (insert "\n\n")
         (yeah-touch--insert-button
-         (yeah-tr "  Settings file (elisp)  ")
+         (format "  %s  "
+                  (yeah-actions-label
+                  'write (string-trim
+                         (yeah-tr "  Settings file (elisp)  "))
+                  'yeah-actions-icon nil))
          'face '(:inherit yeah-touch-button :height 1.2)
          'action (lambda (_) (yeah-splash--settings)))
         (insert "  ")
         (yeah-touch--insert-button
-         (yeah-tr "  Fresh settings  ")
+         (format "  %s  "
+                  (yeah-actions-label
+                  'refresh (string-trim (yeah-tr "  Fresh settings  "))
+                  'yeah-actions-icon nil))
          'face '(:inherit yeah-touch-button :height 1.2)
          'action (lambda (_) (yeah-splash--settings-reset)))
         (insert "\n\n")
         (yeah-touch--insert-button
-         (yeah-tr "  Project  ")
+         (format "  %s  "
+                  (yeah-actions-label
+                  'project (string-trim (yeah-tr "  Project  "))
+                  'yeah-actions-icon nil))
          'face '(:inherit yeah-touch-button :height 1.2)
          'action (lambda (_) (yeah-splash--open-project)))
         (insert "\n\n")

@@ -20,6 +20,7 @@ LOGO="${YEAH_LOGO:-$HERE/branding/logo-stage.svg}"
 VER="${YEAH_MOBILE_VERSION:-v0.9}"
 STAGE="${YEAH_MOBILE_STAGE:-$BUILD/stage-$VER}"
 KEYSTORE="${YEAH_MOBILE_KEYSTORE:-$HERE/keystore/yeah-mobile.keystore}"
+ANDROID_DEBUG="${YEAH_MOBILE_ANDROID_DEBUG:-0}"
 
 mkdir -p "$BUILD" "$OUT"
 
@@ -58,6 +59,8 @@ java/res/drawable/emacs_foreground.xml \
 java/res/mipmap/emacs_icon.png"
 if ! grep -q yeah-mobile-agent-presets "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
    || ! grep -q yeah-mobile-tools-bin "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
+   || ! grep -q '"emacsclient"' "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
+   || ! grep -q 'yeah-splash--load-settings' "$SRC/java/org/gnu/emacs/EmacsApplication.java" \
    || ! grep -q yeah-mobile-keypreime-down "$SRC/java/org/gnu/emacs/EmacsView.java" \
    || ! grep -q yeah-mobile-boot-overlay "$SRC/java/org/gnu/emacs/EmacsActivity.java" \
    || ! grep -q 'launcher tile' "$SRC/java/org/gnu/emacs/EmacsActivity.java"; then
@@ -187,8 +190,12 @@ fi
 
 cd "$SRC"
 ./autogen.sh
+ANDROID_DEBUG_FLAG="--without-android-debug"
+if [ "$ANDROID_DEBUG" = "1" ]; then
+  ANDROID_DEBUG_FLAG="--with-android-debug"
+fi
 ./configure --with-android="$JAR" ANDROID_CC="$CC" \
-  SDK_BUILD_TOOLS="$BT" --without-android-debug \
+  SDK_BUILD_TOOLS="$BT" "$ANDROID_DEBUG_FLAG" \
   "--with-ndk-path=$NDK_PATH" \
   --with-gnutls --with-harfbuzz \
   --with-png --with-jpeg --with-gif --with-xml2
@@ -240,6 +247,15 @@ mkdir -p lib/arm64-v8a
 for t in git git-remote-https ssh scp ssh-keygen curl; do
   cp "$HERE/build/tools/bin/$t" "lib/arm64-v8a/libtool-$t.so"
 done
+# The bridge's client is Emacs's own aarch64 `emacsclient': the UI
+# starts the server and the clean service child calls it to evaluate
+# in the live editor.  It rides the same libtool-*.so road as the
+# other tools and is copied to files/bin/emacsclient by the bootstrap.
+if [ ! -x "$SRC/cross/lib-src/emacsclient" ]; then
+  echo "ERROR: the cross-built emacsclient is missing: $SRC/cross/lib-src/emacsclient" >&2
+  exit 1
+fi
+cp "$SRC/cross/lib-src/emacsclient" "lib/arm64-v8a/libtool-emacsclient.so"
 
 # The Yeah Mobile tool bar icons join the stock image set: the tool
 # bar looks them up by name under etc/images of the data directory.
@@ -329,6 +345,10 @@ echo "== 4.5 user paths: каждый основной путь тапается
 ( cd "$HERE" && emacs -Q --batch -L "$PAYLOAD/yeah" -L "$PAYLOAD/gptel" \
   -L "$PAYLOAD/compat" -L "$PAYLOAD/transient" -L "$PAYLOAD/nerd-icons" \
   -l "$HERE/tests/check-user-paths.el" )
+
+echo "== 4.55 action icons: the semantic glyph is in the bundled font =="
+( cd "$HERE" && emacs -Q --batch -L "$PAYLOAD/yeah" \
+  -L "$PAYLOAD/nerd-icons" -l "$HERE/tests/check-actions.el" )
 
 echo "== 4.6 chords: аккорды переживают русскую раскладку =="
 ( cd "$HERE" && emacs -Q --batch -L "$PAYLOAD/yeah" -l "$HERE/tests/check-chord-translation.el" )

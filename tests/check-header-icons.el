@@ -19,9 +19,10 @@
 ;; is a different act in the same place.  This check holds what the
 ;; surfaces owe the registry now: the plain batch reads as clean text
 ;; — words and the build's own marks, no private-use glyph anywhere
-;; near them — a display that carries the decoration font rides the
-;; registry glyph BEFORE the word with the word whole (the law of
-;; wave i274: an icon decorates, it never replaces), and the three
+;; near them — a display that carries the decoration font may reduce a
+;; header verb to the registry glyph with the word in its tooltip (the
+;; owner request of 2026-12-30: the narrow phone shows the icon only),
+;; and the three
 ;; source files name no `nf-cod-' glyph of their own: the glyph of a
 ;; verb is adjusted in the registry alone, the surfaces read kinds.
 ;;
@@ -135,14 +136,14 @@
       (yeah-sidebar-mode)
       (let ((text (yeah-check-hicons--header-text header-line-format)))
         (yeah-check-hicons--assert
-         (string-search (concat refresh-glyph (yeah-tr "Refresh")) text)
+         (string-search refresh-glyph text)
          "the sidebar header does not ride the refresh glyph")
         (yeah-check-hicons--assert
          (string-search close-glyph text)
          "the sidebar header does not ride the close cross")
         (yeah-check-hicons--assert
-         (string-search (yeah-tr "Refresh") text)
-         "the sidebar header lost the word under the icon")))
+         (not (string-search (yeah-tr "Refresh") text))
+         "the sidebar header kept the word beneath the icon")))
     (with-temp-buffer
       (yeah-session-list-mode)
       (with-no-warnings
@@ -151,8 +152,11 @@
       (yeah-session-list--populate '())
       (let ((text (yeah-check-hicons--header-text header-line-format)))
         (yeah-check-hicons--assert
-         (string-search (concat refresh-glyph (yeah-tr "Refresh")) text)
+         (string-search refresh-glyph text)
          "the session-list header does not ride the refresh glyph")
+        (yeah-check-hicons--assert
+         (not (string-search (yeah-tr "Refresh") text))
+         "the session-list header kept the word beneath the icon")
         (yeah-check-hicons--assert
          (string-search close-glyph text)
          "the session-list header does not ride the close cross")
@@ -165,17 +169,19 @@
            (text (substring-no-properties segment))
            (label (yeah-touch--close-label)))
       (yeah-check-hicons--assert
-       (string-search (concat close-glyph " ") text)
+       (string-search close-glyph text)
        "the close button lost the registry mark")
       (yeah-check-hicons--assert
-       (or (string-search "×" text) (string-search "✕" text))
-       "the close button lost its readable mark under the icon")
+       (and (not (string-search "×" text))
+            (not (string-search "✕" text)))
+       "the close button kept a second cross under the icon")
       (yeah-check-hicons--assert
-       (string-prefix-p close-glyph label)
-       "the close label does not lead with the registry glyph")
+       (equal label close-glyph)
+       "the close label is not the single registry glyph")
       (yeah-check-hicons--assert
-       (or (string-search "×" label) (string-search "✕" label))
-       "the close label replaced the readable mark"))))
+       (and (not (string-search "×" label))
+            (not (string-search "✕" label)))
+       "the close label kept a second cross beside the registry glyph"))))
 
 
 ;; Law three, the source: no surface names a glyph.  An `nf-cod-'

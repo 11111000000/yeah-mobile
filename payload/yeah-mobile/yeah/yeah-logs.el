@@ -37,6 +37,8 @@
 (declare-function yeah-touch--close-window "yeah-touch" (window))
 (declare-function yeah-touch--header-button "yeah-touch"
                   (label command &optional face))
+(declare-function yeah-touch--header-action-button "yeah-touch"
+                  (action label command &optional face))
 (declare-function yeah-touch--verb-icon "yeah-touch" (kind))
 (declare-function yeah-touch--command-menu-open "yeah-touch"
                   (title groups &optional target))
@@ -168,11 +170,9 @@ entries the classifier names so."
         (setq header-line-format
               (list (propertize title 'face 'mode-line-emphasis)
                     "  "
-                    (when (fboundp 'yeah-touch--header-button)
-                      (yeah-touch--header-button
-                       (concat (or (and (fboundp 'yeah-touch--verb-icon)
-                                        (yeah-touch--verb-icon 'refresh)) "")
-                               (yeah-tr "Refresh"))
+                    (when (fboundp 'yeah-touch--header-action-button)
+                      (yeah-touch--header-action-button
+                       'refresh (yeah-tr "Refresh")
                        (lambda () (interactive) (yeah-logs-show kind))))
                     (when (fboundp 'yeah-touch--close-button)
                       (yeah-touch--close-button #'yeah-logs-close)))))
@@ -230,9 +230,12 @@ and warnings are three answers of one question, not three buttons."
       (yeah-touch--command-menu-open
        (yeah-tr "Logs")
        (list (cons (yeah-tr "Journal")
-                   (list (cons (yeah-tr "Messages") #'yeah-logs-messages)
-                         (cons (yeah-tr "Errors") #'yeah-logs-errors)
-                         (cons (yeah-tr "Warnings") #'yeah-logs-warnings))))
+                   (list (list (yeah-tr "Messages")
+                               'yeah-logs-messages 'logs)
+                         (list (yeah-tr "Errors")
+                               'yeah-logs-errors 'diagnostics)
+                         (list (yeah-tr "Warnings")
+                               'yeah-logs-warnings 'warning))))
        nil)
     (yeah-logs-messages)))
 

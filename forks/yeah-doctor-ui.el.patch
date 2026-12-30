@@ -264,7 +264,7 @@
           "\n")))
      checks
      "\n")))
-@@ -259,16 +313,69 @@
+@@ -259,16 +313,70 @@
    (visual-line-mode 1)
    (yeah-faces-adopt))
  
@@ -321,16 +321,17 @@
 +        (setq-local header-line-format
 +                    (concat
 +                     (propertize (yeah-tr "Diagnostics") 'face 'mode-line-emphasis)
-+                     (yeah-touch--header-button (yeah-tr "Refresh")
-+                                                #'yeah-doctor-ui-refresh)
++                     (yeah-touch--header-action-button
++                      'refresh (yeah-tr "Refresh")
++                      #'yeah-doctor-ui-refresh nil t)
 +                     ;; The on-device feature probes and the font gate
 +                     ;; (the owner request of 2026-12-29): a tap runs the
 +                     ;; battery / the font diagnostic, and the report is
 +                     ;; copyable into the chat.
-+                     (yeah-touch--header-button (yeah-tr "Tests")
-+                                                #'yeah-selftest-run)
-+                     (yeah-touch--header-button (yeah-tr "Font")
-+                                                #'yeah-selftest-font)
++                     (yeah-touch--header-action-button
++                      'tests (yeah-tr "Tests") #'yeah-selftest-run nil t)
++                     (yeah-touch--header-action-button
++                      'font (yeah-tr "Font") #'yeah-selftest-font nil t)
 +                     (when closeable
 +                       (yeah-touch--close-button
 +                        #'yeah-doctor-ui-close nil 5)))))

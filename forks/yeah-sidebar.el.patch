@@ -310,8 +310,8 @@
 +registry map of `yeah-faces--status-kinds' names the rest.  The
 +sidebar copies no table and hard-codes no glyph: `yeah-faces-icon'
 +is the one road, and the registry is the one point of adjustment
-+(the request of 2026-12-28 -- an icon where the project offers one,
-+beside the word, never instead of it).  A state neither table names
++(the request of 2026-12-30 -- the icon is the whole status when the
++display draws it; the word is the fontless fallback).  A state neither table names
 +-- `unknown' among them -- reads as text alone.  The icon answers
 +nil unless the policy, the fonts and the build all agree, so the
 +batch session and the port without the Symbols font keep the plain
@@ -323,7 +323,7 @@
  (defun yeah-sidebar--session-root (root)
    "Return the durable session directory of ROOT.
  The journals of a project live in the `sessions/' directory of the
-@@ -95,26 +361,33 @@
+@@ -95,26 +361,37 @@
    (let* ((id (format "%s" (plist-get session :id)))
           (title (yeah-sidebar--short-title (plist-get session :title)))
           (status (plist-get session :status))
@@ -337,19 +337,25 @@
           (title-face (if current-p 'bold 'yeah-faces-metadata))
 +         (state-face (yeah-sidebar--state-face status))
 +         (icon (yeah-sidebar--state-icon status state-face))
++         (state-echo
++          (concat
++           (format "state: %s" state)
++           (when (memq status '(running awaiting-approval))
++             " -- the journal ends mid-run; the run may be dead - open the session to see")))
++         (status-part
++          (if icon
++              ;; The icon is the whole glance when the display can draw
++              ;; it; the full state stays in its tooltip.
++              (propertize icon 'help-echo state-echo)
++            (propertize state 'face state-face 'help-echo state-echo)))
           (text
            (concat
             (propertize prefix 'face 'yeah-faces-dimmed)
 -           (propertize state 'face (yeah-sidebar--state-face status)
-+           ;; The icon rides the line before the word it decorates:
-+           ;; the word is the fact, the glyph is the glance (the
-+           ;; request of 2026-12-28).
-+           (when icon (concat icon " "))
-+           (propertize state 'face state-face
-                  'help-echo
-                  (when (memq status '(running awaiting-approval))
+-                 'help-echo
+-                 (when (memq status '(running awaiting-approval))
 -                   (yeah-tr "the journal ends mid-run; the run may be dead - open the session to see")))
-+                   "the journal ends mid-run; the run may be dead - open the session to see"))
++           status-part
             "  "
             (propertize title 'face title-face)
             "  "
@@ -360,12 +366,24 @@
                  'rear-nonsticky t)))
  
  (defun yeah-sidebar--render (buffer)
-@@ -130,17 +403,60 @@
+@@ -130,17 +407,65 @@
      (with-current-buffer buffer
        (let ((inhibit-read-only t))
          (erase-buffer)
 +        ;; The erase took the hover overlay with it; forget the corpse.
 +        (setq yeah-sidebar--hover nil)
++        ;; New session is always the first road, whether the list is
++        ;; empty or full.
++        (yeah-touch--insert-button
++         (concat "  " (yeah-actions-label
++                       'new-session
++                       (string-trim (yeah-tr "  New session  "))
++                       'yeah-actions-icon nil)
++                 "  ")
++         'face '(:inherit yeah-touch-button :height 1.2)
++         'mouse-face 'highlight
++         'action (lambda (_button) (yeah-sidebar-new-session)))
++        (insert "\n\n")
          (if (null sessions)
              (insert (propertize
 -                     (yeah-tr "No Yeah sessions under %s/sessions\n"
@@ -376,14 +394,6 @@
            (dolist (session sessions)
              (insert (yeah-sidebar--line
                       session (equal (plist-get session :id) current)))))
-+        (when (null sessions)
-+          (insert "\n")
-+          (yeah-touch--insert-button
-+           (yeah-tr "  New session  ")
-+           'face '(:inherit yeah-touch-button :height 1.2)
-+           'mouse-face 'highlight
-+           'action (lambda (_button) (yeah-sidebar-new-session)))
-+          (insert "\n"))
 +        ;; The line the journal is reading carries its own ground:
 +        ;; the » glyph alone was noise in a column of glyphs (the
 +        ;; complaint of 2026-12-28).  An overlay, not a face property
@@ -415,15 +425,16 @@
 +2026-12-23).  The road is the one header button road of the touch
 +layer, and the guarded drag answers a pen tap that slid (the walk
 +of 2026-12-26)."
-+  (propertize (concat " " label " ")
-+              'face 'yeah-touch-button
-+              'mouse-face 'highlight
-+              'keymap (yeah-touch--close-keymap command)))
++  (let ((text (concat " " label " ")))
++    (add-face-text-property 0 (length text) 'yeah-touch-button t text)
++    (propertize text
++                'mouse-face 'highlight
++                'keymap (yeah-touch--close-keymap command))))
 +
  (defun yeah-sidebar--buffer (&optional root)
    "Return the sidebar buffer for ROOT, creating it if needed."
    (or (get-buffer "*Yeah Sidebar*")
-@@ -159,7 +475,7 @@
+@@ -159,7 +484,7 @@
    (interactive)
    (let ((buffer (get-buffer "*Yeah Sidebar*")))
      (if (not buffer)
@@ -432,7 +443,7 @@
        (let ((count (yeah-sidebar--render buffer)))
          (with-current-buffer buffer
            (setq mode-line-format
-@@ -195,6 +511,7 @@
+@@ -195,6 +520,7 @@
           `(display-buffer-in-side-window
             (side . left) (slot . 0)
             (window-width . ,yeah-sidebar-window-width))))
@@ -440,7 +451,7 @@
        (current-buffer))))
  
  ;;;###autoload
-@@ -207,7 +524,8 @@
+@@ -207,7 +533,8 @@
    (interactive)
    (let ((window (yeah-sidebar--window)))
      (if (window-live-p window)
@@ -450,7 +461,7 @@
        (yeah-sidebar-show root))))
  
  (defun yeah-sidebar-note-current (root id)
-@@ -227,12 +545,28 @@
+@@ -227,12 +554,28 @@
    "Open the session under point through the sidebar."
    (interactive)
    (unless (derived-mode-p 'yeah-sidebar-mode)
@@ -481,7 +492,7 @@
  (defvar-keymap yeah-sidebar-mode-map
    :doc "Keymap of the Yeah sidebar."
    "RET" #'yeah-sidebar-open-session
-@@ -243,11 +577,23 @@
+@@ -243,11 +586,25 @@
    "A side window that lists the sessions of one Yeah project."
    (setq buffer-read-only t)
    (setq header-line-format
@@ -489,7 +500,9 @@
 +        (list (propertize "Yeah sessions" 'face 'mode-line-emphasis)
 +              "  "
 +              (yeah-sidebar--header-button
-+               (concat (or (yeah-touch--verb-icon 'refresh) "") (yeah-tr "Refresh"))
++               (yeah-actions-label
++                'refresh (yeah-tr "Refresh")
++                'yeah-actions-icon t)
 +               #'yeah-sidebar-refresh)
                "  "
 -              (propertize (yeah-tr "RET open · g · q")

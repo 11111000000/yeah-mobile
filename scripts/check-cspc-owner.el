@@ -8,16 +8,13 @@
 
 ;; The request of 2026-12-27 (Samsung keyboard): C-SPC rides to the
 ;; system layout switch and the mark chord is C-;.  This check holds
-;; the subjects of the flip: an installation whose settings.el
-;; carries no explicit choice line migrates to nil -- no file and a
-;; commented line alike; an explicit line wins, t stays t; the
-;; template ships the active nil choice line; C-; binds
-;; `set-mark-command'.  The control bites: with the choice line
-;; blinded, an explicit t must flip -- a check that cannot fail is a
-;; comment.
+;; the stronger phone law: C-SPC is never Emacs: set-mark, even when
+;; an old settings.el carries an explicit t.  The template ships nil,
+;; C-; binds `set-mark-command', and settings.el is loaded again by
+;; yeah-splash--load-settings before the UI can use the key.
 ;;
 ;;   emacs -Q --batch -L payload/yeah-mobile/yeah \
-;;     -l tests/check-cspc-owner.el
+;;     -l scripts/check-cspc-owner.el
 ;;
 ;; Exit 0 -- the key rides to the system; 1 -- a FAIL names what broke.
 
@@ -40,36 +37,20 @@
   (setq yeah-check--failures (cons reason yeah-check--failures))
   (message "FAIL %s" reason))
 
-(defun yeah-check--home-with (content)
-  "A fresh settings home; CONTENT written into settings.el, nil skips it."
-  (let ((home (make-temp-file "yeah-cspc" t)))
-    (when content
-      (write-region content nil
-                    (expand-file-name "settings.el" home)
-                    nil 'silent))
-    home))
-
-(defun yeah-check--migration-lands (content expected what)
-  "After the migration of a home with CONTENT the owner is EXPECTED."
-  (let ((yeah-mobile-home (yeah-check--home-with content))
-        (android-intercept-control-space t))
+(defun yeah-check--force-system (initial what)
+  "Run the phone policy from INITIAL and require the system owner.
+WHAT names the case in a failure."
+  (let ((android-intercept-control-space initial)
+        (window-system 'android))
     (yeah-touch--cspc-default)
-    (unless (eq android-intercept-control-space expected)
+    (unless (eq android-intercept-control-space nil)
       (yeah-check--fail
-       (format "%s: the key landed with %S, expected %S"
-               what android-intercept-control-space expected)))))
+       (format "%s: the key stayed %S, expected nil"
+               what android-intercept-control-space)))))
 
-;; 1. the migration: no file, a commented line, an explicit choice.
-(yeah-check--migration-lands nil nil "no settings.el")
-(yeah-check--migration-lands
- ";; (setq android-intercept-control-space nil)\n" nil
- "a commented line is not a choice")
-(yeah-check--migration-lands
- "(setq android-intercept-control-space t)\n" t
- "an explicit t stays t")
-(yeah-check--migration-lands
- "(setq android-intercept-control-space nil)\n" t
- "an explicit nil is left for settings.el to load")
+;; 1. The phone policy ignores any older settings choice.
+(yeah-check--force-system t "an explicit t from settings.el")
+(yeah-check--force-system nil "an explicit nil from settings.el")
 
 ;; 2. the mark chord: C-; binds set-mark-command.
 (let ((saved (lookup-key global-map (kbd "C-;"))))
@@ -100,21 +81,6 @@
              nil t)
       (yeah-check--fail
        "the template carries no active nil choice line"))))
-
-;; 4. the control bites: with the choice line blinded, an explicit t
-;; must flip -- the same run must fail.
-(let ((yeah-mobile-home (yeah-check--home-with
-                         "(setq android-intercept-control-space t)\n"))
-      (android-intercept-control-space t)
-      (saved yeah-touch--cspc-settings-line))
-  (unwind-protect
-      (progn
-        (setq yeah-touch--cspc-settings-line "^[ \t]*never-matches[ \t]*$")
-        (yeah-touch--cspc-default)
-        (unless (eq android-intercept-control-space nil)
-          (yeah-check--fail
-           "control: an explicit t survived the blinded choice line -- the check cannot fail, it is a comment")))
-    (setq yeah-touch--cspc-settings-line saved)))
 
 (if yeah-check--failures
     (progn

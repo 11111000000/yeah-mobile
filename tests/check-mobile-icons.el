@@ -27,8 +27,12 @@
 
 (require 'cl-lib)
 (require 'nerd-icons)
+(require 'yeah-journal)
+(require 'yeah-look)
+(require 'yeah-presentation)
 (require 'yeah-sidebar)
 (require 'yeah-session-list)
+(require 'yeah-touch)
 
 (defvar yeah-check-icons--failures nil)
 
@@ -50,6 +54,17 @@ clean text line holds none of them."
       (let ((c (aref string i)))
         (when (and (>= c #xe000) (<= c #xf8ff))
           (setq found t))))))
+
+(defun yeah-check-icons--face-has-family-p (face family)
+  "Return non-nil when FACE spec names FAMILY, including a face list."
+  (cond
+   ((and (consp face) (keywordp (car face)))
+    (equal (plist-get face :family) family))
+   ((listp face)
+    (cl-some (lambda (item)
+               (yeah-check-icons--face-has-family-p item family))
+             face))
+   (t nil)))
 
 (defun yeah-check-icons--kind (state)
   "Return the kind the project's own tables name for STATE, or nil.
@@ -92,9 +107,9 @@ getter the registry does not own."
 ;; Law two, the dressed display: the same call with a font the
 ;; station carries -- the build and display predicates are stubbed
 ;; the way `check-header-close-glyph' stubs the build, because a
-;; batch session cannot answer for a frame that does not exist.  The
-;; icon rides BEFORE the word and the word stays whole: an icon that
-;; replaces the text is the regression this law forbids.
+;; batch session cannot answer for a frame that does not exist.  In
+;; the session surfaces the icon is the whole status when the font is
+;; ready; the word survives as the fontless fallback and in help-echo.
 (cl-letf (((symbol-function 'display-multi-font-p) (lambda () t))
           ((symbol-function 'char-displayable-p) (lambda (&rest _) t))
           ((symbol-function 'yeah-faces--android-build-p) (lambda () nil)))
@@ -111,12 +126,9 @@ getter the registry does not own."
        glyph
        (format "the registry names no icon for the %s state" status))
       (yeah-check-icons--assert
-       (and at (string-search (concat glyph " " word) line))
-       (format "the sidebar line does not ride the icon beside %s"
+       (and at (not (string-search word line)))
+       (format "the sidebar line kept the status word beside the %s icon"
                status))
-      (yeah-check-icons--assert
-       (string-search word line)
-       (format "the sidebar line lost the word of %s" status))
       (yeah-check-icons--assert
        (and at (equal (get-text-property at 'face line)
                       (get-text-property 0 'face glyph)))
@@ -128,24 +140,11 @@ getter the registry does not own."
       (let* ((entry (nth 1 (yeah-session-list--entry
                             (list :id "s1" :title "Test" :status status
                                   :mtime nil))))
-             (cell (aref entry 2))
-             ;; The session list prints the short label of its own
-             ;; map (the complaint of 2026-12-28: a fourteen-column
-             ;; column truncated `awaiting-approval'); the icon law
-             ;; speaks of the word the column actually prints, and
-             ;; `check-session-list-labels' holds the help-echo side.
-             (label (yeah-session-list--status-label status)))
+             (cell (aref entry 2)))
         (yeah-check-icons--assert
          (and glyph
-              (string-search (concat glyph " " label)
-                             (substring-no-properties cell)))
-         (format "the session-list cell does not ride the icon beside %s"
-                 status))
-        (yeah-check-icons--assert
-         (and glyph
-              (equal (substring-no-properties cell)
-                     (concat glyph " " label)))
-         (format "the session-list cell dressed the word away for %s"
+              (equal (substring-no-properties cell) glyph))
+         (format "the session-list cell does not show only the %s icon"
                  status)))))
   ;; A state the project's tables do not name stays quiet even where
   ;; a font could answer: unknown is the list's own word for absence.
@@ -155,6 +154,72 @@ getter the registry does not own."
     (yeah-check-icons--assert
      (equal line "  unknown  Test  ---\n")
      "the dressed line decorated the unknown state no table names")))
+
+;; Law two-b, Android: the port's `char-displayable-p' answers nil for
+;; private-use codepoints the bundled Symbols Nerd Font Mono draws.  A
+;; ready family is the trust there; the icon must still ride.
+(cl-letf (((symbol-function 'display-multi-font-p) (lambda () t))
+          ((symbol-function 'char-displayable-p) (lambda (&rest _) nil))
+          ((symbol-function 'font-family-list)
+           (lambda (&rest _) (list yeah-faces--icon-font-family)))
+          ((symbol-function 'yeah-faces--android-build-p) (lambda () t)))
+  (yeah-look-enable)
+  (unwind-protect
+      (progn
+        (dolist (kind '(running success grants reasoning))
+          (let ((glyph (yeah-faces-icon kind 'yeah-faces-metadata)))
+            (yeah-check-icons--assert
+             (and glyph (yeah-check-icons--decorated-p glyph))
+             (format "the Android family gate dropped the %s icon when char-displayable-p said nil"
+                     kind))))
+        (let ((private (string #xea77)))
+          (yeah-check-icons--assert
+           (equal (yeah-faces-glyph private "fallback") private)
+           "yeah-faces-glyph dropped a bundled Android glyph when char-displayable-p said nil"))
+        ;; The display property of a quiet line must keep the icon's
+        ;; font face; stripping it turns the glyph into a hex box.
+        (let* ((line (yeah-journal--quiet-line "turn-start" "turn started"))
+               (display (get-text-property 0 'display line))
+               (face (and (stringp display)
+                          (get-text-property 0 'face display))))
+          (yeah-check-icons--assert
+           (yeah-check-icons--face-has-family-p
+            face yeah-faces--icon-font-family)
+           "the quiet line stripped the icon font face from its display property"))
+        ;; A geometric marker is not in the bundled Nerd font: when
+        ;; char-displayable-p refuses it the kernel must keep its
+        ;; readable fallback instead of forcing a hex box.
+        (let* ((marker (yeah-presentation-marker 'tool 1))
+               (face (and (stringp marker)
+                          (get-text-property 0 'face marker))))
+          (yeah-check-icons--assert
+           (null marker)
+           "the Android marker ignored the displayability fallback"))
+        ;; A private-use glyph the family carries must still travel with
+        ;; the decoration face through the marker path.
+        (let* ((private (string #xea77))
+               (marker (yeah-faces-glyph private "fallback"))
+               (face (and (stringp marker)
+                          (get-text-property 0 'face marker))))
+          (yeah-check-icons--assert
+           (and (equal marker private)
+                (yeah-check-icons--face-has-family-p
+                 face yeah-faces--icon-font-family))
+           "a private-use Android glyph lost the decoration face"))
+        ;; A tappable button must add its face without overwriting the
+        ;; provider's face on an embedded icon.
+        (dolist (button (list (yeah-touch--button
+                               (yeah-touch--close-label) #'ignore)
+                              (yeah-touch--header-button
+                               (yeah-touch--close-label) #'ignore)))
+          (let* ((glyph (yeah-faces-icon 'close 'yeah-faces-press))
+                 (at (and glyph (string-search glyph button)))
+                 (face (and at (get-text-property at 'face button))))
+            (yeah-check-icons--assert
+             (yeah-check-icons--face-has-family-p
+              face yeah-faces--icon-font-family)
+             "a touch button overwrote the icon font face with the button face"))))
+    (yeah-look-disable)))
 
 ;; Law three, the source: the two UI files name no glyph themselves.
 ;; An `nf-' literal in a surface is a second point of adjustment --

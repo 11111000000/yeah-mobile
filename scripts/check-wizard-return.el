@@ -25,7 +25,9 @@
 
 (let* ((home (make-temp-file "yeah-wizard-home" t))
        (origin (get-buffer-create "*wizard-return-origin*"))
-       (yeah-mobile-home home))
+       (yeah-mobile-home home)
+       (yeah-mobile-provider-auth nil)
+       (yeah-mobile-provider-keys nil))
   ;; The wizard opens over the origin buffer: the road home is where
   ;; the person read before the wizard took the screen.
   (switch-to-buffer origin)
@@ -33,9 +35,14 @@
   (yeah-wizard-check--note
    (string= (buffer-name) "*Yeah мастер*")
    "the wizard did not open its picker screen")
-  ;; The form of a real preset: the host, the endpoint and the models
-  ;; come prefilled; the key of a preset that needs none is empty.
+  ;; The form of a real paid preset: the host, endpoint and models
+  ;; come prefilled; the key is filled so Save is valid.
   (yeah-splash--wizard-form 'zai-chat)
+  (let ((fence (cdr (assq :key yeah-splash--wizard-fields))))
+    (goto-char (car fence))
+    (delete-region (car fence) (cdr fence))
+    (insert "wizard-return-key")
+    (set-marker (cdr fence) (point)))
   (yeah-wizard-check--note
    (string= (buffer-name) "*Yeah мастер*")
    "the wizard did not open its form")
@@ -102,6 +109,64 @@
     (yeah-wizard-check--note
      (not (get-buffer "*Yeah мастер*"))
      "the wizard buffer survived its own save")))
+
+;; A cold UI starts with no gptel-api-key variable.  The splash must
+;; read settings.el before it draws the key line.
+(let* ((home (make-temp-file "yeah-wizard-cold" t))
+       (yeah-mobile-home home)
+       (gptel-api-key nil)
+       (yeah-mobile-provider-auth nil)
+       (yeah-mobile-provider-keys nil))
+  (with-temp-file (expand-file-name "settings.el" home)
+    (insert "(setq gptel-api-key \"cold-key\")\n"))
+  (yeah-splash--load-settings)
+  (yeah-splash-show)
+  (yeah-wizard-check--note
+   (and (equal gptel-api-key "cold-key")
+        (with-current-buffer (get-buffer "*splash*")
+          (goto-char (point-min))
+          (search-forward (yeah-tr "API key: configured") nil t)))
+   "cold start: settings.el was not read before the splash key line"))
+
+;; Keys belong to their provider: a DeepSeek key never prefills Qwen.
+(let ((yeah-mobile-provider-keys nil)
+      (gptel-api-key "deepseek-key")
+      (yeah-mobile-provider-id 'deepseek))
+  (setq yeah-mobile-provider-keys
+        (yeah-splash--remember-provider-key "deepseek" "deepseek-key"))
+  (setq yeah-mobile-provider-keys
+        (yeah-splash--remember-provider-key "qwen" "qwen-key"))
+  (yeah-wizard-check--note
+   (equal (yeah-splash--provider-key "deepseek") "deepseek-key")
+   "provider-key: DeepSeek key was lost")
+  (yeah-wizard-check--note
+   (equal (yeah-splash--provider-key "qwen") "qwen-key")
+   "provider-key: Qwen key was lost")
+  (yeah-wizard-check--note
+   (equal (yeah-splash--provider-key "openai") "")
+   "provider-key: an unrelated provider inherited the active key")
+  (let ((yeah-mobile-home (make-temp-file "yeah-wizard-qwen" t)))
+    (yeah-splash--wizard-form 'qwen)
+    (yeah-wizard-check--note
+     (equal (yeah-splash--wizard-read :key) "qwen-key")
+     "provider-key: the Qwen form did not prefill its own key")))
+
+;; The key field is a boxed, padded stage, not two literal brackets.
+(let ((yeah-mobile-home (make-temp-file "yeah-wizard-field" t)))
+  (yeah-splash--wizard-form 'deepseek)
+  (with-current-buffer (get-buffer "*Yeah мастер*")
+    (let* ((fence (cdr (assq :key yeah-splash--wizard-fields)))
+           (text (buffer-substring-no-properties (car fence) (cdr fence))))
+      (yeah-wizard-check--note
+       (and fence (>= (length text) 12))
+       "key-field: the empty field is not a finger-sized target")
+      (yeah-wizard-check--note
+       (not (string-match-p "\\[\\]" text))
+       "key-field: the field still draws two brackets")
+      (yeah-wizard-check--note
+       (eq (get-text-property (car fence) 'face)
+           'yeah-splash--field-face)
+       "key-field: the field has no boxed face"))))
 
 (dolist (failure yeah-wizard-check--failures)
   (message "wizard-return: %s" failure))

@@ -37,6 +37,7 @@
 (declare-function yeah-mode-line--state "yeah-mode-line" (state &optional pending blink))
 (declare-function yeah-mode-line--state-face "yeah-mode-line" (state))
 (declare-function yeah-mode-line--usage "yeah-mode-line" (usage))
+(declare-function yeah-mobile-model-picker "yeah-touch" ())
 
 (defgroup yeah-look nil
   "The dressed mode line of Yeah Mobile."
@@ -60,6 +61,25 @@ order with plain spaces."
 
 (defconst yeah-look--font-family "Symbols Nerd Font Mono"
   "The family of the NerdFont Mono the APK carries in its fonts.")
+
+(defconst yeah-look--codicon-fallbacks
+  '(("nf-cod-thinking" . "nf-cod-lightbulb"))
+  "Codicon names absent from the bundled NFM mapped to shipped glyphs.
+The codicon table advances faster than the Symbols Nerd Font Mono
+that the APK carries; replacing a missing name at the provider
+boundary keeps the semantic face and avoids the hex box on the phone.")
+
+(defconst yeah-look--model-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map [mode-line mouse-1] 'yeah-mobile-model-picker)
+    (define-key map [mode-line mouse-3] 'yeah-mobile-model-picker)
+    ;; The Android port can deliver a mode-line tap as the raw touch
+    ;; events before the mouse translation.  A press is a no-op and the
+    ;; release opens the same picker, matching the touch-button road.
+    (define-key map [mode-line touchscreen-begin] #'ignore)
+    (define-key map [mode-line touchscreen-end] 'yeah-mobile-model-picker)
+    map)
+  "Keymap that opens the model picker from the model segment.")
 
 (defface yeah-look-stage
   '((((class color) (background light))
@@ -147,7 +167,12 @@ the faces of the stages it joins."
 (defun yeah-look--stage (text face &optional props)
   "Return TEXT as a filled stage with FACE and extra PROPS.
 PROPS is a property list carried beside the face."
-  (let ((string (propertize (concat " " text " ") 'face face)))
+  ;; Append the stage face instead of replacing the faces a nested
+  ;; segment brought with it.  The state icon in TEXT carries the
+  ;; bundled decoration family; overwriting its face turns it into the
+  ;; glyphless box on the phone.
+  (let ((string (concat " " text " ")))
+    (add-face-text-property 0 (length string) face t string)
     (when props
       (add-text-properties 0 (length string) props string))
     string))
@@ -245,13 +270,23 @@ the question catches the eye without a second timer."
     (list (yeah-look--stage text face (yeah-look--state-props state pending))
           (yeah-look--cap-right face))))
 
+(defun yeah-look--model-segment (model)
+  "Return MODEL as the pressable model segment of the mode line."
+  (when (and model (not (string-empty-p (format "%s" model))))
+    (propertize (format "%s" model)
+                'face 'yeah-look-stage
+                'keymap yeah-look--model-map
+                'mouse-face 'highlight
+                'help-echo (yeah-tr "Choose a model"))))
+
 (defun yeah-look--right-text (model usage)
   "Return the text of the right stage: MODEL and USAGE."
-  (let ((model (and model (not (string-empty-p (format "%s" model)))
-                    (format "%s" model))))
-    (if model
-        (concat model " · " usage)
-      usage)))
+  (let ((segment (yeah-look--model-segment model)))
+    (if segment
+        (concat segment
+                (propertize " · " 'face 'yeah-look-stage)
+                (propertize usage 'face 'yeah-look-stage))
+      (propertize usage 'face 'yeah-look-stage))))
 
 (defun yeah-look--compose (view &optional glyph elapsed grants blink)
   "Return the dressed mode-line format of a journal VIEW, or nil."
@@ -272,13 +307,28 @@ the question catches the eye without a second timer."
       ;; The narrow phone yields the model first, the live indicator
       ;; second; the state and the usage never yield.
       (when (> (+ left-width right-width) (- width 2))
-        (setq right-text usage
+        ;; Keep a compact, still-pressable model segment while the
+        ;; long model name yields its tail.
+        (setq right-text
+              (yeah-look--right-text
+               (and model
+                    (truncate-string-to-width
+                     (format "%s" model) 14 nil nil "…"))
+               usage)
               right (list (yeah-look--cap-left 'yeah-look-stage)
                           (yeah-look--stage right-text 'yeah-look-stage))
               right-width (yeah-look--width right)))
       (when (> (+ left-width right-width) (- width 2))
         (setq left (yeah-look--left state pending nil nil grants blink)
               left-width (yeah-look--width left)))
+      ;; If even the compact model cannot fit beside the usage, the
+      ;; model yields and the usage keeps its whole word: the model
+      ;; remains one tap away in the menu and the header strip.
+      (when (> (+ left-width right-width) (- width 2))
+        (setq right-text (yeah-look--right-text nil usage)
+              right (list (yeah-look--cap-left 'yeah-look-stage)
+                          (yeah-look--stage right-text 'yeah-look-stage))
+              right-width (yeah-look--width right)))
       ;; The last yield: the stage itself truncates.  The pulse never
       ;; overflows the screen it owes its width to.
       (when (> (+ left-width right-width) (- width 2))
@@ -302,14 +352,89 @@ back to it whole."
   (or (yeah-look--compose view glyph elapsed grants blink)
       (funcall orig view glyph elapsed grants blink width below)))
 
+(defun yeah-look--android-font-ready-p ()
+  "Return non-nil when Android carries the bundled decoration family.
+The port's `char-displayable-p' refuses private-use glyphs the family
+draws, so the mobile layer trusts the family by name when it is ready."
+  (and (yeah-faces--android-build-p)
+       (yeah-faces--android-font-ready-p)))
+
+(defun yeah-look--android-icon-char-p (char)
+  "Return non-nil when CHAR is a private-use glyph of the decoration font.
+The bundled family carries the Nerd Font private-use range, but not
+ordinary geometric markers such as U+25B8; those keep the kernel's
+own displayability answer and fall back to text when absent."
+  (and (characterp char)
+       (>= char #xe000)
+       (<= char #xf8ff)))
+
+(defun yeah-look--android-displayable-p (fallback char &optional display)
+  "Ask FALLBACK about CHAR, trusting the bundled family for PUA glyphs."
+  (or (and (yeah-look--android-font-ready-p)
+           (yeah-look--android-icon-char-p char))
+      (funcall fallback char display)))
+
+(defun yeah-look--android-icon (original &rest args)
+  "Call ORIGINAL with the bundled Android family trusted for icon glyphs.
+The kernel's icon gate still asks `char-displayable-p' after the
+family check; on the port that predicate answers nil for the Nerd Font
+glyphs, so bind it to t only for the duration of the icon call."
+  (if (yeah-look--android-font-ready-p)
+      (let ((displayable (symbol-function 'char-displayable-p)))
+        (cl-letf (((symbol-function 'char-displayable-p)
+                   (lambda (char &optional display)
+                     (yeah-look--android-displayable-p
+                      displayable char display))))
+          (apply original args)))
+    (apply original args)))
+
+(defun yeah-look--android-glyph (original glyph &optional fallback)
+  "Return GLYPH from ORIGINAL with the Android decoration face attached.
+The kernel's `yeah-faces-glyph' is used for display-property markers;
+the face must travel on the string or the marker loses the bundled
+font and the port draws a hex box.  FALLBACK keeps its plain face."
+  (if (yeah-look--android-font-ready-p)
+      (let* ((displayable (symbol-function 'char-displayable-p))
+             (result (cl-letf (((symbol-function 'char-displayable-p)
+                                (lambda (char &optional display)
+                                  (yeah-look--android-displayable-p
+                                   displayable char display))))
+                       (funcall original glyph fallback))))
+        (if (and (stringp result)
+                 (not (string-empty-p result))
+                 (equal result glyph)
+                 (yeah-look--android-icon-char-p (string-to-char result)))
+            (let ((copy (copy-sequence result)))
+              (add-face-text-property
+               0 (length copy)
+               (list :family yeah-faces--icon-font-family)
+               t copy)
+              copy)
+          result))
+    (funcall original glyph fallback)))
+
+(defun yeah-look--codicon-fallback (original name &rest args)
+  "Call ORIGINAL for NAME, using the bundled font's shipped fallback."
+  (apply original
+         (or (cdr (assoc name yeah-look--codicon-fallbacks))
+             name)
+         args))
+
 (defun yeah-look-enable ()
   "Dress the mode line of every journal of this Emacs."
   (yeah-look--register-font)
+  (advice-add 'nerd-icons-codicon :around
+              #'yeah-look--codicon-fallback)
+  (advice-add 'yeah-faces--icon :around #'yeah-look--android-icon)
+  (advice-add 'yeah-faces-glyph :around #'yeah-look--android-glyph)
   (advice-add 'yeah-mode-line-journal :around #'yeah-look--journal))
 
 (defun yeah-look-disable ()
   "Return the plain kernel pulse to every journal."
-  (advice-remove 'yeah-mode-line-journal #'yeah-look--journal))
+  (advice-remove 'nerd-icons-codicon #'yeah-look--codicon-fallback)
+  (advice-remove 'yeah-mode-line-journal #'yeah-look--journal)
+  (advice-remove 'yeah-faces-glyph #'yeah-look--android-glyph)
+  (advice-remove 'yeah-faces--icon #'yeah-look--android-icon))
 
 (provide 'yeah-look)
 ;;; yeah-look.el ends here

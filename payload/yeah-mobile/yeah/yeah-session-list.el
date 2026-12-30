@@ -70,12 +70,11 @@ A session's name is a line, not a whole prompt."
     (unfinished . "unfinished")
     (idle . "idle")
     (unknown . "unknown"))
-  "The printed label of every session state the list knows by name.
-The Status column is fourteen columns wide and the decoration icon
-rides two of them, so a label longer than twelve columns is a label
-the phone truncates (the complaint of 2026-12-28: `awaiting-approval'
-read as `awaitin…').  A label is a shortening, never a loss: the
-whole word of the state rides the `help-echo' of the cell, and a
+  "The fallback label of every session state the list knows by name.
+When the display carries the decoration family, the Status cell is
+the icon alone and the whole state rides its `help-echo'.  On a
+fontless display the label is printed; it is a shortening, never a
+loss: the whole state rides the `help-echo' of the cell, and a
 state this map does not name prints its whole symbol.  `done' and
 `stopped' are not ciphers: `yeah-faces--status-kinds' already reads
 `done' as a success state beside `completed', and `stopped' names
@@ -96,8 +95,9 @@ owns: the pulse map of `yeah-mode-line--state-icons' names the run
 states this list prints -- `awaiting-approval' among them -- and the
 registry map of `yeah-faces--status-kinds' names the rest.  The list
 copies no table and hard-codes no glyph (the request of 2026-12-28:
-an icon where the project offers one, beside the word, never
-instead of it); a state neither table names -- `unknown' among them
+an icon where the project offers one); since 2026-12-30 the icon is
+the whole status when the display draws it and the word is the
+fallback; a state neither table names -- `unknown' among them
 -- reads as text alone, and `yeah-faces-icon' answers nil until the
 policy, the fonts and the display all agree."
   (when-let* ((kind (or (cdr (assq state yeah-mode-line--state-icons))
@@ -123,23 +123,16 @@ policy, the fonts and the display all agree."
                    'help-echo (format "%s" (or (plist-get session :title)
                                                (plist-get session :id))))
                    (yeah-session-list--time (plist-get session :mtime))
-                   ;; The icon rides ahead of the word inside the
-                   ;; cell, the way it rides the sidebar line, and
-                   ;; keeps the face its provider gave it: a blanket
-                   ;; propertize of the cell would take the
-                   ;; decoration family off the glyph.  The column
-                   ;; prints the short label of
-                   ;; `yeah-session-list--short-status' and the whole
-                   ;; word of the state rides the cell's help-echo,
-                   ;; so a fourteen-column cell still answers what it
-                   ;; means (the complaint of 2026-12-28:
-                   ;; `awaitin…' stood for `awaiting-approval').
-                   (concat
-                    (when state-icon (concat state-icon " "))
-                    (propertize
-                     state-text
-                     'face state-face
-                     'help-echo state-echo))
+                   ;; The icon is the whole cell when the display can
+                   ;; draw it; the readable word is the fallback of a
+                   ;; fontless screen and the tooltip always carries
+                   ;; the full state.
+                   (if state-icon
+                       (propertize state-icon 'help-echo state-echo)
+                     (propertize
+                      state-text
+                      'face state-face
+                      'help-echo state-echo))
                   ;; The Model and Placement columns are narrower than
                   ;; the identifiers they can hold, so both carry the
                   ;; whole value in their help-echo: a clipped column
@@ -229,7 +222,11 @@ searched when the project holds no sessions yet."
     (save-excursion
       (goto-char (point-min))
       (yeah-touch--insert-button
-       (yeah-tr "  New session  ")
+       (concat "  " (yeah-actions-label
+                     'new-session
+                     (string-trim (yeah-tr "  New session  "))
+                     'yeah-actions-icon nil)
+               "  ")
        'face '(:inherit yeah-touch-button :height 1.2)
        'mouse-face 'highlight
        'action (lambda (_button) (yeah-session-list-new-session)))
@@ -249,10 +246,9 @@ searched when the project holds no sessions yet."
       (setq header-line-format
             (append base
                     (list "  "
-                          (yeah-touch--header-button
-                           (concat (or (yeah-touch--verb-icon 'refresh) "")
-                                   (yeah-tr "Refresh"))
-                           #'yeah-session-list-refresh)
+                          (yeah-touch--header-action-button
+                           'refresh (yeah-tr "Refresh")
+                           #'yeah-session-list-refresh nil t)
                           (yeah-touch--close-button
                            #'yeah-session-list-close nil 5)))))
     (when (null sessions)

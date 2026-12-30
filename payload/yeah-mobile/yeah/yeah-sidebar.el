@@ -328,8 +328,8 @@ this list prints -- `awaiting-approval' among them -- and the
 registry map of `yeah-faces--status-kinds' names the rest.  The
 sidebar copies no table and hard-codes no glyph: `yeah-faces-icon'
 is the one road, and the registry is the one point of adjustment
-(the request of 2026-12-28 -- an icon where the project offers one,
-beside the word, never instead of it).  A state neither table names
+(the request of 2026-12-30 -- the icon is the whole status when the
+display draws it; the word is the fontless fallback).  A state neither table names
 -- `unknown' among them -- reads as text alone.  The icon answers
 nil unless the policy, the fonts and the build all agree, so the
 batch session and the port without the Symbols font keep the plain
@@ -370,17 +370,21 @@ CURRENT-P marks the session the journal is reading."
          (title-face (if current-p 'bold 'yeah-faces-metadata))
          (state-face (yeah-sidebar--state-face status))
          (icon (yeah-sidebar--state-icon status state-face))
+         (state-echo
+          (concat
+           (format "state: %s" state)
+           (when (memq status '(running awaiting-approval))
+             " -- the journal ends mid-run; the run may be dead - open the session to see")))
+         (status-part
+          (if icon
+              ;; The icon is the whole glance when the display can draw
+              ;; it; the full state stays in its tooltip.
+              (propertize icon 'help-echo state-echo)
+            (propertize state 'face state-face 'help-echo state-echo)))
          (text
           (concat
            (propertize prefix 'face 'yeah-faces-dimmed)
-           ;; The icon rides the line before the word it decorates:
-           ;; the word is the fact, the glyph is the glance (the
-           ;; request of 2026-12-28).
-           (when icon (concat icon " "))
-           (propertize state 'face state-face
-                 'help-echo
-                 (when (memq status '(running awaiting-approval))
-                   "the journal ends mid-run; the run may be dead - open the session to see"))
+           status-part
            "  "
            (propertize title 'face title-face)
            "  "
@@ -405,6 +409,18 @@ Return the number of sessions listed."
         (erase-buffer)
         ;; The erase took the hover overlay with it; forget the corpse.
         (setq yeah-sidebar--hover nil)
+        ;; New session is always the first road, whether the list is
+        ;; empty or full.
+        (yeah-touch--insert-button
+         (concat "  " (yeah-actions-label
+                       'new-session
+                       (string-trim (yeah-tr "  New session  "))
+                       'yeah-actions-icon nil)
+                 "  ")
+         'face '(:inherit yeah-touch-button :height 1.2)
+         'mouse-face 'highlight
+         'action (lambda (_button) (yeah-sidebar-new-session)))
+        (insert "\n\n")
         (if (null sessions)
             (insert (propertize
                      (format "No Yeah sessions under %s/sessions\n"
@@ -413,14 +429,6 @@ Return the number of sessions listed."
           (dolist (session sessions)
             (insert (yeah-sidebar--line
                      session (equal (plist-get session :id) current)))))
-        (when (null sessions)
-          (insert "\n")
-          (yeah-touch--insert-button
-           (yeah-tr "  New session  ")
-           'face '(:inherit yeah-touch-button :height 1.2)
-           'mouse-face 'highlight
-           'action (lambda (_button) (yeah-sidebar-new-session)))
-          (insert "\n"))
         ;; The line the journal is reading carries its own ground:
         ;; the » glyph alone was noise in a column of glyphs (the
         ;; complaint of 2026-12-28).  An overlay, not a face property
@@ -452,10 +460,11 @@ swipe that began on the button must not run the button (the walk of
 2026-12-23).  The road is the one header button road of the touch
 layer, and the guarded drag answers a pen tap that slid (the walk
 of 2026-12-26)."
-  (propertize (concat " " label " ")
-              'face 'yeah-touch-button
-              'mouse-face 'highlight
-              'keymap (yeah-touch--close-keymap command)))
+  (let ((text (concat " " label " ")))
+    (add-face-text-property 0 (length text) 'yeah-touch-button t text)
+    (propertize text
+                'mouse-face 'highlight
+                'keymap (yeah-touch--close-keymap command))))
 
 (defun yeah-sidebar--buffer (&optional root)
   "Return the sidebar buffer for ROOT, creating it if needed."
@@ -580,7 +589,9 @@ profile question through the placement and opens the composer."
         (list (propertize "Yeah sessions" 'face 'mode-line-emphasis)
               "  "
               (yeah-sidebar--header-button
-               (concat (or (yeah-touch--verb-icon 'refresh) "") (yeah-tr "Refresh"))
+               (yeah-actions-label
+                'refresh (yeah-tr "Refresh")
+                'yeah-actions-icon t)
                #'yeah-sidebar-refresh)
               "  "
               (propertize "RET open · g · q"
