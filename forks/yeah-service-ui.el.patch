@@ -303,7 +303,7 @@
      view))
  
  (defun yeah-service-ui--update-journal ()
-@@ -319,37 +574,54 @@
+@@ -319,37 +574,69 @@
               (update (plist-get params :update))
               (kind (plist-get update :sessionUpdate))
               (content (plist-get update :content)))
@@ -340,6 +340,21 @@
 -                      :id (yeah-service-ui--next-id "assistant")
 -                      :payload text)))))
 +           (let ((text (yeah-service-ui--content-text content)))
++             (if (and (stringp yeah-service-ui--stream-text)
++                      (not (string-empty-p yeah-service-ui--stream-text))
++                      journal-id
++                      (null yeah-service-ui--stream-journal-id))
++                 ;; The replay of a message that streamed before record
++                 ;; ids reached the wire: the untagged stream commits as
++                 ;; the history it showed, and this chunk lands as its
++                 ;; canonical row -- one assistant message, reconciled
++                 ;; by the journal id, never a second copy.
++                 (progn
++                   (yeah-service-ui--flush-stream)
++                   (yeah-service-ui--append-record
++                    (list :type "assistant-message"
++                          :id (yeah-service-ui--next-id "assistant")
++                          :payload text)))
 +             (when (and (stringp yeah-service-ui--stream-text)
 +                        (not (string-empty-p yeah-service-ui--stream-text))
 +                        journal-id
@@ -361,7 +376,7 @@
 +                      (t (concat current text)))))
 +             (setq yeah-service-ui--stream-id
 +                   (or yeah-service-ui--stream-id
-+                       (yeah-service-ui--next-id "assistant")))))
++                       (yeah-service-ui--next-id "assistant"))))))
            ("permission_auto"
             (yeah-service-ui--append-record
              (list :type "permission-auto"
@@ -377,7 +392,7 @@
            ("usage"
             (yeah-service-ui--append-record
              (list :type "usage-summary"
-@@ -358,24 +630,24 @@
+@@ -358,24 +645,24 @@
                    :output (plist-get update :output)
                    :model (plist-get update :model))))
            ("tool_call"
@@ -419,7 +434,7 @@
            ((pred yeah-service-ui--queue-kind-p)
             (let ((record (yeah-service-ui--queue-record kind update params)))
               (when record
-@@ -390,7 +662,7 @@
+@@ -390,7 +677,7 @@
               (when model
                 (yeah-service-ui--append-record
                  (yeah-service-ui--record-model model)))))
@@ -428,7 +443,7 @@
          (yeah-service-ui--update-journal)))))
  
  ;;;; The requests of the core
-@@ -444,31 +716,69 @@
+@@ -444,31 +731,69 @@
      (_
       (funcall respond nil))))
  
@@ -514,7 +529,7 @@
  
  (defun yeah-service-ui--outcome-record (stop-reason)
    "Return the record of the outcome of a prompt that ended with STOP-REASON.
-@@ -511,6 +821,10 @@
+@@ -511,6 +836,10 @@
    (interactive)
    (unless (and yeah-service-ui--client yeah-service-ui--session-id)
      (user-error (yeah-tr "No service session in this buffer")))
@@ -525,7 +540,7 @@
    (yeah-client-notify yeah-service-ui--client "session/cancel"
                        (list :sessionId yeah-service-ui--session-id))
    (let ((payload
-@@ -535,6 +849,8 @@
+@@ -535,6 +864,8 @@
  CALLBACK, when given, receives the ACP result and error."
    (unless (and yeah-service-ui--client yeah-service-ui--session-id)
      (user-error (yeah-tr "No service session in this buffer")))
@@ -534,7 +549,7 @@
    (let ((buffer (current-buffer)))
      (yeah-client-request
       yeah-service-ui--client method params
-@@ -609,6 +925,7 @@
+@@ -609,6 +940,7 @@
  
  (defun yeah-service-ui--export ()
    "Export this service journal as an Org file and open it."
@@ -542,7 +557,7 @@
    (let* ((session (list :id (or yeah-service-ui--session-id "service")
                          :path "service"
                          :records yeah-service-ui--records))
-@@ -629,11 +946,73 @@
+@@ -629,11 +961,73 @@
    (interactive)
    (let ((name (or yeah-service-ui--name "default")))
      (when (and yeah-service-ui--client
@@ -616,7 +631,7 @@
  (defvar yeah-service-ui-mode-map
    (let ((map (make-sparse-keymap)))
      (define-key map (kbd "a") #'yeah-journal-ask-command)
-@@ -641,6 +1020,7 @@
+@@ -641,6 +1035,7 @@
      (define-key map (kbd "c") #'yeah-service-ui--cancel)
      (define-key map (kbd "r") #'yeah-service-ui-recover)
      (define-key map (kbd "w") #'yeah-service-ui-withdraw)
@@ -624,7 +639,7 @@
      (define-key map (kbd "Q") #'yeah-service-ui-stop)
      map)
    "Keymap of the Yeah service buffer.")
-@@ -653,6 +1033,7 @@
+@@ -653,6 +1048,7 @@
    (define-key yeah-service-ui-mode-map (kbd "c") #'yeah-service-ui--cancel)
    (define-key yeah-service-ui-mode-map (kbd "r") #'yeah-service-ui-recover)
    (define-key yeah-service-ui-mode-map (kbd "w") #'yeah-service-ui-withdraw)
@@ -632,7 +647,7 @@
    (define-key yeah-service-ui-mode-map (kbd "Q") #'yeah-service-ui-stop))
  
  ;;;; The mode and the command
-@@ -673,8 +1054,37 @@
+@@ -673,8 +1069,37 @@
                    (with-current-buffer (yeah-journal-buffer journal)
                      (yeah-service-ui--export))
                    (when (functionp callback) (funcall callback t)))
@@ -670,7 +685,7 @@
  ;;;###autoload
  (cl-defun yeah-service-open (&key name root rules init-file session-id data-home)
    "Start or connect to a Yeah service Emacs NAME and drive it from a buffer.
-@@ -691,15 +1101,37 @@
+@@ -691,15 +1116,37 @@
  Return the journal buffer of the service."
    (let* ((name (or name "default"))
           (root (or root
@@ -710,7 +725,7 @@
      (unless (and existing (process-live-p existing))
        ;; RULES may be a function: yeah-service-start calls it only when a
        ;; start is real -- a call that lands on a socket another process
-@@ -717,39 +1149,62 @@
+@@ -717,39 +1164,62 @@
         ;; that raised the service.
         t
         (if (functionp rules) rules (lambda () rules))))
@@ -799,7 +814,7 @@
        (when (and (null init-file) (not reused))
          (yeah-service-ui--append-record
           (yeah-service-ui--note-no-model)))
-@@ -757,11 +1212,12 @@
+@@ -757,11 +1227,12 @@
      ;; The editor is a client of Yeah: it announces the events that ACP
      ;; does not have, so that it sees the queue of the session.  A client
      ;; that announces nothing is served plain ACP.
@@ -817,7 +832,7 @@
      (let ((method (if session-id "session/load" "session/new"))
            (params (if session-id
                        (list :sessionId session-id :cwd root :mcpServers nil)
-@@ -784,8 +1240,16 @@
+@@ -784,8 +1255,16 @@
                 (when-let* ((model (yeah-service-ui--option-value
                                     (plist-get result :configOptions)
                                     yeah-acp-model-option-id)))

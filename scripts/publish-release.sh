@@ -79,8 +79,14 @@ printf '%s  %s\n' "$SHA" "$(basename "$APK")" > "$SHAFILE"
 # 16 KB zipalign and the apksigner live in android-15, and the
 # android-14 fallback carries neither the flag nor a java on PATH.
 BT="${YEAH_MOBILE_BUILD_TOOLS:-${SDK_BUILD_TOOLS:-$HOME/android-toolchain/android-15}}"
+# The `|| true` is not decoration: outside `nix develop` apksigner is
+# absent, grep answers 1 on the empty stream, and pipefail + set -e
+# killed the script after the readiness gate with no message at all
+# (measured twice on 2026-12-30, before the openssl fallback could
+# run).  The same early-exit race rides every `grep -m1` pipeline
+# here, so the substitution survives the miss and the fallback reads.
 CERT_FP=$("$BT/apksigner" verify --print-certs "$APK" 2>/dev/null \
-          | grep -m1 "SHA-256 digest" | sed 's/.*: //')
+          | grep -m1 "SHA-256 digest" | sed 's/.*: //' || true)
 # apksigner needs a java; outside `nix develop` there is none, and
 # the notes then read «unavailable» while the key is in the APK.
 # The v1 signature of a minSdk-22 build carries the certificate as
