@@ -54,6 +54,9 @@
 (defconst yeah-selftest-ui-report-source "ui"
   "Source marker of a report written by the interactive UI.")
 
+(defconst yeah-selftest-android-package "org.yeah.mobile"
+  "Android package whose app-specific external storage carries the UI report.")
+
 ;;;; The font diagnostic
 
 (defun yeah-selftest--font-report ()
@@ -111,6 +114,22 @@ one refused (the owner walk of 2026-12-29)."
   (expand-file-name yeah-selftest-ui-report-file
                     (yeah-selftest--data-home)))
 
+(defun yeah-selftest--external-report-path ()
+  "Return the ADB-readable mirror path on Android, or nil.
+The JSON report belongs in the app's private data home for the service;
+the Android app-specific external directory is a second, scoped copy
+that an operator can read with `adb shell cat' without making the
+package debuggable or exposing the file to other applications."
+  (when (and (fboundp 'yeah-faces--android-build-p)
+             (yeah-faces--android-build-p))
+    (let ((root (getenv "EXTERNAL_STORAGE")))
+      (when (and (stringp root) (not (string-empty-p root)))
+        (expand-file-name
+         (format "Android/data/%s/files/%s"
+                 yeah-selftest-android-package
+                 yeah-selftest-ui-report-file)
+         root)))))
+
 (defun yeah-selftest--json-bool (value)
   "Return VALUE as a JSON boolean or an error string."
   (cond ((eq value t) t)
@@ -165,6 +184,10 @@ one refused (the owner walk of 2026-12-29)."
      (cons 'source yeah-selftest-ui-report-source)
      (cons 'timestamp (format-time-string "%Y-%m-%dT%H:%M:%SZ" nil t))
      (cons 'report_path (yeah-selftest--ui-report-path))
+     (cons 'external_report_path
+           (if-let ((external (yeah-selftest--external-report-path)))
+               external
+             :null))
      (cons 'emacs_version (format "%s" emacs-version))
      (cons 'window_system (format "%s" (or (window-system) "none")))
      (cons 'display_graphic_p (yeah-selftest--json-bool (display-graphic-p)))
@@ -216,24 +239,30 @@ one refused (the owner walk of 2026-12-29)."
 (defun yeah-selftest-write-ui-diagnostics ()
   "Write the live UI's diagnostic report for the service/agent to read.
 The report is written atomically to `ui-diagnostics.json' under
-`yeah-data-home' and returned as its path.  This must run in the UI Emacs:
-the service is headless and its display/font state cannot answer for the
-phone's journal."
+`yeah-data-home' and, on Android, mirrored to the app-specific external
+directory for an ADB operator.  The primary path is returned.  This
+must run in the UI Emacs: the service is headless and its display/font
+state cannot answer for the phone's journal."
   (interactive)
   (require 'json)
   (let* ((path (yeah-selftest--ui-report-path))
-         (tmp (concat path ".tmp"))
-         (report (yeah-selftest--ui-diagnostics)))
-    (make-directory (file-name-directory path) t)
-    (let ((coding-system-for-write 'utf-8-unix))
-      (with-temp-file tmp
-        (set-buffer-multibyte nil)
-        (insert (json-serialize report
-                                :null-object :null
-                                :false-object :false))
-        (insert "\n")))
-    (ignore-errors (set-file-modes tmp #o600))
-    (rename-file tmp path t)
+         (external (yeah-selftest--external-report-path))
+         (report (yeah-selftest--ui-diagnostics))
+         (write (lambda (target)
+                  (let* ((tmp (concat target ".tmp"))
+                         (coding-system-for-write 'utf-8-unix))
+                    (make-directory (file-name-directory target) t)
+                    (with-temp-file tmp
+                      (set-buffer-multibyte nil)
+                      (insert (json-serialize report
+                                              :null-object :null
+                                              :false-object :false))
+                      (insert "\n"))
+                    (ignore-errors (set-file-modes tmp #o600))
+                    (rename-file tmp target t)))))
+    (funcall write path)
+    (when (and external (not (equal external path)))
+      (ignore-errors (funcall write external)))
     (message (yeah-tr "The UI report was saved: %s") path)
     path))
 

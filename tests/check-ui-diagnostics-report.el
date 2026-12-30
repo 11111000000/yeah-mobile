@@ -94,10 +94,13 @@
           (eq ran 'yeah-mobile-ui-report-command))))))
 
 (let* ((data-home (make-temp-file "yeah-ui-report-" t))
+       (external-root (make-temp-file "yeah-ui-report-external-" t))
        (font-file (expand-file-name "NFM.ttf" data-home))
        (written nil)
        (file nil)
+       (external-file nil)
        (parsed nil)
+       (external-parsed nil)
        (screen nil))
   (unwind-protect
       (progn
@@ -124,6 +127,9 @@
                   ((symbol-function 'yeah-look--locate-icon-font)
                    (lambda () font-file)))
           (let ((yeah-data-home data-home)
+                (process-environment
+                 (cons (concat "EXTERNAL_STORAGE=" external-root)
+                       process-environment))
                 (yeah-product-placement 'service)
                 (yeah-journal-bookkeeping 'dim)
                 (yeah-journal-default-view 'chat)
@@ -132,13 +138,25 @@
                 (yeah-look--icon-font-file font-file))
             (setq written (yeah-selftest-write-ui-diagnostics)
                   file (expand-file-name "ui-diagnostics.json" data-home)
+                  external-file
+                  (expand-file-name
+                   "Android/data/org.yeah.mobile/files/ui-diagnostics.json"
+                   external-root)
                   parsed (json-parse-string
                           (with-temp-buffer
                             (insert-file-contents file)
                             (buffer-string))
                           :object-type 'alist
                           :false-object :false
-                          :null-object :null))))
+                          :null-object :null)
+                  external-parsed
+                  (json-parse-string
+                   (with-temp-buffer
+                     (insert-file-contents external-file)
+                     (buffer-string))
+                   :object-type 'alist
+                   :false-object :false
+                   :null-object :null)))))
         (check-ui-report--note
          "the writer did not return the report path"
          (equal written file))
@@ -176,6 +194,13 @@
         (check-ui-report--note
          "the report path does not name the shared data home"
          (equal (alist-get 'report_path parsed) file))
+        (check-ui-report--note
+         "the report misses the ADB-readable external path"
+         (equal (alist-get 'external_report_path parsed) external-file))
+        (check-ui-report--note
+         "the external mirror was not written"
+         (and (file-regular-p external-file)
+              (equal (alist-get 'source external-parsed) "ui")))
         ;; Both menus carry the writer: the app menu and the journal menu.
         (check-ui-report--note
          "the global menu misses UI report routed to the writer"
@@ -204,7 +229,8 @@
       (kill-buffer "*Yeah меню*"))
     (when (get-buffer "*Yeah тесты*")
       (kill-buffer "*Yeah тесты*"))
-    (delete-directory data-home t))
+    (delete-directory data-home t)
+    (delete-directory external-root t))
   (dolist (failure check-ui-report--failures)
     (message "ui-report: %s" failure))
   (if check-ui-report--failures

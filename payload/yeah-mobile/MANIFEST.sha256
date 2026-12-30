@@ -142,7 +142,7 @@ be7e8a9140cffe6618da2180de6ad88a1e5281cc07e9fa7ec31118b244a0f59b  ./yeah/yeah-ru
 b2fe4fc88aa30ab82f2b22e7e0a883ed2921252a29deebeafcbbe71259c62d80  ./yeah/yeah-say.el
 8c32b10d9480d534eaf3847bf5a685c5dc3a427a0720c94136f2f708d65664e4  ./yeah/yeah-scheduler.el
 05748aa7076ec4377774ec38bb3a0ea1975b5c31373a778c70477e6dda5a3691  ./yeah/yeah-scroll.el
-8c05e4aea71d772c6c2658ca708fd255330d1872956a383ab1795555560997f8  ./yeah/yeah-selftest.el
+e05c83e5bdddd827cbf1da2e8aa7efc7f7d2d1d7dd704c21edb21d37ad0b8893  ./yeah/yeah-selftest.el
 9a5baec39792f59b42481a046c1658cce36b828ac26d0fde796ae9298aca6849  ./yeah/yeah-service-log.el
 fbd5dce6577f2c620385e640380599f0ca570f855aaca086104d4a31c1656e79  ./yeah/yeah-service-ui.el
 91d7c5adb171eb053d59cee2eb94bc5e477d807b9836a936922f79fa3669c245  ./yeah/yeah-service.el
