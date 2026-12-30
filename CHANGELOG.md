@@ -9,6 +9,22 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.83 — 2026-12-30
+
+- The kernel rides v0.23.0 (waves i311–i312): the agent's reads ignore
+  foreign file name handlers — a local package's handler (openwith) can
+  no longer launch an external viewer out of the model's own read path —
+  and prompts strip text properties at the composer, the queue boundary
+  and the serializer, so an Org-formatted prompt no longer inflates a
+  432-byte message past the queue limit.
+- A body button wraps as a whole instead of breaking mid-label: every
+  space inside a label is a no-break space that carries its own face and
+  help-echo (rebuilt character by character — `string-replace` drops the
+  properties at the replaced spaces), so the filled pill stays one
+  painted stage and `word-wrap` moves the button to the next line whole.
+- Installs as a regular update over v0.70+ — the key and the sessions
+  stay.
+
 ## v0.82 — 2026-12-30
 
 - A fling that reaches the beginning or end of the journal no longer

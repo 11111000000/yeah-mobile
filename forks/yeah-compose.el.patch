@@ -290,10 +290,11 @@
 +           ""))))))
   
  (defun yeah-compose-prompt ()
-   "Return the current prompt text."
+-  "Return the current prompt text without text properties."
++  "Return the current prompt text."
    (unless (derived-mode-p 'yeah-compose-mode)
 -    (user-error (yeah-tr "Not in a Yeah composer")))
--  (buffer-string))
+-  (buffer-substring-no-properties (point-min) (point-max)))
 +    (user-error "Not in a Yeah composer"))
 +  (yeah-compose--prompt-text))
  
@@ -337,7 +338,12 @@
        nil
      (kill-buffer (current-buffer))))
  
-@@ -350,6 +413,8 @@
+@@ -346,11 +409,12 @@
+ (define-derived-mode yeah-compose-mode text-mode "Yeah-Compose"
+   "Compose a prompt for a Yeah session."
+   (setq-local mode-line-format '(:eval (yeah-mode-line-plain "compose")))
+-  (setq-local yank-excluded-properties t)
+   (setq-local comment-start nil)
    (setq-local comment-end nil)
    (yeah-compose--ensure-frame)
    (visual-line-mode 1)
@@ -346,7 +352,7 @@
    (add-hook 'completion-at-point-functions
              #'yeah-compose--completion-at-point nil t)
    (set (make-local-variable 'buffer-read-only) nil)
-@@ -360,14 +425,15 @@
+@@ -361,14 +425,15 @@
    (yeah-faces-adopt))
  
  ;;;###autoload
@@ -364,7 +370,7 @@
    (unless (functionp target)
      (signal 'user-error (list "yeah-compose-open: TARGET must be a function")))
    (setq kind (or kind :ask))
-@@ -384,7 +450,11 @@
+@@ -385,7 +450,11 @@
                     (with-current-buffer existing
                       ;; The draft keeps its words and its context pills;
                       ;; only the target follows the journal that asked.
@@ -377,7 +383,7 @@
                       (yeah-compose--refresh-header)
                       existing))
                    ((buffer-live-p existing)
-@@ -395,10 +465,12 @@
+@@ -396,10 +465,12 @@
        (with-current-buffer buffer
          (yeah-compose-mode)
          (setq yeah-compose--target target
