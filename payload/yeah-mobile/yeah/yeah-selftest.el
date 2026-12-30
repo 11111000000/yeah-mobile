@@ -34,11 +34,25 @@
 (declare-function yeah-session-list-mode "yeah-session-list" ())
 (declare-function yeah-session-list--populate "yeah-session-list" (sessions))
 (declare-function yeah-look--state-props "yeah-look" (state pending))
+(declare-function yeah-look--locate-icon-font "yeah-look" ())
 (declare-function yeah-version-file "yeah-version" (path))
+
+(defvar yeah-data-home nil)
+(defvar yeah-product-placement nil)
+(defvar yeah-journal-bookkeeping nil)
+(defvar yeah-journal-default-view nil)
+(defvar yeah-product-refresh-interval nil)
+(defvar yeah-look--icon-font-file nil)
 
 (defgroup yeah-selftest nil
   "On-device feature probes of Yeah Mobile."
   :group 'yeah)
+
+(defconst yeah-selftest-ui-report-file "ui-diagnostics.json"
+  "File the live UI writes for the agent's display and icon diagnosis.")
+
+(defconst yeah-selftest-ui-report-source "ui"
+  "Source marker of a report written by the interactive UI.")
 
 ;;;; The font diagnostic
 
@@ -81,6 +95,143 @@ one refused (the owner walk of 2026-12-29)."
      (mapconcat (lambda (r) (format "%-26s %S\n" (car r) (cdr r))) rows "")
      "\nfont-family-list:\n"
      (format "%S\n" (font-family-list)))))
+
+(defun yeah-selftest--data-home ()
+  "Return the durable Yeah data directory visible to UI and service."
+  (or (and (boundp 'yeah-data-home)
+           (stringp yeah-data-home)
+           yeah-data-home)
+      (expand-file-name
+       "yeah/"
+       (or (getenv "XDG_DATA_HOME")
+           (expand-file-name ".local/share/" (getenv "HOME"))))))
+
+(defun yeah-selftest--ui-report-path ()
+  "Return the path of the live UI's diagnostic report."
+  (expand-file-name yeah-selftest-ui-report-file
+                    (yeah-selftest--data-home)))
+
+(defun yeah-selftest--json-bool (value)
+  "Return VALUE as a JSON boolean or an error string."
+  (cond ((eq value t) t)
+        ((null value) :false)
+        ((stringp value) value)
+        (t t)))
+
+(defun yeah-selftest--json-value (value)
+  "Return VALUE as a compact JSON value, using null for nil."
+  (cond ((null value) :null)
+        ((stringp value) (substring-no-properties value))
+        ((symbolp value) (format "%s" value))
+        (t value)))
+
+(defun yeah-selftest--safe (function &rest args)
+  "Call FUNCTION with ARGS and return an error string instead of signalling."
+  (condition-case err
+      (apply function args)
+    (error (format "ERROR: %s" (error-message-string err)))))
+
+(defun yeah-selftest--glyph (kind)
+  "Return the printed icon for KIND, or JSON null when none is drawn."
+  (let ((glyph (yeah-selftest--safe #'yeah-faces-icon kind
+                                    'yeah-faces-metadata)))
+    (if (stringp glyph)
+        (substring-no-properties glyph)
+      (if (null glyph) :null glyph))))
+
+(defun yeah-selftest--ui-diagnostics ()
+  "Return the live UI's display, font, icon and renderer state as a plist."
+  (require 'yeah-look nil t)
+  (let* ((families (condition-case nil
+                       (and (display-graphic-p) (font-family-list))
+                     (error nil)))
+         (family (if (boundp 'yeah-faces--icon-font-family)
+                     yeah-faces--icon-font-family
+                   "unbound"))
+         (located (yeah-selftest--safe #'yeah-look--locate-icon-font))
+         (font-file (and (stringp located)
+                         (file-name-absolute-p located)
+                         located))
+         (nerd (cl-remove-if-not
+                (lambda (f) (string-match-p "Nerd\\|Symbols\\|NFM" f))
+                families))
+         (icon-font-file (and (boundp 'yeah-look--icon-font-file)
+                              yeah-look--icon-font-file))
+         (icon-policy (if (boundp 'yeah-icons)
+                          (format "%s" yeah-icons)
+                        "unbound")))
+    (list
+     (cons 'schema_version 1)
+     (cons 'source yeah-selftest-ui-report-source)
+     (cons 'timestamp (format-time-string "%Y-%m-%dT%H:%M:%SZ" nil t))
+     (cons 'report_path (yeah-selftest--ui-report-path))
+     (cons 'emacs_version (format "%s" emacs-version))
+     (cons 'window_system (format "%s" (or (window-system) "none")))
+     (cons 'display_graphic_p (yeah-selftest--json-bool (display-graphic-p)))
+     (cons 'display_multi_font_p
+           (yeah-selftest--json-bool (display-multi-font-p)))
+     (cons 'android_build_p
+           (yeah-selftest--json-bool
+            (yeah-selftest--safe #'yeah-faces--android-build-p)))
+     (cons 'icon_policy icon-policy)
+     (cons 'icon_font_family (format "%s" family))
+     (cons 'font_family_count (length families))
+     (cons 'font_family_in_list (if (member family families) t :false))
+     (cons 'nerd_families (vconcat nerd))
+     (cons 'font_file (if font-file font-file :null))
+     (cons 'font_file_exists (if (and font-file (file-regular-p font-file))
+                                 t :false))
+     (cons 'font_file_registered
+           (yeah-selftest--json-value icon-font-file))
+     (cons 'font_ready_p
+           (yeah-selftest--json-bool
+            (yeah-selftest--safe #'yeah-faces--android-font-ready-p)))
+     (cons 'icon_running (yeah-selftest--glyph 'running))
+     (cons 'icon_success (yeah-selftest--glyph 'success))
+     (cons 'icon_grants (yeah-selftest--glyph 'grants))
+     (cons 'char_displayable_e0b4
+           (yeah-selftest--json-value
+            (yeah-selftest--safe #'char-displayable-p #xe0b4)))
+     (cons 'product_placement
+           (if (boundp 'yeah-product-placement)
+               (format "%s" yeah-product-placement)
+             "unbound"))
+     (cons 'journal_bookkeeping
+           (if (boundp 'yeah-journal-bookkeeping)
+               (format "%s" yeah-journal-bookkeeping)
+             "unbound"))
+     (cons 'journal_default_view
+           (if (boundp 'yeah-journal-default-view)
+               (format "%s" yeah-journal-default-view)
+             "unbound"))
+     (cons 'product_refresh_interval
+           (if (boundp 'yeah-product-refresh-interval)
+               yeah-product-refresh-interval
+             :null)))))
+
+(defun yeah-selftest-write-ui-diagnostics ()
+  "Write the live UI's diagnostic report for the service/agent to read.
+The report is written atomically to `ui-diagnostics.json' under
+`yeah-data-home' and returned as its path.  This must run in the UI Emacs:
+the service is headless and its display/font state cannot answer for the
+phone's journal."
+  (interactive)
+  (require 'json)
+  (let* ((path (yeah-selftest--ui-report-path))
+         (tmp (concat path ".tmp"))
+         (report (yeah-selftest--ui-diagnostics)))
+    (make-directory (file-name-directory path) t)
+    (let ((coding-system-for-write 'utf-8-unix))
+      (with-temp-file tmp
+        (set-buffer-multibyte nil)
+        (insert (json-serialize report
+                                :null-object :null
+                                :false-object :false))
+        (insert "\n")))
+    (ignore-errors (set-file-modes tmp #o600))
+    (rename-file tmp path t)
+    (message (yeah-tr "The UI report was saved: %s") path)
+    path))
 
 ;;;; The probes
 
@@ -336,6 +487,8 @@ screen.  REFRESH re-runs it; a cross returns to the origin."
                    (propertize title 'face 'mode-line-emphasis)
                    (yeah-touch--header-button (yeah-tr "Refresh") refresh)
                    (yeah-touch--header-button (yeah-tr "Copy") #'yeah-selftest-copy)
+                   (yeah-touch--header-button
+                    (yeah-tr "Save") #'yeah-selftest-write-ui-diagnostics)
                    (yeah-touch--close-button #'yeah-selftest-close nil 5)))
       (goto-char (point-min))))
   (yeah-layout-show buffer t)

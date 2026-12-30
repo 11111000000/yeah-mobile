@@ -54,6 +54,7 @@
 (declare-function yeah-journal-buffer "yeah-journal" (journal))
 (declare-function yeah-journal-view "yeah-journal" (journal))
 (declare-function yeah-compose--owner-buffer "yeah-compose" ())
+(declare-function yeah-selftest-write-ui-diagnostics "yeah-selftest" ())
 (declare-function yeah-product-project-root "yeah-product" ())
 (declare-function yeah-product-open "yeah-product"
                   (&optional project-root transport answerer budget nudges
@@ -857,8 +858,15 @@ walk of 2026-12-29 found the recursive menu's close buttons dead)."
                (list (cons (yeah-tr "Settings") 'yeah-settings-open)
                      (cons (yeah-tr "Messages") 'view-echo-area-messages)
                      (cons (yeah-tr "Diagnostics") 'yeah-doctor-ui-open)
+                     (cons (yeah-tr "UI report") 'yeah-mobile-ui-report-command)
                      (cons (yeah-tr "Backup") 'yeah-splash--backup-open))))
    nil))
+
+(defun yeah-mobile-ui-report-command ()
+  "Write the live UI's display and font diagnostics for the service."
+  (interactive)
+  (require 'yeah-selftest)
+  (call-interactively #'yeah-selftest-write-ui-diagnostics))
 
 (defun yeah-mobile-menu-command ()
   "Open the tappable menu of the current toolbar context.

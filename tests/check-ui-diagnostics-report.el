@@ -1,0 +1,165 @@
+;;; check-ui-diagnostics-report.el --- the live UI writes one compact report -*- lexical-binding: t; no-byte-compile: t -*-
+;;
+;; Copyright (C) 2026  Petr Kosov
+;;
+;; This file is part of Yeah.
+;;
+;; Yeah is free software; you can redistribute it and/or modify
+;; it under the terms of the Apache License, Version 2.0.
+
+;;; Commentary:
+;;
+;; The service is headless; the UI owns the display, the fonts and the
+;; icon gates.  The agent cannot evaluate in the UI through the disabled
+;; emacsclient bridge, so the UI must leave one compact JSON report where
+;; the service can read it.  The Save button of the self-test screen and
+;; the global menu command write `ui-diagnostics.json' under the shared
+;; Yeah data home.
+;;
+;; Checked here:
+;;
+;; 1. The live UI gates are serialized as one JSON object (source `ui',
+;;    display/font/icon fields and the report path).
+;; 2. The self-test screen carries a Save button bound to the writer.
+;; 3. The report is written atomically and can be read by the service.
+;;
+;; The control changes the source marker from `ui' to `service'; the
+;; verifier then fails by its own assertion.
+;;
+;; Exit codes: 0 -- the UI writes the report; 1 -- it does not.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'json)
+(require 'yeah-selftest)
+(require 'yeah-look)
+
+(defvar check-ui-report--failures nil
+  "Failures recorded by this check.")
+
+(defun check-ui-report--note (what ok)
+  "Record WHAT unless OK."
+  (unless ok
+    (setq check-ui-report--failures
+          (cons what check-ui-report--failures))))
+
+(defun check-ui-report--header-bound (format command)
+  "Return non-nil when header FORMAT carries a button bound to COMMAND."
+  (let* ((text (if (listp format)
+                   (apply #'concat
+                          (mapcar (lambda (part)
+                                    (if (stringp part) part ""))
+                                  format))
+                 format))
+         (found nil)
+         (index 0))
+    (while (< index (length text))
+      (let ((map (get-text-property index 'keymap text)))
+        (when (and map (keymapp map)
+                   (eq (lookup-key map [header-line mouse-1]) command))
+          (setq found t)))
+      (setq index (1+ index)))
+    found))
+
+(let* ((data-home (make-temp-file "yeah-ui-report-" t))
+       (font-file (expand-file-name "NFM.ttf" data-home))
+       (written nil)
+       (file nil)
+       (parsed nil)
+       (screen nil))
+  (unwind-protect
+      (progn
+        (with-temp-file font-file
+          (insert "font"))
+        (cl-letf (((symbol-function 'display-graphic-p)
+                   (lambda (&optional _) t))
+                  ((symbol-function 'display-multi-font-p)
+                   (lambda (&optional _) t))
+                  ((symbol-function 'window-system)
+                   (lambda (&optional _) 'android))
+                  ((symbol-function 'font-family-list)
+                   (lambda (&optional _)
+                     '("Symbols Nerd Font Mono" "Fira Code")))
+                  ((symbol-function 'yeah-faces--android-build-p)
+                   (lambda () t))
+                  ((symbol-function 'yeah-faces--android-font-ready-p)
+                   (lambda () t))
+                  ((symbol-function 'yeah-faces-icon)
+                   (lambda (kind &optional _face)
+                     (propertize (format "icon-%s" kind) 'face 'bold)))
+                  ((symbol-function 'char-displayable-p)
+                   (lambda (_char) 'unicode))
+                  ((symbol-function 'yeah-look--locate-icon-font)
+                   (lambda () font-file)))
+          (let ((yeah-data-home data-home)
+                (yeah-product-placement 'service)
+                (yeah-journal-bookkeeping 'dim)
+                (yeah-journal-default-view 'chat)
+                (yeah-product-refresh-interval 0.5)
+                (yeah-icons 'auto)
+                (yeah-look--icon-font-file font-file))
+            (setq written (yeah-selftest-write-ui-diagnostics)
+                  file (expand-file-name "ui-diagnostics.json" data-home)
+                  parsed (json-parse-string
+                          (with-temp-buffer
+                            (insert-file-contents file)
+                            (buffer-string))
+                          :object-type 'alist
+                          :false-object :false
+                          :null-object :null))))
+        (check-ui-report--note
+         "the writer did not return the report path"
+         (equal written file))
+        (check-ui-report--note
+         "the report is not marked as written by the UI"
+         (equal (alist-get 'source parsed) "ui"))
+        (check-ui-report--note
+         "display-graphic-p did not survive the report"
+         (eq (alist-get 'display_graphic_p parsed) t))
+        (check-ui-report--note
+         "display-multi-font-p did not survive the report"
+         (eq (alist-get 'display_multi_font_p parsed) t))
+        (check-ui-report--note
+         "the icon policy is missing"
+         (equal (alist-get 'icon_policy parsed) "auto"))
+        (check-ui-report--note
+         "the icon font family is missing"
+         (equal (alist-get 'icon_font_family parsed)
+                "Symbols Nerd Font Mono"))
+        (check-ui-report--note
+         "the family-in-list gate is false"
+         (eq (alist-get 'font_family_in_list parsed) t))
+        (check-ui-report--note
+         "the located font file is missing"
+         (equal (alist-get 'font_file parsed) font-file))
+        (check-ui-report--note
+         "the font-ready gate is false"
+         (eq (alist-get 'font_ready_p parsed) t))
+        (check-ui-report--note
+         "the running icon is missing"
+         (equal (alist-get 'icon_running parsed) "icon-running"))
+        (check-ui-report--note
+         "the success icon is missing"
+         (equal (alist-get 'icon_success parsed) "icon-success"))
+        (check-ui-report--note
+         "the report path does not name the shared data home"
+         (equal (alist-get 'report_path parsed) file))
+        ;; The self-test screen carries the Save button for the writer.
+        (setq screen (yeah-selftest-run))
+        (with-current-buffer screen
+          (check-ui-report--note
+           "the self-test header misses Save bound to the UI report"
+           (check-ui-report--header-bound
+            header-line-format
+            #'yeah-selftest-write-ui-diagnostics))))
+    (when (buffer-live-p screen)
+      (kill-buffer screen))
+    (delete-directory data-home t))
+  (dolist (failure check-ui-report--failures)
+    (message "ui-report: %s" failure))
+  (if check-ui-report--failures
+      (kill-emacs 1)
+    (kill-emacs 0)))
+
+;;; check-ui-diagnostics-report.el ends here

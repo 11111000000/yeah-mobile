@@ -1148,7 +1148,7 @@
     {
       "id": "the-header-buttons-answer-the-raw-touch",
       "text": "the header button keymap answers the raw Emacs 30/31 touchscreen events directly: header-line touchscreen-begin records the press, header-line touchscreen-end runs the button command only for the same touch id, on the same button command and within the click fuzz; a press, a drag, a cancelled touch or a foreign id runs nothing. The slider binds the real event names, so a tap no longer depends on the translated mouse event finding the header keymap, and the mouse road stays for a mouse",
-      "scope": [ "payload/yeah-mobile/yeah/", "tests/" ],
+      "scope": ["payload/yeah-mobile/yeah/", "tests/"],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -1318,7 +1318,7 @@
     {
       "id": "the-service-transport-reaches-the-child-from-the-phone",
       "text": "the phone's touch layer and the service-ui driver drive ask / steer / cancel and the approval question over the child's socket: the composer sends session/prompt, steering sends session/steer, cancel sends session/cancel; the child's session/request_permission reaches the UI prompter and the person's answer returns through respond; a busy or running service-ui journal reads as live to the toolbar and the header strip (Stop appears) and an idle one does not; the composer auto-opens for a service-ui journal",
-      "scope": ["payload/yeah-mobile/yeah/", "tests/"],
+      "scope": [ "payload/yeah-mobile/yeah/", "tests/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
       "risk": "medium",
@@ -1355,14 +1355,34 @@
       "archived": false,
       "risks": [],
       "requirements": [
-        {
-          "kind": "verifier",
-          "spec": "./scripts/check-free-ai-methods.sh"
-        }
+        { "kind": "verifier", "spec": "./scripts/check-free-ai-methods.sh" }
       ],
       "falsifier": "The existing wizard hides the bundled methods behind the static presets, asks a local or anonymous method for a key, writes a local key line, or fails to carry a keyed method's key into settings.el and the service child's accounts environment.",
       "register": "fact",
       "control": "sed -i 's/(presets (yeah-splash--wizard-all-presets))/(presets yeah-splash--wizard-presets)/' payload/yeah-mobile/yeah/yeah-splash.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-ui-writes-its-diagnostic-report",
+      "text": "the live UI writes one compact JSON diagnostic report to the shared data home: the self-test Save button and the global UI report command write source ui, display-graphic-p, display-multi-font-p, icon-policy, the font family/file/readiness gates, and icon samples, so the headless service can read the UI state without the disabled emacsclient bridge",
+      "scope": [ "payload/yeah-mobile/yeah/" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-ui-diagnostics-report.el"
+        }
+      ],
+      "falsifier": "the UI report is missing, names the wrong source, omits a display/font/icon gate, or the self-test screen has no Save button bound to the writer",
+      "register": "fact",
+      "control": "sed -i 's/(defconst yeah-selftest-ui-report-source \"ui\"/(defconst yeah-selftest-ui-report-source \"service\"/' payload/yeah-mobile/yeah/yeah-selftest.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
