@@ -1076,21 +1076,25 @@ new tail even when the buffer point sat elsewhere (wave i290)."
 The end is what the window displays, not where its point stands: the
 precision scroll of a finger carries the point to the window's first
 row while the last row of the transcript stays on the screen (the
-walk of 2026-12-31).  The read walks the rows the window displays
-from its start (`vertical-motion'), not the last redisplay's matrix:
-a pin that lands between two redraws must still be read on the text
-it holds now."
-   (and (window-live-p window)
-        (> (point-max) (point-min))
-       (with-selected-window window
-         (save-excursion
-           (goto-char (window-start window))
-           ;; The walk that reaches the window's bottom row and asks
-           ;; for one more has passed the end of the transcript: the
-           ;; end itself never stands below the last row a follow
-           ;; reads.
-           (< (vertical-motion (window-body-height window))
-              (window-body-height window))))))
+walk of 2026-12-31).  The follow is remembered, not inferred: the
+journal's own pin arms it on the window, and a drag toward the
+beginning disarms it through the read below.  A point the person or
+a jump parked on the end reads as the end too -- the road of the
+keyboard and of the hint."
+  (and (window-live-p window)
+       (> (point-max) (point-min))
+       (or (let ((following (window-parameter window 'yeah-journal-following))
+                 (pinned (window-parameter
+                          window 'yeah-journal-following-start)))
+             ;; A drag toward the beginning moved the start above the
+             ;; pin: the person is reading, and the follow is over
+             ;; until a pin or a jump arms it again.
+             (when (and following (numberp pinned)
+                        (< (window-start window) pinned))
+               (set-window-parameter window 'yeah-journal-following nil)
+               (setq following nil))
+             following)
+           (>= (window-point window) (1- (point-max))))))
 
 (defun yeah-journal--scroll-window-to-end (window)
   "Show the end of WINDOW's buffer on the window's last row.
@@ -1116,7 +1120,11 @@ is not touched (wave i290)."
               (goto-char (point-max))
               (vertical-motion (- (1- (window-text-height window))))
               (point)))
-       t))))
+       t)
+      ;; The window follows now: the state lives on the window.
+      (set-window-parameter window 'yeah-journal-following t)
+      (set-window-parameter window 'yeah-journal-following-start
+                            (window-start window)))))
 
 (defun yeah-journal--pin-following-windows (journal)
   "Put the end of JOURNAL on the last row of every window that reads it.
