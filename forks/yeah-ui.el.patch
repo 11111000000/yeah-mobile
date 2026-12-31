@@ -173,7 +173,18 @@
        ("activity"
         (yeah-ui--start-activity
          projection record index
-@@ -856,7 +927,12 @@
+@@ -838,9 +909,7 @@
+       ("finish"
+        (yeah-ui--simple-event projection record index :finish
+                               (list :summary (plist-get record :summary)
+-                                    :answer (plist-get record :answer)
+-                                    :text (or (plist-get record :answer)
+-                                              (plist-get record :summary)))
++                                    :text (plist-get record :summary))
+                               'completed)
+        (yeah-ui--abandon-approvals projection record
+                                    "the run finished without answering the question"))
+@@ -858,7 +927,12 @@
         ;; The auto record answers the request the async road already
         ;; wrote, so the question does not stay owed forever.
         (yeah-ui--auto-settle projection record)

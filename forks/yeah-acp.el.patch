@@ -1,6 +1,14 @@
 --- lib/yeah-acp.el
 +++ payload/yeah-mobile/yeah/yeah-acp.el
-@@ -1433,7 +1433,12 @@
+@@ -52,7 +52,6 @@
+ (require 'yeah-digest)
+ (require 'yeah-result)
+ (require 'yeah-session)
+-(require 'yeah-lease)
+ (require 'yeah-session-mcp)
+ (require 'yeah-text)
+ (require 'yeah-turn)
+@@ -1434,7 +1433,12 @@
            (list :sessionUpdate "permission_auto"
                  :action (plist-get fields :action)
                  :resource (plist-get fields :resource)
@@ -14,7 +22,7 @@
      ("usage-summary"
       ;; The cost of the run is part of the visible run: the status line
       ;; of the editor read "usage unknown" through a whole live session
-@@ -1751,6 +1756,12 @@
+@@ -1752,6 +1756,12 @@
                        (yeah-acp--content-chunk
                         "agent_thought_chunk" unseen)
                      nil)))))
@@ -27,7 +35,7 @@
        (if (and (equal type "request-started")
                 (> (or yeah-acp-wait-marker-delay 0) 0))
            ;; The request began and nothing else was said: the marker of
-@@ -1802,7 +1813,11 @@
+@@ -1803,7 +1813,11 @@
                         (yeah-session-project session)
                         queue-events)))
            (when update
@@ -39,4 +47,102 @@
 +             output)
              (setq count (1+ count))))))
      count))
+ 
+@@ -2152,43 +2166,22 @@
+                     (yeah-acp--session-state session-id t)))
+          (output (yeah-acp--output-for state))
+          (control (plist-get state :control))
+-         (prompt (yeah-acp--prompt-text (plist-get request :prompt)))
+-         (lease-key (yeah-lease-key (or (plist-get state :cwd)
+-                                        default-directory)
+-                                    prompt))
+-         (lease nil))
+-    (condition-case err
+-        (progn
+-          ;; One writer per task: the lease names the owner of this
+-          ;; prompt in this worktree.  A second launch of the same task
+-          ;; is refused with the owner named instead of writing the same
+-          ;; tree twice (the duplicate session of 2026-12-30).
+-          (setq lease (yeah-lease-acquire
+-                       lease-key
+-                       (list :pid (emacs-pid) :session session-id)))
+-          (yeah-control-submit
+-           control prompt (yeah-acp--frozen)
+-           (lambda (completion)
+-             (unwind-protect
+-                 (funcall
+-                  output
+-                  (json-serialize
+-                   (list :jsonrpc "2.0" :id id
+-                         :result
+-                         (append
+-                          (list :stopReason
+-                                (yeah-acp--completion-stop-reason completion))
+-                          (let ((usage (yeah-acp--usage-of-turn
+-                                        (plist-get state :session)
+-                                        (plist-get completion :turn))))
+-                            (when usage (list :usage usage)))))))
+-               (yeah-lease-release lease)))))
+-      (user-error
+-       (funcall output
+-                (json-serialize
+-                 (list :jsonrpc "2.0" :id id
+-                       :error (list :code -32000
+-                                    :message (error-message-string err))))))))
++         (prompt (yeah-acp--prompt-text (plist-get request :prompt))))
++    (yeah-control-submit
++     control prompt (yeah-acp--frozen)
++     (lambda (completion)
++       (funcall
++        output
++        (json-serialize
++         (list :jsonrpc "2.0" :id id
++               :result
++               (append
++                (list :stopReason
++                      (yeah-acp--completion-stop-reason completion))
++                (let ((usage (yeah-acp--usage-of-turn
++                              (plist-get state :session)
++                              (plist-get completion :turn))))
++                  (when usage (list :usage usage))))))))))
+   nil)
+ 
+ (defvar yeah-acp--last-session-closed nil
+@@ -2595,15 +2588,7 @@
+      (yeah-acp--error id -32601 (format "Method not found: %s" method)))))
+ 
+ (defun yeah-acp-handle-message (json-string)
+-  "Handle the JSON-STRING of one JSON-RPC message; return a response or nil.
+-Only a line that does not parse is a parse error (-32700), and by the
+-wire's contract it carries no id.  An error inside the dispatch of a
+-parsed request belongs to that request: the answer carries the
+-request's id (-32602 for a domain refusal, -32603 for the rest) and
+-names the failure, so a client can attach the answer and a reader can
+-see what broke.  The masked parse error of 2026-12-31 turned a
+-read-only data home into an unattachable \"Parse error\", the client
+-could not attach it, and the provider hung (wave i316)."
++  "Handle the JSON-STRING of one JSON-RPC message; return a response or nil."
+   (condition-case nil
+       (let* ((parsed (json-parse-string json-string :object-type 'plist
+                                         :array-type 'list))
+@@ -2613,17 +2598,12 @@
+         (if (null method)
+             (when (yeah-acp--route-response parsed)
+               nil)
+-          (condition-case dispatch-error
++          (condition-case err
+               (yeah-acp--dispatch method params id)
+             (user-error
+-             (yeah-acp--error id -32602 (error-message-string dispatch-error)))
+-            (error
+-             (message "yeah-acp: the dispatch of %s failed: %S"
+-                      method dispatch-error)
+-             (yeah-acp--error id -32603
+-                              (error-message-string dispatch-error))))))
++             (yeah-acp--error id -32602 (error-message-string err))))))
+     (error
+-     (yeah-acp--error :null -32700 "Parse error"))))
++     (yeah-acp--error nil -32700 "Parse error"))))
+ 
+ ;;;; Serving
  
