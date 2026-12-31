@@ -21,13 +21,34 @@
 (require 'yeah-secrets)
 (require 'yeah-touch)
 
+(declare-function yeah-journal--diffify "yeah-journal" (text))
 (declare-function yeah-journal-current-session "yeah-journal" ())
+(defvar yeah-journal--last-details-block)
 (declare-function yeah-product-session-root "yeah-product" (project-root))
 (declare-function yeah-control-session "yeah-control" (control))
 (declare-function yeah-session-records "yeah-session" (session))
 
+(defgroup yeah-journal-details nil
+  "The details of one journal block: the row in place, the page below."
+  :group 'yeah)
+
+(defcustom yeah-journal-details-inline-max-chars 2000
+  "Maximum characters of a result the unfolded row shows.
+A longer result keeps its head and its tail with a note between
+them; the record of the session keeps the whole, and the record
+page reads it whole."
+  :type 'integer
+  :group 'yeah-journal-details)
+
 (defvar-local yeah-journal-details--block nil
   "The compact journal block this details buffer describes.")
+
+(defvar yeah-journal-details--records-cache nil
+  "The records the unfolded rows already read, newest first.
+Every entry is ((PATH IDS) MTIME RECORDS): a live run rewrites the
+file, so an entry that carries another modification time reads
+again, and a row that renders again without a new record reads no
+file at all.")
 
 (defvar yeah-journal-details--id-separator
   ","
@@ -193,6 +214,139 @@ fallback before the file has flushed."
                               (format "%s" (plist-get b :timestamp))))))
         (yeah-journal-details--memory-records ids))))
 
+(defun yeah-journal-details--cached-records (block)
+  "Return the raw records of BLOCK, reading the durable journal once.
+A row that renders again without a new record reads no file at all:
+the unfold asks for the records, the render of a live tick does not."
+  (let* ((path (yeah-journal-details--session-path))
+         (ids (yeah-journal-details--ids block))
+         (mtime (and path (file-exists-p path)
+                     (file-attribute-modification-time
+                      (file-attributes path))))
+         (key (list path ids))
+         (hit (assoc key yeah-journal-details--records-cache #'equal)))
+    (if (and hit (equal (cadr hit) mtime))
+        (cddr hit)
+      (let ((records (yeah-journal-details--records block)))
+        (setq yeah-journal-details--records-cache
+              (seq-take
+               ;; The tail of the entry is the records themselves:
+               ;; the cache answers `(cddr hit)' as the record list.
+               (cons (append (list key mtime) records)
+                     (assoc-delete-all key
+                                       yeah-journal-details--records-cache
+                                       #'equal))
+               8))
+        records))))
+
+(defun yeah-journal-details--label (text)
+  "Return TEXT as the dimmed label of an unfolded line."
+  (propertize (format "%s" text) 'face 'yeah-faces-metadata))
+
+(defun yeah-journal-details--value (value)
+  "Return VALUE as the readable text of an unfolded argument.
+The text wears the face of output, the face the body of a call
+reads in, and a display that cannot carry it keeps the words."
+  (let ((text (format "%s" (if (consp value)
+                               (yeah-journal-details--pretty value)
+                             value))))
+    (propertize text 'face 'yeah-faces-output)))
+
+(defun yeah-journal-details--meta (text)
+  "Return TEXT as the dimmed measured line of an unfolded row."
+  (propertize (concat "· " (format "%s" text))
+              'face 'yeah-faces-metadata))
+
+(defun yeah-journal-details--body (result)
+  "Return the display body of RESULT within the inline bound.
+The body paints as the output of a call: the base face of output,
+the block behind it, and the colors of a diff where the record
+carries one."
+  (let* ((bound yeah-journal-details-inline-max-chars)
+         (text
+          (if (or (<= bound 0) (<= (length result) bound))
+              result
+            (let* ((head (max 1 (* 3 (/ bound 4))))
+                   (tail (max 0 (- bound head)))
+                   (elided (- (length result) head tail)))
+              (concat (substring result 0 head)
+                      (format "\n... %d characters elided here; the record page keeps the whole"
+                              elided)
+                      (and (> tail 0)
+                           (substring result (- (length result) tail))))))))
+    (setq text (yeah-journal--diffify text))
+    (add-face-text-property 0 (length text) 'yeah-faces-output t text)
+    (add-face-text-property 0 (length text) 'yeah-faces-block t text)
+    text))
+
+(defun yeah-journal-details-inline (block &optional prefix)
+  "Return the unfolded information of BLOCK as display text.
+The arguments read one per line, a value in the face of output; the
+measured exit and the size of the result follow, and the body of the
+result within `yeah-journal-details-inline-max-chars'.  The answer
+begins with a newline and indents itself by PREFIX.  Information,
+not the structure the raw page shows -- the walk of 2026-12-31."
+  (unless (listp block)
+    (user-error "No journal block to unfold"))
+  (let* ((prefix (or prefix "   "))
+         (records (yeah-journal-details--cached-records block))
+         (request (cl-find-if
+                   (lambda (record)
+                     (equal (plist-get record :type) "tool-request"))
+                   records))
+         (end (cl-find-if
+               (lambda (record)
+                 (equal (plist-get record :type) "tool-end"))
+               records))
+         (args (and request
+                    (or (plist-get request :named_args)
+                        (plist-get request :args))))
+         (result (and end (plist-get end :payload)))
+         (text ""))
+    (if (not records)
+        ;; The record has not reached the durable journal yet: the
+        ;; unfold says so instead of showing nothing at all.
+        (concat "\n"
+                (yeah-journal-details--meta
+                 "the record has not reached the journal file yet"))
+      (when (or args result (plist-get block :exit-code)
+                (plist-get block :result-chars))
+      (with-temp-buffer
+        (insert "\n")
+        (cond
+         ((and (listp args) (keywordp (car args)))
+          (cl-loop for (key value) on args by #'cddr
+                   do (insert (yeah-journal-details--label
+                               (concat (string-remove-prefix ":" (format "%s" key)) ":"))
+                              " "
+                              (yeah-journal-details--value value)
+                              "\n")))
+         (args
+          (insert (yeah-journal-details--label "arguments") " "
+                  (yeah-journal-details--value args) "\n")))
+        (let ((exit (and (plist-get block :exit-code)
+                         (format "exit %s" (plist-get block :exit-code))))
+              (size (and (plist-get block :result-chars)
+                         (format "output %s chars%s"
+                                 (plist-get block :result-chars)
+                                 (if (plist-get block :result-lines)
+                                     (format ", %s lines"
+                                             (plist-get block :result-lines))
+                                   "")))))
+          (when (or exit size)
+            (insert (yeah-journal-details--meta
+                     (string-join (delq nil (list exit size)) " · "))
+                    "\n")))
+        (when (and (stringp result) (not (string-empty-p result)))
+          (insert (yeah-journal-details--body result)))
+        (setq text (buffer-string)))
+      (when (string-empty-p (string-trim text))
+        (setq text
+              (concat "\n"
+                      (yeah-journal-details--meta
+                       "the record has not reached the journal file yet"))))
+      (propertize text 'line-prefix prefix 'wrap-prefix prefix)))))
+
 (defun yeah-journal-details--block-summary (block records)
   "Return a readable summary of BLOCK and RECORDS."
   (let* ((tool (or (plist-get block :summary)
@@ -266,12 +420,18 @@ fallback before the file has flushed."
             (truncate-string-to-width (format "%s" id) 32 nil nil "…"))))
 
 (defun yeah-journal-details-open (block)
-  "Open a read-only details buffer for BLOCK."
+  "Open a read-only details buffer for BLOCK in a window of its own.
+The page shows below the journal in a bottom side window: the journal
+keeps its window, its buffer and its place, and a page that a tap
+opened never replaces the screen it came from (the request of
+2026-12-31)."
   (unless (listp block)
     (user-error "No journal block to describe"))
-  (let* ((records (yeah-journal-details--records block))
+  (let* ((records (yeah-journal-details--cached-records block))
          (buffer (get-buffer-create
-                  (yeah-journal-details--buffer-name block))))
+                 (yeah-journal-details--buffer-name block)))
+         (origin (and (derived-mode-p 'yeah-journal-mode)
+                      (selected-window))))
     (with-current-buffer buffer
       (yeah-journal-details-mode)
       (setq-local yeah-journal-details--block block)
@@ -286,8 +446,28 @@ fallback before the file has flushed."
                      (yeah-touch--close-button #'quit-window nil 5))))
       (yeah-journal-details--render block records)
       (setq buffer-read-only t))
-    (switch-to-buffer buffer)
+    (display-buffer
+     buffer
+     '(display-buffer-in-side-window
+       (side . bottom) (slot . 1) (window-height . 0.45)))
+    ;; The page is a peek: the run goes on where the person reads it.
+    (when (window-live-p origin)
+      (select-window origin))
     buffer))
+
+(defun yeah-journal-details-open-at-point ()
+  "Open the raw record page of the journal row at point.
+The row the finger tapped keeps the point, so the header's record
+button answers for it; without a row at point the row the person
+unfolded last answers.  Nothing here replaces the journal: the page
+opens in a window of its own."
+  (interactive)
+  (let ((block (or (get-text-property (point) 'yeah-journal-block)
+                   (and (listp yeah-journal--last-details-block)
+                        yeah-journal--last-details-block))))
+    (unless (listp block)
+      (user-error "No journal block here"))
+    (yeah-journal-details-open block)))
 
 (provide 'yeah-journal-details)
 ;;; yeah-journal-details.el ends here

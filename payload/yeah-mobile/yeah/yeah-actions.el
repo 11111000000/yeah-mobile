@@ -57,7 +57,8 @@ turn the glyph into a separate tile instead of the button's stage.")
     (close . "nf-cod-close")
     (key . "nf-cod-key")
     (write . "nf-cod-edit")
-    (logs . "nf-cod-output"))
+    (logs . "nf-cod-output")
+    (record . "nf-cod-open_preview"))
   "Action id to codicon name.
 Every name is carried by Symbols Nerd Font Mono in the shipped APK.")
 

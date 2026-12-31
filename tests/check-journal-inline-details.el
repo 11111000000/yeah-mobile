@@ -1,0 +1,206 @@
+;;; check-journal-inline-details.el --- the tap unfolds in place -*- lexical-binding: t; no-byte-compile: t -*-
+;;
+;; Copyright (C) 2026  Petr Kosov
+;;
+;; This file is part of Yeah.
+
+;;; Commentary:
+
+;; The walk of 2026-12-31: a tap on a journal row opened a separate
+;; page that replaced the journal.  The tap now unfolds the row in
+;; place -- the arguments, the measured state and the body of the
+;; result formatted for reading, information and not the structure
+;; of the raw page -- and a second tap folds it back; the unfold
+;; survives the updates of a live run.  The raw page moved to the
+;; header's record button, and it opens in a window of its own below
+;; the journal, never instead of it.
+;;
+;;   emacs -Q --batch -L payload/yeah-mobile/yeah \
+;;     -L payload/yeah-mobile/nerd-icons -l tests/check-journal-inline-details.el
+;;
+;; Exit 0 -- the tap unfolds and the page stays in its own window;
+;; 1 -- a FAIL names what broke.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'json)
+(require 'nerd-icons)
+(require 'yeah-journal)
+(require 'yeah-ui)
+(require 'yeah-journal-details)
+(require 'yeah-touch)
+
+(defvar check-inline--failures nil)
+
+(defun check-inline--note (ok what)
+  (unless ok
+    (setq check-inline--failures (cons what check-inline--failures))
+    (message "FAIL %s" what)))
+
+(defun check-inline--fixture ()
+  "Write the durable records of one call into a temporary JSONL."
+  (let ((path (make-temp-file "yeah-inline-check-" nil ".jsonl")))
+    (with-temp-file path
+      (insert (json-encode
+               (list :type "tool-request" :id 1 :tool "bash"
+                     :args "(\"ls -la /data\")"
+                     :named_args (list :command "ls -la /data")
+                     :tool_call_id "call-1"))
+              "\n"
+              (json-encode
+               (list :type "tool-end" :id 2 :tool "bash" :ok t
+                     :payload "file1\nfile2\nfile3"
+                     :duration_ms 1200
+                     :tool_call_id "call-1"))
+              "\n"))
+    path))
+
+(defun check-inline--view (extra)
+  "Return a view of one bash call; EXTRA appends one more call."
+  (yeah-ui-view
+   (append
+    (list (list :type "tool-request" :id 10 :tool "bash"
+                :named_args (list :command "ls -la /data")
+                :tool_call_id "call-1")
+          (list :type "tool-end" :id 11 :tool "bash" :ok t
+                :payload "file1" :tool_call_id "call-1"))
+    (when extra
+      (list (list :type "tool-request" :id 12 :tool "grep"
+                  :args "(\"file1\")" :tool_call_id "call-2")
+            (list :type "tool-end" :id 13 :tool "grep" :ok t
+                  :payload "file1" :tool_call_id "call-2"))))))
+
+(defun check-inline--open ()
+  "Open a compact journal of one bash call and return the buffer."
+  (let* ((buffer (get-buffer-create "*Yeah check inline details*"))
+         (journal (yeah-journal--make :buffer buffer :driver nil)))
+    (with-current-buffer buffer
+      (yeah-journal-mode)
+      (let ((inhibit-read-only t))
+        (erase-buffer))
+      (setq yeah-journal--current journal)
+      (setq yeah-journal--view-level 'chat)
+      (yeah-journal-full-render journal (check-inline--view nil)))
+    buffer))
+
+(defun check-inline--row-block (buffer)
+  "Return the block plist of the bash row of BUFFER, after point."
+  (with-current-buffer buffer
+    (goto-char (point-min))
+    (and (search-forward "bash" nil t)
+         (get-text-property (point) 'yeah-journal-block))))
+
+(defun check-inline--buffer-text (buffer)
+  (with-current-buffer buffer
+    (buffer-substring-no-properties (point-min) (point-max))))
+
+(let* ((fixture (check-inline--fixture))
+       (journal-buffer nil)
+       (journal nil)
+       (real-session-path (symbol-function 'yeah-journal-details--session-path)))
+  (setq yeah-journal-details--records-cache nil)
+  (cl-letf (((symbol-function 'yeah-journal-details--session-path)
+             (lambda () fixture)))
+    (setq journal-buffer (check-inline--open))
+    ;; The person reads the journal: the tap runs where the journal is.
+    (switch-to-buffer journal-buffer)
+    (setq journal (with-current-buffer journal-buffer yeah-journal--current))
+    ;; The tap unfolds the row in place.
+    (let ((block (check-inline--row-block journal-buffer)))
+      (check-inline--note (listp block) "the compact row carries no block")
+      (when (listp block)
+        (with-current-buffer journal-buffer
+          (goto-char (point-min))
+          (search-forward "bash")
+          (setq block (get-text-property (point) 'yeah-journal-block)))
+        (with-current-buffer journal-buffer
+          (yeah-journal--toggle-details block))
+        (let ((text (check-inline--buffer-text journal-buffer)))
+          (check-inline--note
+           (and (string-match-p "command: ls -la /data" text)
+                (string-match-p "file1" text))
+           "the unfolded row does not carry the record's information")
+          (check-inline--note
+           (eq (window-buffer (selected-window)) journal-buffer)
+           "the unfold moved the screen to another buffer")
+          (check-inline--note
+           (with-current-buffer journal-buffer
+             (progn (goto-char (point-min))
+                    (search-forward "command:" nil t)
+                    (get-text-property (1- (point)) 'keymap)))
+           "the unfolded body does not answer the tap that folds it back")
+          ;; A second tap folds it back.
+          (with-current-buffer journal-buffer
+            (yeah-journal--toggle-details block))
+          (check-inline--note
+           (not (string-match-p "command:" (check-inline--buffer-text
+                                           journal-buffer)))
+           "the second tap did not fold the row back")
+          ;; The unfold survives the updates of a live run.
+          (with-current-buffer journal-buffer
+            (yeah-journal--toggle-details block))
+          (yeah-journal-update journal (check-inline--view t))
+          (yeah-journal--flush-pending journal)
+          (check-inline--note
+           (string-match-p "command: ls -la /data"
+                           (check-inline--buffer-text journal-buffer))
+           "the unfold did not survive the update of a live run")))
+      ;; The header's record button opens the raw page in its own
+      ;; window, and the journal keeps its screen.
+      (with-current-buffer journal-buffer
+        (goto-char (point-min))
+        (search-forward "bash"))
+      (let ((captured nil)
+            (buffer-before (window-buffer (selected-window))))
+        (cl-letf (((symbol-function 'display-buffer)
+                   (lambda (buffer alist)
+                     (push (cons buffer alist) captured)
+                     buffer)))
+          (yeah-journal-details-open-at-point))
+        (let ((entry (car captured)))
+          (check-inline--note entry "the record button opened no page")
+          (when entry
+            (check-inline--note
+             (buffer-live-p (car entry))
+             "the record page is not a live buffer")
+            (check-inline--note
+             (equal (cdr entry)
+                    '(display-buffer-in-side-window
+                      (side . bottom) (slot . 1) (window-height . 0.45)))
+             (format "the record page did not ask for a bottom side window: %S"
+                     (cdr entry))))
+          (check-inline--note
+           (eq (window-buffer (selected-window)) buffer-before)
+           "the record page replaced the journal on the screen")
+          (let ((page (and entry (buffer-live-p (car entry))
+                           (check-inline--buffer-text (car entry)))))
+            (check-inline--note
+             (and page (string-match-p "tool-request" page))
+             "the record page does not carry the raw records")))))
+    ;; The strip carries the record button.
+    (with-current-buffer journal-buffer
+      (let* ((strip (yeah-touch--header-strip))
+             (found nil))
+        (dotimes (i (length strip))
+          (let ((map (get-text-property i 'keymap strip)))
+            (when (and map
+                       (eq (lookup-key map [header-line mouse-1])
+                           #'yeah-journal-details-open-at-point))
+              (setq found t))))
+        (check-inline--note
+         found "the header strip carries no record button")))
+    (setq yeah-journal-details--records-cache nil)
+    (delete-file fixture))
+  (when (buffer-live-p journal-buffer)
+    (kill-buffer journal-buffer)))
+
+(if check-inline--failures
+    (progn
+      (dolist (failure (nreverse check-inline--failures))
+        (message "inline details FAIL: %s" failure))
+      (kill-emacs 1))
+  (message "inline details: the tap unfolds in place, the page has its own window")
+  (kill-emacs 0))
+
+;;; check-journal-inline-details.el ends here
