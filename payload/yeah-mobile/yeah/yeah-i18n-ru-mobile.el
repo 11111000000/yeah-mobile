@@ -142,6 +142,7 @@
     ("Progress notifications" . "Уведомления о ходе")
     ("Provider wizard\n\n" . "Мастер провайдера\n\n")
     ("Provider: %s\n\n" . "Провайдер: %s\n\n")
+    ("Record" . "Запись")
     ("Refresh" . "Обновить")
     ("Restart agent" . "Перезапустить агента")
     ("Run" . "Ход")

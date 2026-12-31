@@ -57,6 +57,7 @@
 
 (declare-function yeah-journal-cancel-command "yeah-journal" ())
 (declare-function yeah-journal-open-composer-command "yeah-journal" ())
+(declare-function yeah-journal-details-open-at-point "yeah-journal-details" ())
 (declare-function yeah-journal-buffer "yeah-journal" (journal))
 (declare-function yeah-journal-view "yeah-journal" (journal))
 (declare-function yeah-compose--owner-buffer "yeah-compose" ())
@@ -1756,6 +1757,12 @@ composer -- override the default and are never seen here."
                    (when (yeah-touch--context-live-p)
                      (list 'stop (yeah-tr "Stop")
                            #'yeah-journal-cancel-command))
+                   ;; The raw record page of the row the finger tapped:
+                   ;; the page opens in a window of its own and the
+                   ;; journal keeps the screen (the request of
+                   ;; 2026-12-31).
+                   (list 'record (yeah-tr "Record")
+                         #'yeah-journal-details-open-at-point)
                    (list 'menu (yeah-tr "Menu")
                          #'yeah-touch--journal-menu-open)))))
             (concat
@@ -1977,6 +1984,9 @@ nothing on the screen named it."
     (yeah-touch--safe
      "logs"
      (lambda () (require 'yeah-logs nil t)))
+    (yeah-touch--safe
+     "journal-details"
+     (lambda () (require 'yeah-journal-details nil t)))
     ;; 3. decorations, each guarded separately
     (yeah-touch--safe
      "mode-line"

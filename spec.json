@@ -1652,6 +1652,121 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-activity-heading-wears-one-icon",
+      "text": "on the Android build the heading of an activity wears exactly one semantic glyph: the outline stars draw the kind's icon through the outline road, and a label whose outline already carries a glyph draws text alone -- the walk of 2026-12-31 saw the pulse twice on the phone; a display without the decoration font keeps the readable words, and off Android the kernel marker and the label read as before",
+      "scope": [ "payload/yeah-mobile/yeah" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/nerd-icons -l tests/check-journal-heading-icons.el"
+        }
+      ],
+      "falsifier": "the check passes a heading whose label draws a second glyph beside the outline icon, a heading that lost the outline icon without keeping the label readable, or an off-Android display that lost the presentation marker",
+      "register": "fact",
+      "control": "sed -i \"s/(and (yeah-journal--heading-icon-p kind level face) 'never)/nil/\" payload/yeah-mobile/yeah/yeah-journal.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-journal-row-reads-apart",
+      "text": "the compact tool row reads apart: the outline icon wears the dimmed metadata face, the tool's name wears the tool-name face, and the arguments the summary carries after the name wear the output face, with the whole summary in the row's help echo -- the walk of 2026-12-31 read the row as one painted strip; a summary that carries no arguments keeps the name alone, and the state and the measured duration keep the faces they had",
+      "scope": [ "payload/yeah-mobile/yeah" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/nerd-icons -l tests/check-journal-row-faces.el"
+        }
+      ],
+      "falsifier": "the check passes a row whose name and arguments wear one face, a row whose outline icon wears the tool face, or a bare summary that lost the tool face",
+      "register": "fact",
+      "control": "sed -i \"s/'yeah-faces-output/'yeah-faces-tool-name/\" payload/yeah-mobile/yeah/yeah-journal.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-journal-tap-unfolds-its-row",
+      "text": "a tap on a journal row unfolds the row in place -- the record's arguments one per line with a command in the pitch of code, the measured exit and the size of the result, and the body of the result within the display bound, information and not the structure of the raw page -- and a second tap folds it back; the unfold survives the updates of a live run and the unfolded body answers the tap that folds it; the raw record page moved to the header's record button and opens in a bottom side window without replacing the journal, answering for the row the finger tapped or, without one, the row unfolded last (the walk of 2026-12-31)",
+      "scope": [ "payload/yeah-mobile/yeah" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/nerd-icons -l tests/check-journal-inline-details.el"
+        }
+      ],
+      "falsifier": "the check passes a tap that opens a page instead of unfolding, an unfold that does not carry the record's information, a second tap that does not fold, an unfold that a live update loses, a page that replaces the journal on the screen, or a strip that carries no record button",
+      "register": "fact",
+      "control": "sed -i \"s/(puthash id block yeah-journal--details-open-set)/(puthash id block (make-hash-table :test 'equal))/\" payload/yeah-mobile/yeah/yeah-journal.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-journal-spins-at-the-transcript-end",
+      "text": "while the run is alive the live indicator also rides the row the journal writes to: an overlay at the end of the transcript carries the frame and the elapsed time, moves to the new end with every application, turns with the tick, and is gone when the run stops -- the mode line keeps its own pulse; the request of 2026-12-31 asked the pulse where the journal writes, at the bottom of the window a following window pins it to",
+      "scope": [ "payload/yeah-mobile/yeah" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -l tests/check-journal-spinner-row.el"
+        }
+      ],
+      "falsifier": "the check passes a live run whose transcript carries no overlay row, a row that stands away from the end, a tick that does not turn the row, an append that leaves the row behind, or a stopped run that left its row",
+      "register": "fact",
+      "control": "sed -i \"s/(yeah-journal--spinner-row-sync)/(ignore)/\" payload/yeah-mobile/yeah/yeah-journal.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
+    },
+    {
+      "id": "the-journal-follows-the-end-it-shows",
+      "text": "the follow of a live run is decided by what the window shows -- a window whose display reaches the end of the transcript follows the new output onto its last row, whether its point stood at the tail or was parked on the first row by the precision scroll of a finger -- and the pin counts the rows as they display, wraps included, by the display engine itself, so a wrapped transcript fills the window to the last row instead of standing centered with the bottom half blank; a window scrolled into the transcript keeps the row it reads; and the journal's own redisplay never centers the reading place (the local scroll-conservatively answers a point that left the window with the least scroll). The walk of 2026-12-31; the check runs on a text terminal because a batch run computes no redisplay",
+      "scope": [ "payload/yeah-mobile/yeah" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "timeout 60 TERM=vt200 script -qec \"stty rows 30 cols 80; emacs -nw -Q -L payload/yeah-mobile/yeah -l tests/check-journal-follows-the-end.el\" /dev/null"
+        }
+      ],
+      "falsifier": "the check passes a follow decided by the window point, a pin that counts logical lines and lands the end off the last row, a window scrolled into the transcript that output steals, or a short journal whose pin pushed a blank above its beginning",
+      "register": "fact",
+      "control": "sed -i \"s/(yeah-journal--window-at-end window)/nil/g\" payload/yeah-mobile/yeah/yeah-journal.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }
