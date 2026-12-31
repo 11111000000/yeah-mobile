@@ -100,13 +100,14 @@
       (setq journal (with-current-buffer buffer yeah-journal--current)
             window (get-buffer-window buffer))
       (check-follow--log "opened")
-      ;; The finger scrolled to the end and the precision scroll left
-      ;; the point on the first row of the window: the view shows the
-      ;; end.
+      ;; The finger scrolled to the end -- the journal's own pin is
+      ;; the road a scroll to the end takes -- and the precision
+      ;; scroll left the point on the first row of the window: the
+      ;; view shows the end.
       (goto-char (point-max))
       (check-follow--log "goto end")
-      (recenter -1)
-      (check-follow--log "recentered")
+      (yeah-journal--scroll-window-to-end window)
+      (check-follow--log "pinned")
       (goto-char (window-start window))
       (check-follow--log "point to top")
       (check-follow--note

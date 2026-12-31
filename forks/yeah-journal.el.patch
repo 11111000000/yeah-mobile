@@ -693,7 +693,7 @@
  
  (defun yeah-journal--save-window-state (buffer)
    "Return a saved point/window state for BUFFER.
-@@ -692,33 +1067,77 @@
+@@ -692,33 +1067,85 @@
            :tail (1- (point-max))
            :windows
            (mapcar (lambda (window)
@@ -707,21 +707,25 @@
 +The end is what the window displays, not where its point stands: the
 +precision scroll of a finger carries the point to the window's first
 +row while the last row of the transcript stays on the screen (the
-+walk of 2026-12-31).  The read walks the rows the window displays
-+from its start (`vertical-motion'), not the last redisplay's matrix:
-+a pin that lands between two redraws must still be read on the text
-+it holds now."
-+   (and (window-live-p window)
-+        (> (point-max) (point-min))
-+       (with-selected-window window
-+         (save-excursion
-+           (goto-char (window-start window))
-+           ;; The walk that reaches the window's bottom row and asks
-+           ;; for one more has passed the end of the transcript: the
-+           ;; end itself never stands below the last row a follow
-+           ;; reads.
-+           (< (vertical-motion (window-body-height window))
-+              (window-body-height window))))))
++walk of 2026-12-31).  The follow is remembered, not inferred: the
++journal's own pin arms it on the window, and a drag toward the
++beginning disarms it through the read below.  A point the person or
++a jump parked on the end reads as the end too -- the road of the
++keyboard and of the hint."
++  (and (window-live-p window)
++       (> (point-max) (point-min))
++       (or (let ((following (window-parameter window 'yeah-journal-following))
++                 (pinned (window-parameter
++                          window 'yeah-journal-following-start)))
++             ;; A drag toward the beginning moved the start above the
++             ;; pin: the person is reading, and the follow is over
++             ;; until a pin or a jump arms it again.
++             (when (and following (numberp pinned)
++                        (< (window-start window) pinned))
++               (set-window-parameter window 'yeah-journal-following nil)
++               (setq following nil))
++             following)
++           (>= (window-point window) (1- (point-max))))))
 +
  (defun yeah-journal--scroll-window-to-end (window)
 -  "Show the end of WINDOW's buffer and place its point there.
@@ -759,7 +763,11 @@
 +              (goto-char (point-max))
 +              (vertical-motion (- (1- (window-text-height window))))
 +              (point)))
-+       t))))
++       t)
++      ;; The window follows now: the state lives on the window.
++      (set-window-parameter window 'yeah-journal-following t)
++      (set-window-parameter window 'yeah-journal-following-start
++                            (window-start window)))))
 +
 +(defun yeah-journal--pin-following-windows (journal)
 +  "Put the end of JOURNAL on the last row of every window that reads it.
@@ -789,7 +797,7 @@
    (when state
      (with-current-buffer buffer
        (let ((tail (plist-get state :tail)))
-@@ -728,10 +1147,15 @@
+@@ -728,10 +1155,15 @@
          (dolist (entry (plist-get state :windows))
            (let ((window (car entry)))
              (when (window-live-p window)
@@ -809,7 +817,7 @@
  
  (defun yeah-journal--fold-machinery (start end)
    "Fold the machinery entries between START and END.
-@@ -824,6 +1248,11 @@
+@@ -824,6 +1256,11 @@
                  (yeah-journal--buttonize-links start (point)))
                (when fold
                  (yeah-journal--fold-machinery start (point)))
@@ -821,7 +829,7 @@
                (set-marker start-marker start)
                (set-marker end-marker (point)))
            (goto-char (point-max))
-@@ -878,16 +1307,26 @@
+@@ -878,16 +1315,26 @@
  report of 2026-12-22 04:41)."
    (if (not (buffer-live-p (yeah-journal-buffer journal)))
        journal
@@ -852,7 +860,7 @@
                      ;; A block whose source and place are unchanged already
                      ;; stands rendered in the buffer: skip the render whole.
                      ;; The prose typography of a message is the expensive part
-@@ -899,7 +1338,8 @@
+@@ -899,7 +1346,8 @@
                      ;; test is cheap and never guesses by hash.
                      (unless (and entry cached
                                   (= (car cached) index)
@@ -862,7 +870,7 @@
                        (let* (;; The chat view types the prose of a message;
                               ;; the journal view is the audit and types
                               ;; nothing.
-@@ -911,6 +1351,7 @@
+@@ -911,6 +1359,7 @@
                                             view-chat
                                             (eq kind :assistant)))
                               (fold (and view-chat
@@ -870,7 +878,7 @@
                                          (memq kind '(:tool :approval :activity
                                                       :reasoning :nudge
                                                       :compaction :pruning
-@@ -927,7 +1368,8 @@
+@@ -927,7 +1376,8 @@
                            (unless entry
                              (yeah-journal--append-block
                               journal id text fontify fold buttonize)))
@@ -880,7 +888,7 @@
        (cl-loop for block in blocks
                 for index from 0
                 do (apply-block block index)))
-@@ -937,8 +1379,13 @@
+@@ -937,8 +1387,13 @@
              '(:eval (yeah-journal--header
                       (yeah-journal-view (yeah-journal--current))
                       (yeah-journal--header-width))))
@@ -894,7 +902,7 @@
      journal)))
  
  (defun yeah-journal--flush-pending (journal)
-@@ -997,8 +1444,41 @@
+@@ -997,8 +1452,41 @@
              (yeah-journal--spinner-stop journal)
           (setq yeah-journal--spinner-frame
                  (1+ yeah-journal--spinner-frame))
@@ -936,7 +944,7 @@
  (defun yeah-journal--below-count ()
    "Return the lines of the transcript below the reading place.
  The reading place is the point of the journal, the place the follow
-@@ -1071,6 +1551,7 @@
+@@ -1071,6 +1559,7 @@
          (setq timer yeah-journal--spinner-timer
                yeah-journal--spinner-timer nil
                yeah-journal--spinner-start nil)
@@ -944,7 +952,7 @@
          (force-mode-line-update)))
      (when (timerp timer)
        (cancel-timer timer))))
-@@ -1096,6 +1577,7 @@
+@@ -1096,6 +1585,7 @@
                (run-at-time 1 1 #'yeah-journal--spinner-tick journal)))
         (yeah-journal--spinner-timer
          (yeah-journal--spinner-stop journal))))
@@ -952,7 +960,7 @@
      journal)))
  
  (defun yeah-journal-full-render (journal &optional view)
-@@ -1185,7 +1667,7 @@
+@@ -1185,7 +1675,7 @@
      (yeah-compose-open
       (lambda (text context)
         (yeah-journal-submit journal text context))
@@ -961,7 +969,7 @@
  
  (defun yeah-journal-steer-command ()
    "Compose steering for the current journal.
-@@ -1198,13 +1680,19 @@
+@@ -1198,13 +1688,19 @@
      (yeah-compose-open
       (lambda (text context)
         (yeah-journal-submit-steering journal text context))
@@ -986,7 +994,7 @@
    (interactive)
    (if (yeah-layout-hide-composer)
        nil
-@@ -1259,7 +1747,10 @@
+@@ -1259,7 +1755,10 @@
      (with-current-buffer buffer
        (yeah-journal-mode)
        (setq yeah-journal--current journal)
@@ -998,7 +1006,7 @@
        (setq buffer-read-only nil))
      (when view
        (setf (yeah-journal-view journal) view)
-@@ -1344,7 +1835,111 @@
+@@ -1344,7 +1843,111 @@
  (defun yeah-journal-refresh ()
    "Render the current journal again from its view."
    (interactive)
@@ -1111,7 +1119,7 @@
  
  (defun yeah-journal-bury ()
    "Bury the current journal buffer."
-@@ -1471,7 +2066,7 @@
+@@ -1471,7 +2074,7 @@
    "Transient menu for a Yeah journal."
    [["Session"]
     ("Ask" yeah-journal-ask-command :transient t)
@@ -1120,7 +1128,7 @@
     ("Steer" yeah-journal-steer-command :transient t)
     ("Cancel" yeah-journal-cancel-command :transient t)]
    [["View"]
-@@ -1488,7 +2083,7 @@
+@@ -1488,7 +2091,7 @@
  (defvar yeah-journal-mode-map
    (let ((map (make-sparse-keymap)))
      (define-key map (kbd "a") #'yeah-journal-ask-command)
@@ -1129,7 +1137,7 @@
      (define-key map (kbd "s") #'yeah-journal-steer-command)
      (define-key map (kbd "c") #'yeah-journal-cancel-command)
      (define-key map (kbd "d") #'yeah-journal-diff)
-@@ -1510,7 +2105,7 @@
+@@ -1510,7 +2113,7 @@
    "Menu for the Yeah journal."
    '("Yeah"
      ["Ask" yeah-journal-ask-command]
@@ -1138,7 +1146,7 @@
      ["Steer" yeah-journal-steer-command]
      ["Cancel" yeah-journal-cancel-command]
      "-"
-@@ -1545,6 +2140,13 @@
+@@ -1545,6 +2148,13 @@
    "A read-only journal of one Yeah session."
    (require 'yeah-mode-line)
    (setq-local mode-line-format '(:eval (yeah-journal--mode-line)))
