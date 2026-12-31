@@ -9,6 +9,24 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.85 — 2026-12-31
+
+- The kernel rides v0.24.0 (waves i313–i326): the unattended driver
+  holds the whole chain instead of dying after the first turn; the
+  output-budget checkpoint writes the handoff file at 65 percent, so a
+  run hands over a state file instead of dying mid-sentence;
+  journal-query answers with a compact timeline and an anchor cursor;
+  grep names the files it skipped; write returns the version it wrote;
+  and the Paseo provider stopped timing out on the phone — the service
+  no longer builds its data home under a read-only store and the wire
+  names its failures instead of a masked parse error.
+- A tap on a journal row unfolds the record in place; the record page
+  has its own window, the typing pulse rides the last row, and the
+  follow reads the window it has — the follow is remembered on the
+  window.
+- The payload carries no compiled elc and the manifest paths match the
+  sync road, so a rebuild cannot ship stale compiled artifacts.
+
 ## v0.84 — 2026-12-30
 
 - A session replay no longer duplicates the answer that was streaming
