@@ -34,6 +34,7 @@
 (require 'yeah-mode-line)
 (require 'yeah-sessions)
 (require 'yeah-touch)
+(require 'yeah-layout)
 
 (declare-function yeah-product-open "yeah-product")
 (declare-function yeah-product--choose-profile "yeah-product" ())
@@ -515,11 +516,18 @@ never on a timer.  Return the sidebar buffer."
       (setq mode-line-format
             (yeah-mode-line-count "sessions" count))
       (unless (window-live-p (yeah-sidebar--window))
-        (display-buffer
-         buffer
-         `(display-buffer-in-side-window
-           (side . left) (slot . 0)
-           (window-width . ,yeah-sidebar-window-width))))
+        (if (yeah-layout-side-window-fits-p yeah-sidebar-window-width)
+            (display-buffer
+             buffer
+             `(display-buffer-in-side-window
+               (side . left) (slot . 0)
+               (window-width . ,yeah-sidebar-window-width)))
+          ;; a narrow frame: the list takes the page's screen, and the
+          ;; close brings the journal back
+          (let ((window (yeah-layout--main-window)))
+            (set-window-parameter window 'yeah-sidebar-return
+                                  (window-buffer window))
+            (set-window-buffer window buffer))))
       (yeah-sidebar--hover-arm)
       (current-buffer))))
 
@@ -533,8 +541,16 @@ and on `g' -- never on a timer."
   (interactive)
   (let ((window (yeah-sidebar--window)))
     (if (window-live-p window)
-        (when (yeah-touch--window-closable-p window)
-          (delete-window window))
+        (if (window-parameter window 'yeah-sidebar-return)
+            ;; the page road: the list took the screen, the close
+            ;; brings the journal back
+            (progn
+              (set-window-buffer window
+                                 (window-parameter window
+                                                   'yeah-sidebar-return))
+              (set-window-parameter window 'yeah-sidebar-return nil))
+          (when (yeah-touch--window-closable-p window)
+            (delete-window window)))
       (yeah-sidebar-show root))))
 
 (defun yeah-sidebar-note-current (root id)
