@@ -9,6 +9,19 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.86 — 2027-01-01
+
+- The UI report names the frame's geometry: the columns and the lines
+  of the root window, the frame's pixels, and one row per live window
+  (buffer, side, slot, columns, lines).  Run it twice — with the
+  keyboard closed and with it open — and the two reports name both
+  states; the thresholds of the compact layout are set from these
+  numbers (stage 0 of the windows plan).
+- The kernel rides the parent main at ac2be1c (waves i329–i330): the
+  compact layout ships dormant until the phone turns it on, the
+  approval list retargets a sheet window by the sheet's own road, and
+  the journal gate is green on the pinned 31.1 again.
+
 ## v0.85 — 2026-12-31
 
 - The kernel rides v0.24.0 (waves i313–i326): the unattended driver
