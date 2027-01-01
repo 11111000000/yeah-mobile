@@ -500,6 +500,12 @@ idempotent, an open never closes what the person left open.  The
 sidebar lists the sessions of the project, marks the one the journal
 is reading and opens one on RET.  It refreshes here and on `g' --
 never on a timer.  Return the sidebar buffer."
+  ;; The mark of the current session: the follower reads the journal
+  ;; on the selected window and notes it before the render, so the
+  ;; list opens already marked (the complaint of the owner,
+  ;; 2027-01-01: the mark appeared only after a journal focus).
+  (when (fboundp 'yeah-sidebar--note-journal-current)
+    (yeah-sidebar--note-journal-current))
   (let* ((raw (or root
                   (bound-and-true-p yeah-product--root)
                   (when (fboundp 'project-current)
