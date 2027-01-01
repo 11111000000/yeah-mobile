@@ -11,6 +11,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## v0.89 — 2027-01-01
 
+- The sessions sidebar reads the header and the tail of each journal
+  instead of every record, so the list opens fast; a session file
+  with a torn last record no longer breaks the list or errors on
+  open (waves i336, i339).
 - The phone turns the compact layout on: the model picker, the app
   menu, the journal menu and the record page open as the one sheet of
   the frame — as wide as the screen, above the input field, never a
