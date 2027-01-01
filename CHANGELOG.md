@@ -9,6 +9,13 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.90 — 2027-01-01
+
+- The unfolded details of a tool call scroll with the finger again:
+  their arguments and result are reading text, not one screen-sized
+  button.  The compact row still opens them, and a small Close control
+  folds them back.
+
 ## v0.89 — 2027-01-01
 
 - The sessions sidebar reads the header and the tail of each journal
