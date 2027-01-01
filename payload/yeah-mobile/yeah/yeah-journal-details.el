@@ -10,6 +10,13 @@
 ;; transient read-only buffer and reads the full raw records from the
 ;; durable JSONL journal by id.  The journal file remains the source of
 ;; truth; the main UI never keeps every tool result in its live buffer.
+;;
+;; The unfold of a row reads in the order the person needs (the word
+;; of 2027-01-01): the tool and, for a bash call, the command first
+;; -- the heading above can scroll off, so the words that name the
+;; call ride with the body -- then the service keys in human words
+;; (the wait limit, the working directory, the idle reset), the
+;; measured exit and size, and the output last.
 
 ;;; Code:
 
@@ -243,6 +250,17 @@ the unfold asks for the records, the render of a live tick does not."
   "Return TEXT as the dimmed label of an unfolded line."
   (propertize (format "%s" text) 'face 'yeah-faces-metadata))
 
+(defun yeah-journal-details--arg-label (key)
+  "Return the human words of an argument KEY.
+The service keys of a call speak in the person's words -- the
+wait limit, the working directory, the idle reset -- and every
+other key keeps its raw name (the word of 2027-01-01)."
+  (let ((name (string-remove-prefix ":" (format "%s" key))))
+    (cond ((string-equal name "timeout") "wait limit")
+          ((string-equal name "directory") "working directory")
+          ((string-equal name "idle") "idle reset")
+          (t name))))
+
 (defun yeah-journal-details--value (value)
   "Return VALUE as the readable text of an unfolded argument.
 The text wears the face of output, the face the body of a call
@@ -281,11 +299,16 @@ carries one."
 
 (defun yeah-journal-details-inline (block &optional prefix)
   "Return the unfolded information of BLOCK as display text.
-The arguments read one per line, a value in the face of output; the
-measured exit and the size of the result follow, and the body of the
-result within `yeah-journal-details-inline-max-chars'.  The answer
-begins with a newline and indents itself by PREFIX.  Information,
-not the structure the raw page shows -- the walk of 2026-12-31."
+The tool name and, for a bash call, the command read first -- the
+heading above can scroll off, so the words that name the call
+ride with the body -- then the arguments one per line, a value in
+the face of output and the service keys in human words (the wait
+limit, the working directory, the idle reset); the measured exit
+and the size of the result follow, and the body of the result
+within `yeah-journal-details-inline-max-chars' comes last.  The
+answer begins with a newline and indents itself by PREFIX.
+Information, not the structure the raw page shows -- the walk of
+2026-12-31; the order is the owner's word of 2027-01-01."
   (unless (listp block)
     (user-error "No journal block to unfold"))
   (let* ((prefix (or prefix "   "))
@@ -302,6 +325,8 @@ not the structure the raw page shows -- the walk of 2026-12-31."
                     (or (plist-get request :named_args)
                         (plist-get request :args))))
          (result (and end (plist-get end :payload)))
+         (tool (plist-get request :tool))
+         (command (and (listp args) (plist-get args :command)))
          (text ""))
     (if (not records)
         ;; The record has not reached the durable journal yet: the
@@ -313,11 +338,20 @@ not the structure the raw page shows -- the walk of 2026-12-31."
                 (plist-get block :result-chars))
       (with-temp-buffer
         (insert "\n")
+        ;; The tool and the command first: the person must know what
+        ;; ran before any argument or byte of output reads.
+        (when tool
+          (insert (yeah-journal-details--label "tool:") " "
+                  (yeah-journal-details--value tool) "\n"))
+        (when command
+          (insert (yeah-journal-details--label "command:") " "
+                  (yeah-journal-details--value command) "\n"))
         (cond
          ((and (listp args) (keywordp (car args)))
           (cl-loop for (key value) on args by #'cddr
+                   unless (and command (eq key :command))
                    do (insert (yeah-journal-details--label
-                               (concat (string-remove-prefix ":" (format "%s" key)) ":"))
+                               (concat (yeah-journal-details--arg-label key) ":"))
                               " "
                               (yeah-journal-details--value value)
                               "\n")))

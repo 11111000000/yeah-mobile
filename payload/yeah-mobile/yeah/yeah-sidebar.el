@@ -400,7 +400,10 @@ CURRENT-P marks the session the journal is reading."
 Return the number of sessions listed."
   (let* ((root (buffer-local-value 'yeah-sidebar--root buffer))
          (current (buffer-local-value 'yeah-sidebar--current buffer))
-         (sessions (sort (yeah-sessions-index root)
+         ;; The light index: the list renders the head and the tail of
+         ;; every journal, never the journals whole -- a refresh costs
+         ;; the same few kilobytes whatever the sessions weigh.
+         (sessions (sort (yeah-sessions-index-light root)
                          (lambda (a b)
                            (not (time-less-p
                                  (plist-get a :mtime)

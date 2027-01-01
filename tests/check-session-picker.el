@@ -8,8 +8,14 @@
 ;;
 ;; The toolbar Agent button opens the sessions of every project, newest
 ;; first, followed by a New session road and a Restart road for the
-;; current session.  The list reads durable JSONL headers, not a second
-;; in-memory catalog.
+;; current session.  The list reads the cheap light index of the
+;; durable JSONL journals, not a second in-memory catalog, and every
+;; row names the directory its journal file actually lives in.  The
+;; open of a pick is proved into that directory -- the recomputed hash
+;; of a candidate root -- and refuses instead of growing an empty twin
+;; when no root can be proved or the journal is gone.  The check of
+;; the current session is by id and by the file on screen, so twins
+;; of one id mark only the row the screen reads.
 
 ;;; Code:
 
@@ -44,8 +50,14 @@
             (check-session-picker--note
              (and (= (length found) 1)
                   (equal (plist-get (car found) :id) "session-1")
-                  (equal (plist-get (car found) :project-root)
-                         "/tmp/example-project"))
+                  ;; The root is where the journal file lives, the
+                  ;; parent of its sessions/ directory -- never the
+                  ;; cwd the header names.
+                  (equal (plist-get (car found) :project-root) project)
+                  (equal (plist-get (car found) :file) file)
+                  ;; The header cwd survives only as the display hint.
+                  (equal (plist-get (car found) :project-name)
+                         "example-project"))
              "the picker did not read the durable session header"))
           (let (captured)
             (let ((journal (generate-new-buffer " *picker-journal*")))
@@ -70,6 +82,90 @@
                              (cdr (assoc "Other" groups))))
                "the Agent picker missed the sessions or the New session road")))))
     (delete-directory home t)))
+
+;; The pick opens the session where its journal actually lives: the
+;; project root handed to the opener is proved by recomputing the
+;; hash of a candidate root, and a journal whose project cannot be
+;; proved refuses instead of growing an empty twin.
+(let* ((home (make-temp-file "yeah-open-" t))
+       (cwd (file-name-as-directory (make-temp-file "yeah-open-cwd-" t)))
+       (canonical (file-name-as-directory (file-truename cwd)))
+       (hash (secure-hash 'sha256 (encode-coding-string canonical 'utf-8)))
+       (dir (expand-file-name (format "projects/%s" hash) home))
+       (file (expand-file-name "carried-session.jsonl"
+                               (expand-file-name "sessions" dir)))
+       (captured nil))
+  (unwind-protect
+      (progn
+        (make-directory (file-name-directory file) t)
+        (with-temp-file file
+          (insert (json-serialize
+                   (list :type "header" :id 0 :session_id "carried-session"
+                         :cwd canonical))
+                  "\n"))
+        (let ((yeah-data-home home))
+          (cl-letf (((symbol-function 'yeah-product-open)
+                     (lambda (&rest args)
+                       (setq captured args)
+                       (get-buffer-create " *open-capture*")))
+                    ((symbol-function 'yeah-product-project-root)
+                     (lambda () "/nonexistent/project")))
+            ;; The cwd the header carries hashes to the directory the
+            ;; journal lives in: the open goes exactly there.
+            (yeah-mobile--open-session
+             (list :id "carried-session" :cwd canonical
+                   :project-root dir :profile "build"))
+            (check-session-picker--note
+             (and captured
+                  (equal (nth 0 captured) (directory-file-name canonical))
+                  (equal (nth 7 captured) "carried-session"))
+             "the pick did not open the session in its own project")
+            ;; A journal whose header names a project the hash cannot
+            ;; prove refuses: the opener is never handed a root that
+            ;; would grow a twin.
+            (setq captured nil)
+            (let ((refused nil))
+              (condition-case err
+                  (yeah-mobile--open-session
+                   (list :id "carried-session" :cwd "/tmp/example-project"
+                         :project-root (expand-file-name
+                                        "projects/test-project" home)
+                         :profile "build"))
+                (error (setq refused err)))
+              (check-session-picker--note
+               (and refused (null captured))
+               (format "a pick whose project cannot be proved opened instead of refusing: %S"
+                       refused)))
+            ;; A journal that is gone refuses too: the tap never
+            ;; recreates what the trash took.
+            (setq captured nil)
+            (let ((refused nil))
+              (condition-case err
+                  (yeah-mobile--open-session
+                   (list :id "carried-session" :cwd canonical
+                         :project-root (expand-file-name "projects/nowhere"
+                                                         home)))
+                (error (setq refused err)))
+              (check-session-picker--note
+               (and refused (null captured))
+               (format "a pick of a deleted journal opened instead of refusing: %S"
+                       refused))))))
+    (delete-directory home t)
+    (delete-directory cwd t)))
+
+;; The check of the picker marks the twin the screen reads, not
+;; every row that shares its id.
+(let ((twin-a (list :id "twin" :title "A" :file "/tmp/a/sessions/twin.jsonl"))
+      (twin-b (list :id "twin" :title "B" :file "/tmp/b/sessions/twin.jsonl")))
+  (check-session-picker--note
+   (and (string-prefix-p "✓ " (yeah-mobile--session-label
+                               twin-a "twin" (plist-get twin-a :file)))
+        (not (string-prefix-p "✓ " (yeah-mobile--session-label
+                                    twin-b "twin" (plist-get twin-a :file))))
+        ;; No file to name the screen by: the id alone still checks.
+        (string-prefix-p "✓ " (yeah-mobile--session-label twin-b "twin"))
+        (not (string-prefix-p "✓ " (yeah-mobile--session-label twin-a "other"))))
+   "the picker did not mark the session the screen reads"))
 
 ;; Restart dispatches to the placement that owns the buffer, never to
 ;; the wrong controller.

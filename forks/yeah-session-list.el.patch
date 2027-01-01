@@ -223,7 +223,7 @@
      (when (null sessions)
        (goto-char (point-max))
        (insert (propertize
-@@ -152,15 +258,63 @@
+@@ -152,15 +258,66 @@
                         (file-truename yeah-session-list--root))
                 'face 'yeah-faces-metadata)))))
  
@@ -264,8 +264,11 @@
 +  ;; and the verb of the list refreshes the list, not the room.
 +  (when-let* ((buffer (get-buffer "*Yeah Sessions*")))
 +    (with-current-buffer buffer
++      ;; The light index: the refresh reads the head and the tail of
++      ;; every journal, never the journals whole (the cheap read the
++      ;; picker already pays).
 +      (yeah-session-list--populate
-+       (yeah-sessions-index yeah-session-list--root)))))
++       (yeah-sessions-index-light yeah-session-list--root)))))
 +
 +(defun yeah-session-list-close ()
 +  "Return from the session list to the screen that opened it.
@@ -291,15 +294,16 @@
  
  ;;;###autoload
  (defun yeah-session-list-open (root &optional on-open)
-@@ -170,7 +324,12 @@
+@@ -170,7 +327,14 @@
    (unless (stringp root)
      (signal 'user-error (list "yeah-session-list-open: ROOT must be a string")))
    (let* ((buffer (get-buffer-create "*Yeah Sessions*"))
--         (sessions (yeah-sessions-index-light root)))
 +         (origin (unless (equal (buffer-name (current-buffer))
 +                                "*Yeah Sessions*")
 +                   (current-buffer)))
-+         (sessions (yeah-sessions-index root)))
++         ;; The light index: the open reads the head and the tail of
++         ;; every journal, never the journals whole.
+          (sessions (yeah-sessions-index-light root)))
 +    (when origin
 +      (setq yeah-session-list--origin origin))
      (with-current-buffer buffer
