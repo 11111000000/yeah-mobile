@@ -291,8 +291,11 @@ kept."
   ;; and the verb of the list refreshes the list, not the room.
   (when-let* ((buffer (get-buffer "*Yeah Sessions*")))
     (with-current-buffer buffer
+      ;; The light index: the refresh reads the head and the tail of
+      ;; every journal, never the journals whole (the cheap read the
+      ;; picker already pays).
       (yeah-session-list--populate
-       (yeah-sessions-index yeah-session-list--root)))))
+       (yeah-sessions-index-light yeah-session-list--root)))))
 
 (defun yeah-session-list-close ()
   "Return from the session list to the screen that opened it.
@@ -327,7 +330,9 @@ ON-OPEN is called with the id of a selected session."
          (origin (unless (equal (buffer-name (current-buffer))
                                 "*Yeah Sessions*")
                    (current-buffer)))
-         (sessions (yeah-sessions-index root)))
+         ;; The light index: the open reads the head and the tail of
+         ;; every journal, never the journals whole.
+         (sessions (yeah-sessions-index-light root)))
     (when origin
       (setq yeah-session-list--origin origin))
     (with-current-buffer buffer

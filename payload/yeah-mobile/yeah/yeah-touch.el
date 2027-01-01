@@ -58,6 +58,10 @@
 
 (declare-function yeah-journal-cancel-command "yeah-journal" ())
 (declare-function yeah-journal-open-composer-command "yeah-journal" ())
+;; The picker marks the current session by its journal file, and the
+;; details road is the one that already knows where that file lives;
+;; the picker borrows it instead of deriving the path a second time.
+(declare-function yeah-journal-details--session-path "yeah-journal-details" ())
 (declare-function yeah-journal-details-open-at-point "yeah-journal-details" ())
 (declare-function yeah-journal-buffer "yeah-journal" (journal))
 (declare-function yeah-journal-view "yeah-journal" (journal))
@@ -230,29 +234,69 @@ activation that runs again replaces the advice with itself."
      (or (getenv "XDG_DATA_HOME")
          (expand-file-name ".local/share/" (getenv "HOME"))))))
 
-(defun yeah-mobile--session-project-root (project-dir id)
-  "Return the project root named by session ID under PROJECT-DIR."
-  (when (and (stringp id) (not (string-empty-p id)))
-    (let ((file (expand-file-name
-                 (concat id ".jsonl")
-                 (expand-file-name "sessions" project-dir))))
-      (when (file-readable-p file)
-        (with-temp-buffer
-          (insert-file-contents file nil 0 4096)
-          (goto-char (point-min))
-          (condition-case nil
-              (let ((record (json-parse-string
-                             (buffer-substring-no-properties
-                              (point-min) (line-end-position))
-                             :object-type 'plist
-                             :null-object nil
-                             :false-object nil)))
-                (or (plist-get record :cwd)
-                    (plist-get record :project)))
-            (error nil)))))))
+(defun yeah-mobile--same-directory-p (a b)
+  "Return non-nil when A and B name the same directory."
+  (and (stringp a) (stringp b)
+       (string-equal (file-truename (directory-file-name a))
+                     (file-truename (directory-file-name b)))))
+
+(defun yeah-mobile--project-dir-of (root)
+  "Return the durable directory ROOT's sessions live in, or nil.
+The directory is named by the same hash the opener derives from
+ROOT; it is computed here, never created -- a wrong candidate must
+not litter the data home with an empty project directory."
+  (require 'yeah-product nil t)
+  (let ((canonical (and (fboundp 'yeah-product--canonical-root)
+                        (yeah-product--canonical-root root))))
+    (when canonical
+      (expand-file-name
+       (format "projects/%s"
+               (secure-hash 'sha256
+                            (encode-coding-string canonical 'utf-8)))
+       (yeah-mobile--data-home)))))
+
+(defun yeah-mobile--session-journal-file (session)
+  "Return the durable journal file the SESSION row was built from, or nil."
+  (let ((root (plist-get session :project-root))
+        (id (plist-get session :id)))
+    (and (stringp root) (stringp id) (not (string-empty-p id))
+         (expand-file-name (concat id ".jsonl")
+                           (expand-file-name "sessions" root)))))
+
+(defun yeah-mobile--session-project (session)
+  "Return the project root SESSION's durable directory is named by, or nil.
+The directory a journal lives in is named by a hash of its project
+root, and a hash runs backwards only by proof: a candidate root --
+the cwd the journal's header carries, then the project the picker
+stands in -- wins when recomputing its durable directory answers
+the one SESSION was found in.  A journal whose project cannot be
+proved stays unopened: opening it under a guessed root would grow
+an empty twin of it in the wrong project."
+  (let ((home (plist-get session :project-root))
+        (candidates (delq nil
+                          (list (plist-get session :cwd)
+                                (and (fboundp 'yeah-product-project-root)
+                                     (condition-case nil
+                                         (yeah-product-project-root)
+                                       (error nil)))))))
+    (when (and (stringp home) (not (string-empty-p home)))
+      (cl-some
+       (lambda (candidate)
+         (and (yeah-mobile--same-directory-p
+               (yeah-mobile--project-dir-of candidate) home)
+              (directory-file-name candidate)))
+       candidates))))
 
 (defun yeah-mobile--sessions-across-projects ()
-  "Return every durable session, newest first, with its project root."
+  "Return every durable session, newest first, with its project root.
+Each row is a light-index read -- the head and the tail of the
+journal, a few kilobytes, whatever the journal weighs -- so the
+picker opens as cheaply as it lists.  :project-root is the
+directory the journal file actually lives in, the parent of its
+sessions/ directory; the cwd the header carries stays only the
+display hint of :project-name, never the road of the open: a
+header that names another project does not move the journal, and
+opening it there grew the empty twins this list once showed."
   (let ((base (expand-file-name "projects/" (yeah-mobile--data-home)))
         (sessions nil))
     (when (file-directory-p base)
@@ -260,15 +304,21 @@ activation that runs again replaces the advice with itself."
                (directory-files base t directory-files-no-dot-files-regexp t))
         (when (file-directory-p (expand-file-name "sessions" project-dir))
           (condition-case nil
-              (dolist (session (yeah-sessions-index project-dir))
-                (let ((root (yeah-mobile--session-project-root
-                             project-dir (plist-get session :id))))
+              (dolist (session (yeah-sessions-index-light project-dir))
+                (let* ((cwd (plist-get session :cwd))
+                       (file (and (stringp (plist-get session :id))
+                                  (not (string-empty-p (plist-get session :id)))
+                                  (expand-file-name
+                                   (concat (plist-get session :id) ".jsonl")
+                                   (expand-file-name "sessions" project-dir)))))
                   (push (append session
-                                (list :project-root root
+                                (list :project-root project-dir
+                                      :file file
                                       :project-name
-                                      (and root
+                                      (and (stringp cwd)
+                                           (not (string-empty-p cwd))
                                            (file-name-nondirectory
-                                            (directory-file-name root)))))
+                                            (directory-file-name cwd)))))
                         sessions)))
             (error nil)))))
     (sort (nreverse sessions)
@@ -295,8 +345,32 @@ activation that runs again replaces the advice with itself."
             (and (fboundp 'yeah-journal-current-session)
                  (plist-get (yeah-journal-current-session) :id)))))))
 
-(defun yeah-mobile--session-label (session current)
-  "Return the tappable label of SESSION, marking CURRENT."
+(defun yeah-mobile--current-session-file ()
+  "Return the durable journal file of the session on screen, or nil.
+The file, not the id alone, tells which twin the screen reads when
+two projects carry journals of one id: the row whose file answers
+the screen's file is the one the check of the picker marks.  The
+road is the details road -- it already derives the durable path of
+the journal from the root and the id of the screen, with the
+carried-journal fallback -- borrowed here so both roads name the
+same file."
+  (require 'yeah-journal-details nil t)
+  (let ((buffer (yeah-mobile--journal-buffer)))
+    (if (not (and (buffer-live-p buffer)
+                  (fboundp 'yeah-journal-details--session-path)))
+        nil
+      (with-current-buffer buffer
+        (condition-case nil
+            (yeah-journal-details--session-path)
+          (error nil))))))
+
+(defun yeah-mobile--session-label (session current &optional current-file)
+  "Return the tappable label of SESSION, marking CURRENT.
+CURRENT is the id of the session on screen, CURRENT-FILE the file
+its journal lives in.  When two projects carry twins of one id, an
+id alone would check both rows and one of the two would lie: the
+file the screen reads picks the one row that is true, and when no
+file is known the id alone still decides."
   (let* ((status (or (plist-get session :status) 'unknown))
          (face (cond
                 ((memq status '(running awaiting-approval))
@@ -311,8 +385,14 @@ activation that runs again replaces the advice with itself."
          (title (or (plist-get session :title)
                     (plist-get session :id)))
          (model (plist-get session :model))
-         (project (plist-get session :project-name)))
-    (concat (if (equal (plist-get session :id) current) "✓ " "")
+         (project (plist-get session :project-name))
+         (file (plist-get session :file))
+         (here (and (equal (plist-get session :id) current)
+                    (or (null current-file)
+                        (null file)
+                        (string-equal (file-truename file)
+                                      (file-truename current-file))))))
+    (concat (if here "✓ " "")
             (if icon icon (concat (format "%s" status) " "))
             " "
             (truncate-string-to-width (format "%s" title) 40 nil nil "…")
@@ -321,23 +401,34 @@ activation that runs again replaces the advice with itself."
               (format " · %s" project)))))
 
 (defun yeah-mobile--open-session (session)
-  "Open SESSION in its project, preserving its durable history."
-  (let ((root (or (plist-get session :project-root)
-                  (and (fboundp 'yeah-product-project-root)
-                       (yeah-product-project-root)))))
-    (unless (and (stringp root) (not (string-empty-p root)))
-      (user-error (yeah-tr "No journal is open")))
+  "Open SESSION where its journal file actually lives.
+The journal must still exist where the list found it, and the
+project root handed to the opener must be proved to name that very
+directory -- the proof is the recomputed hash of a candidate root.
+A pick whose journal is gone, or whose project cannot be proved,
+refuses here instead of opening an empty twin of the session in a
+guessed project: the tap never creates a journal, it only opens
+the one the list already read."
+  (let ((file (yeah-mobile--session-journal-file session)))
+    (unless (and file (file-exists-p file))
+      (user-error (yeah-tr "This session's journal no longer exists")))
     (require 'yeah-product nil t)
-    (if (fboundp 'yeah-product-open)
-        (yeah-product-open root nil nil nil nil nil
+    (if (not (fboundp 'yeah-product-open))
+        (user-error "No session opener is available")
+      (let ((project (yeah-mobile--session-project session)))
+        (unless project
+          (user-error
+           (yeah-tr
+            "Yeah cannot name the project this session belongs to; open it from the project it was made in")))
+        (yeah-product-open project nil nil nil nil nil
                            (plist-get session :profile)
-                           (plist-get session :id) nil)
-      (user-error "No session opener is available"))))
+                           (plist-get session :id) nil)))))
 
 (defun yeah-mobile-agent-command ()
   "Open the tappable session picker and the New session road."
   (interactive)
   (let* ((current (yeah-mobile--current-session-id))
+         (current-file (yeah-mobile--current-session-file))
          (sessions (yeah-mobile--sessions-across-projects))
          (journal (yeah-mobile--journal-buffer))
          (groups nil))
@@ -356,7 +447,8 @@ activation that runs again replaces the advice with itself."
       (when sessions
         (push (cons (yeah-tr "Sessions")
                     (mapcar (lambda (session)
-                              (cons (yeah-mobile--session-label session current)
+                              (cons (yeah-mobile--session-label
+                                     session current current-file)
                                     (lambda ()
                                       (interactive)
                                       (yeah-mobile--open-session session))))
