@@ -113,7 +113,7 @@ f61b8bc1902f60dbad25037d10d59c46f66e8ebfce61d45240ad59ee043cac97  ./yeah/yeah-gi
 870e32897caed426e83b4f2f8585d87cba8d068d394ccf77118a9b3180bcb5a4  ./yeah/yeah-input.el
 b10657f4280e851d6c36faef66a1ce3878887c1506ef18026281f6ea589774bc  ./yeah/yeah-journal-details.el
 99f3d36248d4deeb11bf5f6ae97ea6a78f8edfaefeb3e08d71a797d63e32b2ed  ./yeah/yeah-journal-query.el
-be1c815bac40d7b0b650c93d725bb61d56ff79ec2e7913e911a4d12ac6d2153c  ./yeah/yeah-journal.el
+9b2811d215fd17875f3fe1099b9edac924b2c38783cae5fd975d713f8d3ba768  ./yeah/yeah-journal.el
 eba419f52e35eda8f948d67f3f811525c3e307a4d68942c1909e7332256a037b  ./yeah/yeah-json-query.el
 3bc2e521668534c60dc8132a50ac3dbea17e57ad8903f8023b734ebf556651a7  ./yeah/yeah-layout.el
 7be316330c75ef0fbae7917e6a8ab70228e679ea1b707895002f149daa7f58c2  ./yeah/yeah-lease.el

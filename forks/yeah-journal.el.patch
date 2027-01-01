@@ -107,7 +107,7 @@
            (when (and clock (not (string-empty-p clock)))
            (concat " " (yeah-faces-metadata clock)))))
  
-@@ -260,59 +306,259 @@
+@@ -260,59 +306,284 @@
        body)))
  
  (defun yeah-journal--turn-rule ()
@@ -288,7 +288,7 @@
 +                                 yeah-journal--details-open)))
 +         (name-text
 +          (if compact
-+              (yeah-journal--row-name summary name)
++              (yeah-journal--row-name summary name level)
 +            (yeah-faces-label 'tool name (and outline-icon 'never))))
 +         (status-text
 +          (if compact
@@ -375,12 +375,33 @@
 +     details)
 +    details))
 +
-+(defun yeah-journal--row-name (summary name)
++(defun yeah-journal--row-budget (&optional level)
++  "Return the columns a compact tool row at LEVEL may use.
++The budget follows the window that shows the journal: a zoom that
++changes the font changes the count of columns, and the row refits
++at the next render instead of holding a width some other display
++had.  Overhead counts the indent, the icon, the status and the room
++the duration reads in.  A render without a window -- a batch, a
++check -- keeps the honest 60."
++  (let* ((level (or level 2))
++         (window (and (fboundp 'get-buffer-window)
++                      (get-buffer-window (current-buffer) t)))
++         (width (if (and (window-live-p window)
++                         (fboundp 'window-width))
++                    (window-width window)
++                  60)))
++    (max 24 (- width (+ level 12)))))
++
++(defun yeah-journal--row-name (summary name &optional level)
 +  "Return the compact row text of SUMMARY whose tool is NAME.
 +The projection's summary reads «name: arguments», so the row keeps
 +the name in the tool's own face and the arguments after it in the
 +face of output; the whole summary stays in the help echo.  A summary
-+that does not continue the name keeps its whole text as the name."
++that does not continue the name -- the mirror of ACP often carries
++the titled command whole -- keeps its whole text as the name and
++takes the row's budget whole, not the short cap of a name.  The
++budget is the window's (`yeah-journal--row-budget'): the row uses
++the columns the display really has, whatever the zoom left."
 +  (let* ((plain (replace-regexp-in-string
 +                 "[[:space:]]+" " " (format "%s" summary)))
 +         (tool (format "%s" name))
@@ -390,8 +411,12 @@
 +                         (string-prefix-p ": " (substring plain (length tool))))
 +                    (cons tool (substring plain (length tool)))
 +                  (cons plain "")))
-+         (shown (truncate-string-to-width (car parts) 20 nil nil "…"))
-+         (args-width (max 8 (- 60 (string-width shown)))))
++         (budget (yeah-journal--row-budget level))
++         (whole (equal (cdr parts) ""))
++         (shown (truncate-string-to-width
++                 (car parts) (if whole budget (min 20 budget))
++                 nil nil "…"))
++         (args-width (max 8 (- budget (string-width shown)))))
 +    (concat
 +     (propertize shown 'face 'yeah-faces-tool-name 'help-echo plain)
 +     (if (equal (cdr parts) "") ""
@@ -402,7 +427,7 @@
  
  (defun yeah-journal--diff-p (text)
    "Return non-nil when TEXT carries the structure of a unified diff.
-@@ -388,6 +634,8 @@
+@@ -388,6 +659,8 @@
           (state (or (plist-get approval :state) "pending"))
           (args (plist-get approval :arguments))
           (prefix (make-string (1+ level) ?\s))
@@ -411,7 +436,7 @@
           (text (format "%s  %s\n%sResource: %s%s"
                         (yeah-faces-label 'approval action)
                         (yeah-faces-status state)
-@@ -397,25 +645,37 @@
+@@ -397,25 +670,37 @@
       (yeah-journal--outline-stars
        level 'yeah-faces-pending 'approval t)
       " "
@@ -463,7 +488,7 @@
  
  (defun yeah-journal--event-kind (event-type)
    "Return the semantic kind of the quiet line for EVENT-TYPE.
-@@ -452,7 +712,10 @@
+@@ -452,7 +737,10 @@
                                 'yeah-faces-metadata)))
      (when icon
        (put-text-property 0 2 'display
@@ -475,7 +500,7 @@
                           line))
      line))
  
-@@ -482,8 +745,9 @@
+@@ -482,8 +770,9 @@
           2 'yeah-faces-dimmed 'reasoning "Reasoning"
           (yeah-journal--clock (plist-get block :timestamp)))
          (yeah-journal--preview (plist-get block :text))
@@ -487,7 +512,7 @@
        (:activity (yeah-journal--render-activity block))
        (:tool (yeah-journal--render-tool block))
        (:approval (yeah-journal--render-approval block))
-@@ -589,33 +853,116 @@
+@@ -589,33 +878,116 @@
  
  (defun yeah-journal--view-level ()
    "Return the view level of the current buffer."
@@ -619,7 +644,7 @@
    (message "Yeah view: %s" (yeah-journal--view-level)))
  
  (defun yeah-journal--compact (text width face)
-@@ -656,12 +1003,25 @@
+@@ -656,12 +1028,25 @@
           (width (or width yeah-journal--default-header-width))
           (view-name (symbol-name (yeah-journal--view-level)))
           (full-hints "a ask · s steer · c stop · v view · w copy · ? menu")
@@ -647,7 +672,7 @@
           (title-budget (max 4 (min 36 (- width fixed))))
           (title-part (yeah-journal--compact title title-budget 'bold))
           (title-help
-@@ -675,21 +1035,26 @@
+@@ -675,21 +1060,26 @@
                    (format "model: %s" model)))
             "\n"))
           (hints
@@ -683,7 +708,7 @@
  
  (defun yeah-journal--save-window-state (buffer)
    "Return a saved point/window state for BUFFER.
-@@ -713,7 +1078,7 @@
+@@ -713,7 +1103,7 @@
  row while the last row of the transcript stays on the screen (the
  walk of 2026-12-31).  The follow is remembered, not inferred: the
  journal's own pin arms it on the window, and a drag toward the
@@ -692,7 +717,7 @@
  a jump parked on the end reads as the end too -- the road of the
  keyboard and of the hint."
    (and (window-live-p window)
-@@ -734,16 +1099,16 @@
+@@ -734,16 +1124,16 @@
  (defun yeah-journal--scroll-window-to-end (window)
    "Show the end of WINDOW's buffer on the window's last row.
  The end counts the rows as they display, wraps included: the pin
@@ -719,7 +744,7 @@
    (when (window-live-p window)
      (with-selected-window window
        (set-window-point window (point-max))
-@@ -776,11 +1141,11 @@
+@@ -776,11 +1166,11 @@
  FOLLOWING means output was at the end and should remain there.  When
  it is nil the saved state still decides, place by place: the buffer
  point returns to its saved spot unless it stood at the saved tail,
@@ -736,7 +761,7 @@
    (when state
      (with-current-buffer buffer
        (let ((tail (plist-get state :tail)))
-@@ -796,8 +1161,9 @@
+@@ -796,8 +1186,9 @@
                 ((nth 3 entry)
                  (yeah-journal--scroll-window-to-end window))
                 (t
@@ -748,7 +773,7 @@
  
  (defun yeah-journal--fold-machinery (start end)
    "Fold the machinery entries between START and END.
-@@ -891,9 +1257,9 @@
+@@ -891,9 +1282,9 @@
                (when fold
                  (yeah-journal--fold-machinery start (point)))
                ;; The entry carries the text the buffer holds now: the
@@ -761,7 +786,7 @@
                (setcar entry text)
                (set-marker start-marker start)
                (set-marker end-marker (point)))
-@@ -949,16 +1315,26 @@
+@@ -949,16 +1340,26 @@
  report of 2026-12-22 04:41)."
    (if (not (buffer-live-p (yeah-journal-buffer journal)))
        journal
@@ -792,7 +817,7 @@
                      ;; A block whose source and place are unchanged already
                      ;; stands rendered in the buffer: skip the render whole.
                      ;; The prose typography of a message is the expensive part
-@@ -970,7 +1346,8 @@
+@@ -970,7 +1371,8 @@
                      ;; test is cheap and never guesses by hash.
                      (unless (and entry cached
                                   (= (car cached) index)
@@ -802,7 +827,7 @@
                        (let* (;; The chat view types the prose of a message;
                               ;; the journal view is the audit and types
                               ;; nothing.
-@@ -982,6 +1359,7 @@
+@@ -982,6 +1384,7 @@
                                             view-chat
                                             (eq kind :assistant)))
                               (fold (and view-chat
@@ -810,7 +835,7 @@
                                          (memq kind '(:tool :approval :activity
                                                       :reasoning :nudge
                                                       :compaction :pruning
-@@ -998,7 +1376,8 @@
+@@ -998,7 +1401,8 @@
                            (unless entry
                              (yeah-journal--append-block
                               journal id text fontify fold buttonize)))
@@ -820,7 +845,7 @@
        (cl-loop for block in blocks
                 for index from 0
                 do (apply-block block index)))
-@@ -1008,6 +1387,10 @@
+@@ -1008,6 +1412,10 @@
              '(:eval (yeah-journal--header
                       (yeah-journal-view (yeah-journal--current))
                       (yeah-journal--header-width))))
@@ -831,7 +856,7 @@
        (force-mode-line-update))
      (yeah-journal--spinner-sync journal)
      (yeah-journal--pin-following-windows journal)
-@@ -1292,7 +1675,7 @@
+@@ -1292,7 +1700,7 @@
      (yeah-compose-open
       (lambda (text context)
         (yeah-journal-submit journal text context))
@@ -840,7 +865,7 @@
  
  (defun yeah-journal-steer-command ()
    "Compose steering for the current journal.
-@@ -1305,13 +1688,19 @@
+@@ -1305,13 +1713,19 @@
      (yeah-compose-open
       (lambda (text context)
         (yeah-journal-submit-steering journal text context))
@@ -865,7 +890,7 @@
    (interactive)
    (if (yeah-layout-hide-composer)
        nil
-@@ -1366,7 +1755,10 @@
+@@ -1366,7 +1780,10 @@
      (with-current-buffer buffer
        (yeah-journal-mode)
        (setq yeah-journal--current journal)
@@ -877,7 +902,7 @@
        (setq buffer-read-only nil))
      (when view
        (setf (yeah-journal-view journal) view)
-@@ -1451,7 +1843,111 @@
+@@ -1451,7 +1868,111 @@
  (defun yeah-journal-refresh ()
    "Render the current journal again from its view."
    (interactive)
@@ -990,7 +1015,7 @@
  
  (defun yeah-journal-bury ()
    "Bury the current journal buffer."
-@@ -1578,7 +2074,7 @@
+@@ -1578,7 +2099,7 @@
    "Transient menu for a Yeah journal."
    [["Session"]
     ("Ask" yeah-journal-ask-command :transient t)
@@ -999,7 +1024,7 @@
     ("Steer" yeah-journal-steer-command :transient t)
     ("Cancel" yeah-journal-cancel-command :transient t)]
    [["View"]
-@@ -1595,7 +2091,7 @@
+@@ -1595,7 +2116,7 @@
  (defvar yeah-journal-mode-map
    (let ((map (make-sparse-keymap)))
      (define-key map (kbd "a") #'yeah-journal-ask-command)
@@ -1008,7 +1033,7 @@
      (define-key map (kbd "s") #'yeah-journal-steer-command)
      (define-key map (kbd "c") #'yeah-journal-cancel-command)
      (define-key map (kbd "d") #'yeah-journal-diff)
-@@ -1617,7 +2113,7 @@
+@@ -1617,7 +2138,7 @@
    "Menu for the Yeah journal."
    '("Yeah"
      ["Ask" yeah-journal-ask-command]
@@ -1017,7 +1042,7 @@
      ["Steer" yeah-journal-steer-command]
      ["Cancel" yeah-journal-cancel-command]
      "-"
-@@ -1655,9 +2151,9 @@
+@@ -1655,9 +2176,9 @@
    ;; The journal never asks redisplay to center the reading place: a
    ;; point the display engine would center is the end of the journal
    ;; in the middle of the window, the bottom half blank (the walk of
@@ -1030,3 +1055,39 @@
    (setq-local scroll-conservatively 101)
    (setq-local outline-regexp "^\\*+ ")
    (outline-minor-mode 1)
+@@ -1678,5 +2199,35 @@
+                 (yeah-journal-close yeah-journal--current)))
+             nil t))
+ 
++(defvar yeah-journal--refit-timer nil
++  "The pending re-render a zoom asked for.
++A pinch of the finger crosses many steps of `text-scale-set'; the
++render waits for the gesture to settle instead of running beside
++every step.")
++
++(defun yeah-journal--refit-after-zoom (&rest _)
++  "Schedule a fresh render of the journal after a zoom.
++The rows fit the window they show in: a zoom that changes the font
++changes the count of columns, and a row fitted to the old count
++keeps a width the window no longer has -- the space the zoom freed
++stands empty until the row is drawn again.  The schedule rides a
++short timer, so a pinch that crosses many steps renders once."
++  (let ((journal (and (boundp 'yeah-journal--current)
++                      yeah-journal--current)))
++    (when (and journal (buffer-live-p (yeah-journal-buffer journal)))
++      (when yeah-journal--refit-timer
++        (cancel-timer yeah-journal--refit-timer))
++      (setq yeah-journal--refit-timer
++            (run-at-time
++             0.3 nil
++             (lambda (journal)
++               (setq yeah-journal--refit-timer nil)
++               (when (buffer-live-p (yeah-journal-buffer journal))
++                 (yeah-journal-full-render journal)))
++             journal)))))
++
++(when (fboundp 'text-scale-set)
++  (advice-add 'text-scale-set :after #'yeah-journal--refit-after-zoom))
++
+ (provide 'yeah-journal)
+ ;;; yeah-journal.el ends here

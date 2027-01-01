@@ -473,7 +473,7 @@ its own."
                                  yeah-journal--details-open)))
          (name-text
           (if compact
-              (yeah-journal--row-name summary name)
+              (yeah-journal--row-name summary name level)
             (yeah-faces-label 'tool name (and outline-icon 'never))))
          (status-text
           (if compact
@@ -535,12 +535,33 @@ its own."
      details)
     details))
 
-(defun yeah-journal--row-name (summary name)
+(defun yeah-journal--row-budget (&optional level)
+  "Return the columns a compact tool row at LEVEL may use.
+The budget follows the window that shows the journal: a zoom that
+changes the font changes the count of columns, and the row refits
+at the next render instead of holding a width some other display
+had.  Overhead counts the indent, the icon, the status and the room
+the duration reads in.  A render without a window -- a batch, a
+check -- keeps the honest 60."
+  (let* ((level (or level 2))
+         (window (and (fboundp 'get-buffer-window)
+                      (get-buffer-window (current-buffer) t)))
+         (width (if (and (window-live-p window)
+                         (fboundp 'window-width))
+                    (window-width window)
+                  60)))
+    (max 24 (- width (+ level 12)))))
+
+(defun yeah-journal--row-name (summary name &optional level)
   "Return the compact row text of SUMMARY whose tool is NAME.
 The projection's summary reads «name: arguments», so the row keeps
 the name in the tool's own face and the arguments after it in the
 face of output; the whole summary stays in the help echo.  A summary
-that does not continue the name keeps its whole text as the name."
+that does not continue the name -- the mirror of ACP often carries
+the titled command whole -- keeps its whole text as the name and
+takes the row's budget whole, not the short cap of a name.  The
+budget is the window's (`yeah-journal--row-budget'): the row uses
+the columns the display really has, whatever the zoom left."
   (let* ((plain (replace-regexp-in-string
                  "[[:space:]]+" " " (format "%s" summary)))
          (tool (format "%s" name))
@@ -550,8 +571,12 @@ that does not continue the name keeps its whole text as the name."
                          (string-prefix-p ": " (substring plain (length tool))))
                     (cons tool (substring plain (length tool)))
                   (cons plain "")))
-         (shown (truncate-string-to-width (car parts) 20 nil nil "…"))
-         (args-width (max 8 (- 60 (string-width shown)))))
+         (budget (yeah-journal--row-budget level))
+         (whole (equal (cdr parts) ""))
+         (shown (truncate-string-to-width
+                 (car parts) (if whole budget (min 20 budget))
+                 nil nil "…"))
+         (args-width (max 8 (- budget (string-width shown)))))
     (concat
      (propertize shown 'face 'yeah-faces-tool-name 'help-echo plain)
      (if (equal (cdr parts) "") ""
@@ -2173,6 +2198,36 @@ narrow window read the text edge to edge."
               (when yeah-journal--current
                 (yeah-journal-close yeah-journal--current)))
             nil t))
+
+(defvar yeah-journal--refit-timer nil
+  "The pending re-render a zoom asked for.
+A pinch of the finger crosses many steps of `text-scale-set'; the
+render waits for the gesture to settle instead of running beside
+every step.")
+
+(defun yeah-journal--refit-after-zoom (&rest _)
+  "Schedule a fresh render of the journal after a zoom.
+The rows fit the window they show in: a zoom that changes the font
+changes the count of columns, and a row fitted to the old count
+keeps a width the window no longer has -- the space the zoom freed
+stands empty until the row is drawn again.  The schedule rides a
+short timer, so a pinch that crosses many steps renders once."
+  (let ((journal (and (boundp 'yeah-journal--current)
+                      yeah-journal--current)))
+    (when (and journal (buffer-live-p (yeah-journal-buffer journal)))
+      (when yeah-journal--refit-timer
+        (cancel-timer yeah-journal--refit-timer))
+      (setq yeah-journal--refit-timer
+            (run-at-time
+             0.3 nil
+             (lambda (journal)
+               (setq yeah-journal--refit-timer nil)
+               (when (buffer-live-p (yeah-journal-buffer journal))
+                 (yeah-journal-full-render journal)))
+             journal)))))
+
+(when (fboundp 'text-scale-set)
+  (advice-add 'text-scale-set :after #'yeah-journal--refit-after-zoom))
 
 (provide 'yeah-journal)
 ;;; yeah-journal.el ends here
