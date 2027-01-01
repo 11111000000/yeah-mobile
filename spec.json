@@ -1502,7 +1502,7 @@
       ],
       "falsifier": "the check passes when cold start ignores settings.el, one provider inherits another provider's key, the key map is written as an unreadable form, or the key field is a tiny bracketed target",
       "register": "fact",
-      "control": "sed -i 's/(yeah-splash--load-settings)/(ignore)/' payload/yeah-mobile/yeah/yeah-splash.el",
+      "control": "sed -i 's/(yeah-splash--provider-keys))))/(list))))/' payload/yeah-mobile/yeah/yeah-splash.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
@@ -1525,7 +1525,7 @@
       ],
       "falsifier": "the check passes when auto grants collect after the activity, a continued call gets a second heading, or the grant is hidden inside the folded call",
       "register": "fact",
-      "control": "sed -i 's/(yeah-ui--close-activity projection))/(yeah-ui--close-activity projection) (ignore)/' payload/yeah-mobile/yeah/yeah-ui.el",
+      "control": "sed -i 's/(eq (plist-get (car blocks) :kind) :bookkeeping)/nil/' payload/yeah-mobile/yeah/yeah-ui.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
@@ -1548,7 +1548,7 @@
       ],
       "falsifier": "the check passes when the picker misses a durable session, omits New session or Restart, or opens an empty menu where a session list can answer",
       "register": "fact",
-      "control": "sed -i 's/(null journal)/(and (null journal) (null sessions))/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "control": "sed -i 's/(yeah-sessions-index project-dir)/nil/' payload/yeah-mobile/yeah/yeah-touch.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
@@ -1598,7 +1598,7 @@
       ],
       "falsifier": "the check passes when a replayed prompt or permission is duplicated, permission-auto loses its tool-call id, or a streamed answer is duplicated by its settled replay",
       "register": "fact",
-      "control": "sed -i 's/(plist-put copy :journal_id journal-id)/(ignore)/' payload/yeah-mobile/yeah/yeah-service-ui.el",
+      "control": "sed -i 's/(plist-put copy :journal_id journal-id)/(ignore)/' payload/yeah-mobile/yeah/yeah-service-ui.el && sed -i 's/ id (yeah-product-session-root root) root))/ (concat id \"-lost\") (yeah-product-session-root root) root))/' payload/yeah-mobile/yeah/yeah-product.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
@@ -1625,7 +1625,7 @@
       ],
       "falsifier": "the check passes when restart drops the history, forgets the session id, leaves the old service or client alive, or keeps the stale disconnect error",
       "register": "fact",
-      "control": "sed -i 's/(yeah-service-ui--rebuild-record-index)/(ignore)/' payload/yeah-mobile/yeah/yeah-service-ui.el",
+      "control": "sed -i \"s/(cl-remove-if #'yeah-service-ui--disconnect-message-p/(cl-remove-if #'ignore/\" payload/yeah-mobile/yeah/yeah-service-ui.el && sed -i 's/(setq yeah-product--control fresh-control/(setq yeah-product--control control/' payload/yeah-mobile/yeah/yeah-product.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
@@ -1717,7 +1717,7 @@
       ],
       "falsifier": "the check passes a tap that opens a page instead of unfolding, an unfold that does not carry the record's information, a second tap that does not fold, an unfold that a live update loses, a page that replaces the journal on the screen while the frame can spare the sheet's room, or a strip that carries no record button",
       "register": "fact",
-      "control": "sed -i \"s/(puthash id block yeah-journal--details-open-set)/(puthash id block (make-hash-table :test 'equal))/\" payload/yeah-mobile/yeah/yeah-journal.el",
+      "control": "sed -i 's/(remhash id yeah-journal--details-open-set)/(ignore)/' payload/yeah-mobile/yeah/yeah-journal.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
@@ -1758,7 +1758,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "timeout 60 TERM=vt200 script -qec \"stty rows 30 cols 80; emacs -nw -Q -L payload/yeah-mobile/yeah -l tests/check-journal-follows-the-end.el\" /dev/null"
+          "spec": "timeout 60 env TERM=vt200 script -qec \"stty rows 30 cols 80; emacs -nw -Q -L payload/yeah-mobile/yeah -l tests/check-journal-follows-the-end.el\" /dev/null"
         }
       ],
       "falsifier": "the check passes a follow decided by the window point, a pin that counts logical lines and lands the end off the last row, a window scrolled into the transcript that output steals, or a short journal whose pin pushed a blank above its beginning",
