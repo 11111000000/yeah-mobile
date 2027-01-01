@@ -387,6 +387,16 @@ its wave in the order of `docs/PLAN.md` §18 of the parent.
 
 ## 10. The decisions that are the owner's
 
+Taken on 2027-01-01 (the owner's form): the sheet may take the page's
+place when the frame cannot spare both (1); the sidebar becomes a page
+on a narrow frame (2); the kernel claim `the-layout-owns-the-windows`
+wakes with the compact-layout wave (3); stages 0 and 1 start (4).
+Stage 1 landed in the parent at `be678d8` (the merge of wave i329,
+pushed and installed; its gate answered red only on the journal/31.1
+gap that section 7 names, measured green on 30.2 at 1214/1214).  The
+numbered decisions below are the reasoning of the day they were
+asked.
+
 1. **The fallback.** Two claims say that a visitor never replaces the
    screen that opened it (`the-menu-is-a-bottom-scratch-window`, from the
    walk of 2026-12-29; `the-journal-tap-unfolds-its-row`, from the request

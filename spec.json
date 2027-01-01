@@ -1417,7 +1417,7 @@
     },
     {
       "id": "the-ui-writes-its-diagnostic-report",
-      "text": "the live UI writes one compact JSON diagnostic report to the shared data home and, on Android, mirrors it to the app-specific external storage: the self-test Save button and the UI report commands of the global and journal menus write source ui, display-graphic-p, display-multi-font-p, icon-policy, the font family/file/readiness gates, and icon samples, so the headless service and an ADB operator can read the UI state without depending on the bridge or a debuggable package",
+      "text": "the live UI writes one compact JSON diagnostic report to the shared data home and, on Android, mirrors it to the app-specific external storage: the self-test Save button and the UI report commands of the global and journal menus write source ui, display-graphic-p, display-multi-font-p, icon-policy, the font family/file/readiness gates, icon samples, and the geometry of the frame -- the columns and the lines of the root window and the buffer, side, slot and size of every live window, so the headless service, an ADB operator and the thresholds of the compact layout read the UI state without depending on the bridge or a debuggable package",
       "scope": [ "payload/yeah-mobile/yeah/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
@@ -1431,7 +1431,7 @@
           "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/gptel -L payload/yeah-mobile/compat -L payload/yeah-mobile/transient -L payload/yeah-mobile/nerd-icons -l tests/check-ui-diagnostics-report.el"
         }
       ],
-      "falsifier": "the UI report is missing, names the wrong source, omits a display/font/icon gate, the self-test screen has no Save button bound to the writer, a global/journal menu does not route UI report to the writer, or the Android external mirror is absent",
+      "falsifier": "the UI report is missing, names the wrong source, omits a display/font/icon gate, omits the geometry of the frame or of its live windows, the self-test screen has no Save button bound to the writer, a global/journal menu does not route UI report to the writer, or the Android external mirror is absent",
       "register": "fact",
       "control": "sed -i 's/(defconst yeah-selftest-ui-report-source \"ui\"/(defconst yeah-selftest-ui-report-source \"service\"/' payload/yeah-mobile/yeah/yeah-selftest.el",
       "catches": null,
