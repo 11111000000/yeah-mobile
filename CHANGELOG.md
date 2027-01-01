@@ -9,6 +9,13 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.88 — 2027-01-01
+
+- The sessions list becomes a full-screen page on a narrow frame:
+  the journal keeps its 53 columns, the list takes the whole screen,
+  and the close brings the conversation back (stage 3 of the windows
+  plan).  The kernel rides the parent main at a4529d0.
+
 ## v0.87 — 2027-01-01
 
 - The phone turns the compact layout on: the model picker, the app
