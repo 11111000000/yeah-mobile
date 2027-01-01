@@ -986,7 +986,7 @@
       ],
       "falsifier": "the menu replaces the origin screen, or its header carries the word Закрыть or a cross not bound to the menu close, or the cross leaves the menu open or disturbs the origin, or the journal menu keeps the twin Спросить or misses Новая сессия, or the session list creates a session from a header plus instead of a body button",
       "register": "fact",
-      "control": "sed -i s/(yeah-layout-show-sheet.buffer.t)/(ignore)/ payload/yeah-mobile/yeah/yeah-touch.el",
+      "control": "sed -i 's/(yeah-layout-show-sheet.buffer.t)/(ignore)/' payload/yeah-mobile/yeah/yeah-touch.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
