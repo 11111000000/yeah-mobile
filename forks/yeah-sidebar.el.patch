@@ -1,6 +1,6 @@
 --- lib/yeah-sidebar.el
 +++ payload/yeah-mobile/yeah/yeah-sidebar.el
-@@ -16,16 +16,30 @@
+@@ -16,16 +16,31 @@
  ;; open journal leaves -- and never by a poll: no timer is started
  ;; here and no journal is watched.  The list itself is the full-scan
  ;; index of `yeah-sessions', paid once per refresh, not per second.
@@ -23,6 +23,7 @@
  (require 'yeah-mode-line)
  (require 'yeah-sessions)
 +(require 'yeah-touch)
++(require 'yeah-layout)
  
  (declare-function yeah-product-open "yeah-product")
 +(declare-function yeah-product--choose-profile "yeah-product" ())
@@ -32,7 +33,7 @@
  
  (defgroup yeah-sidebar nil
    "The session sidebar of Yeah."
-@@ -36,27 +50,261 @@
+@@ -36,27 +51,261 @@
    :type 'natnum
    :group 'yeah-sidebar)
  
@@ -298,7 +299,7 @@
  
  (defun yeah-sidebar--short-title (title)
    "Return the first line of TITLE, at most 40 columns."
-@@ -72,6 +320,24 @@
+@@ -72,6 +321,24 @@
     ((memq state '(error unfinished cancelled)) 'yeah-faces-warning)
     (t 'yeah-faces-metadata)))
  
@@ -323,7 +324,7 @@
  (defun yeah-sidebar--session-root (root)
    "Return the durable session directory of ROOT.
  The journals of a project live in the `sessions/' directory of the
-@@ -95,26 +361,37 @@
+@@ -95,26 +362,37 @@
    (let* ((id (format "%s" (plist-get session :id)))
           (title (yeah-sidebar--short-title (plist-get session :title)))
           (status (plist-get session :status))
@@ -366,7 +367,7 @@
                  'rear-nonsticky t)))
  
  (defun yeah-sidebar--render (buffer)
-@@ -130,17 +407,65 @@
+@@ -130,17 +408,65 @@
      (with-current-buffer buffer
        (let ((inhibit-read-only t))
          (erase-buffer)
@@ -434,7 +435,7 @@
  (defun yeah-sidebar--buffer (&optional root)
    "Return the sidebar buffer for ROOT, creating it if needed."
    (or (get-buffer "*Yeah Sidebar*")
-@@ -159,7 +484,7 @@
+@@ -159,7 +485,7 @@
    (interactive)
    (let ((buffer (get-buffer "*Yeah Sidebar*")))
      (if (not buffer)
@@ -443,25 +444,25 @@
        (let ((count (yeah-sidebar--render buffer)))
          (with-current-buffer buffer
            (setq mode-line-format
-@@ -195,6 +520,7 @@
-          `(display-buffer-in-side-window
-            (side . left) (slot . 0)
-            (window-width . ,yeah-sidebar-window-width))))
+@@ -202,6 +528,7 @@
+             (set-window-parameter window 'yeah-sidebar-return
+                                   (window-buffer window))
+             (set-window-buffer window buffer))))
 +      (yeah-sidebar--hover-arm)
        (current-buffer))))
  
  ;;;###autoload
-@@ -207,7 +533,8 @@
-   (interactive)
-   (let ((window (yeah-sidebar--window)))
-     (if (window-live-p window)
--        (delete-window window)
-+        (when (yeah-touch--window-closable-p window)
-+          (delete-window window))
+@@ -222,7 +549,8 @@
+                                  (window-parameter window
+                                                    'yeah-sidebar-return))
+               (set-window-parameter window 'yeah-sidebar-return nil))
+-          (delete-window window))
++          (when (yeah-touch--window-closable-p window)
++            (delete-window window)))
        (yeah-sidebar-show root))))
  
  (defun yeah-sidebar-note-current (root id)
-@@ -227,12 +554,28 @@
+@@ -242,12 +570,28 @@
    "Open the session under point through the sidebar."
    (interactive)
    (unless (derived-mode-p 'yeah-sidebar-mode)
@@ -492,7 +493,7 @@
  (defvar-keymap yeah-sidebar-mode-map
    :doc "Keymap of the Yeah sidebar."
    "RET" #'yeah-sidebar-open-session
-@@ -243,11 +586,25 @@
+@@ -258,11 +602,25 @@
    "A side window that lists the sessions of one Yeah project."
    (setq buffer-read-only t)
    (setq header-line-format
