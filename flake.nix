@@ -5,7 +5,20 @@
 
   outputs = { self, nixpkgs }: let
     system = "x86_64-linux";
-    pkgs = import nixpkgs { inherit system; config.allowUnfree = true; };
+    pkgs = import nixpkgs {
+      inherit system;
+      config.allowUnfree = true;
+      # ncurses5's man output carries alias symlinks whose targets the
+      # man split lost; the hook refuses the derivation and the build
+      # cannot re-realize it after a GC swept the cached output
+      # (measured 2027-01-01, the v0.89 build).  The man pages are not
+      # part of the APK.
+      overlays = [ (final: prev: {
+        ncurses5 = prev.ncurses5.overrideAttrs (old: {
+          dontCheckForBrokenSymlinks = true;
+        });
+      }) ];
+    };
     android = pkgs.androidenv.composeAndroidPackages {
       cmdLineToolsVersion = "11";
       platformVersions = [ "36" ];

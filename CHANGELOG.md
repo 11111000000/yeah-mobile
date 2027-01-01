@@ -9,12 +9,27 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## v0.88 — 2027-01-01
+## v0.89 — 2027-01-01
 
-- The sessions list becomes a full-screen page on a narrow frame:
-  the journal keeps its 53 columns, the list takes the whole screen,
-  and the close brings the conversation back (stage 3 of the windows
-  plan).  The kernel rides the parent main at a4529d0.
+- The phone turns the compact layout on: the model picker, the app
+  menu, the journal menu and the record page open as the one sheet of
+  the frame — as wide as the screen, above the input field, never a
+  column beside it; when there is no room, the sheet temporarily takes
+  the screen and the close brings it back (stage 2 of the windows
+  plan — the «выбрать модель» column is gone).
+- The sessions list becomes a full-screen page on a narrow frame: the
+  journal keeps its 53 columns, the list takes the whole screen, and
+  the close brings the conversation back (stage 3).  The list opens
+  fast — it reads the header and the tail of each journal instead of
+  every record — and marks the session the journal is reading right
+  at open.
+- A session file with a torn last record no longer breaks the list
+  and no longer errors on open: the reader skips a line that does not
+  parse and keeps the readable records.
+- The kernel rides the parent main at 2cdba17 (waves i329, i330, i332,
+  i336, i337, i339): the compact layout, the tolerant session reader,
+  the cheap sessions index, the copy-key walker and the default output
+  budget ladder.
 
 ## v0.87 — 2027-01-01
 
