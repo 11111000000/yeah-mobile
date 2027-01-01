@@ -399,7 +399,7 @@ not the structure the raw page shows -- the walk of 2026-12-31."
 
 (defvar yeah-journal-details-mode-map
   (let ((map (copy-keymap special-mode-map)))
-    (define-key map "q" #'quit-window)
+    (define-key map "q" #'yeah-journal-details-close)
     (define-key map "c" #'yeah-journal-details-copy)
     map)
   "Keymap of the journal details buffer.")
@@ -443,17 +443,39 @@ opened never replaces the screen it came from (the request of
                                            "block"))
                                'face 'mode-line-emphasis)
                    (when (fboundp 'yeah-touch--close-button)
-                     (yeah-touch--close-button #'quit-window nil 5))))
+                     (yeah-touch--close-button
+                      #'yeah-journal-details-close nil 5))))
       (yeah-journal-details--render block records)
       (setq buffer-read-only t))
-    (display-buffer
-     buffer
-     '(display-buffer-in-side-window
-       (side . bottom) (slot . 1) (window-height . 0.45)))
+    (if (bound-and-true-p yeah-layout-compact-mode)
+        ;; The compact road: the record page is the one sheet, above
+        ;; the dock, as wide as the frame.
+        (yeah-layout-show-sheet buffer)
+      (display-buffer
+       buffer
+       '(display-buffer-in-side-window
+         (side . bottom) (slot . 1) (window-height . 0.45))))
     ;; The page is a peek: the run goes on where the person reads it.
     (when (window-live-p origin)
       (select-window origin))
     buffer))
+
+(defun yeah-journal-details-close ()
+  "Close the record page.
+On a window of the compact sheet the close is the sheet's own road
+(the band is deleted, a page that the sheet took comes back), and
+the page's buffer dies with it; otherwise it is quit-window, as
+before."
+  (interactive)
+  (let* ((window (selected-window))
+         (sheet (window-parameter window 'yeah-layout-sheet))
+         (buffer (window-buffer window)))
+    (if sheet
+        (progn
+          (yeah-layout-hide-sheet)
+          (when (buffer-live-p buffer)
+            (kill-buffer buffer)))
+      (quit-window))))
 
 (defun yeah-journal-details-open-at-point ()
   "Open the raw record page of the journal row at point.

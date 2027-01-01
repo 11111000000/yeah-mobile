@@ -39,6 +39,7 @@
 (require 'easymenu)
 (require 'face-remap)
 (require 'yeah-faces)
+(require 'yeah-layout)
 (require 'yeah-control)
 (require 'yeah-model)
 (require 'yeah-mode-line)
@@ -1095,9 +1096,13 @@ plain window delete -- the same road the composer's own cross
 answers on the phone.  The window that opened the menu keeps its
 buffer and its place."
   (interactive)
-  (when-let* ((window (yeah-touch--menu-window)))
-    (when (window-live-p window)
-      (delete-window window))))
+  (if (and (boundp 'yeah-layout-compact-mode) yeah-layout-compact-mode
+           (fboundp 'yeah-layout-sheet-window)
+           (yeah-layout-sheet-window))
+      (yeah-layout-hide-sheet)
+    (when-let* ((window (yeah-touch--menu-window)))
+      (when (window-live-p window)
+        (delete-window window)))))
 
 (defun yeah-touch--menu-run (command target)
   "Run COMMAND on TARGET once the menu has closed.
@@ -1113,22 +1118,27 @@ no target runs the command in the screen the close left selected."
     (call-interactively command)))
 
 (defun yeah-touch--menu-show (buffer)
-  "Show the menu BUFFER in a bottom side window below the origin.
-A live menu window is retargeted to BUFFER; no second menu window
-is created.  The origin window keeps its buffer and its place --
-the menu never replaces the screen that opened it."
-  (let ((window (yeah-touch--menu-window)))
-    (if (window-live-p window)
-        (set-window-buffer window buffer)
-      (setq window
-            (display-buffer
-             buffer
-             '(display-buffer-in-side-window
-               (side . bottom) (slot . 1)
-               (window-height . 12)))))
-    (when (window-live-p window)
-      (select-window window))
-    buffer))
+  "Show the menu BUFFER as the one sheet of the compact layout.
+The menu is a band as wide as the frame, above the dock -- never a
+column beside the composer -- and one slot serves every menu.  A
+page that cannot spare the sheet's room loses its place, and the
+close brings it back.  Without the compact mode the road stays the
+bottom side window it always was."
+  (if (and (boundp 'yeah-layout-compact-mode) yeah-layout-compact-mode
+           (fboundp 'yeah-layout-show-sheet))
+      (yeah-layout-show-sheet buffer t)
+    (let ((window (yeah-touch--menu-window)))
+      (if (window-live-p window)
+          (set-window-buffer window buffer)
+        (setq window
+              (display-buffer
+               buffer
+               '(display-buffer-in-side-window
+                 (side . bottom) (slot . 1)
+                 (window-height . 12)))))
+      (when (window-live-p window)
+        (select-window window))
+      buffer)))
 
 (defun yeah-touch--command-menu-open (title groups &optional target)
   "Open TITLE as a tappable menu whose buttons run GROUPS.
@@ -1448,10 +1458,21 @@ companion is a sidebar, is not closable."
 
 (defun yeah-touch--close-window (window)
   "Delete WINDOW when it is genuinely closable; return non-nil on success."
-  (when (and (window-live-p window)
-             (yeah-touch--window-closable-p window))
+  (cond
+   ;; A window of the compact sheet closes by the sheet's own road:
+   ;; the band is deleted, a page that the sheet took comes back.
+   ;; The road answers before the closable question, because a sheet
+   ;; that took the page's place is the one window whose deletion
+   ;; would leave no plain window -- and closing it is exactly what
+   ;; the person asked for.
+   ((and (window-live-p window)
+         (window-parameter window 'yeah-layout-sheet)
+         (fboundp 'yeah-layout-hide-sheet))
+    (yeah-layout-hide-sheet))
+   ((and (window-live-p window)
+         (yeah-touch--window-closable-p window))
     (delete-window window)
-    t))
+    t)))
 
 (defun yeah-touch--close-window-at-event (event)
   "Delete the exact window whose header carried the close EVENT."
@@ -2099,6 +2120,26 @@ the one thing between the icons and the plain squares of the
 (add-hook 'window-setup-hook #'yeah-touch-activate)
 (add-hook 'after-make-frame-functions
           (lambda (_frame) (yeah-touch-activate)))
+
+
+;;;; The compact layout: the phone turns the kernel mode on
+
+(defun yeah-mobile--sheet-display (buffer alist)
+  "The road of transient menus on the phone: the one sheet.
+ALIST is transient's action alist and is ignored; the display is the
+sheet's own."
+  (ignore alist)
+  (yeah-layout-show-sheet buffer))
+
+(defvar transient-display-buffer-action)
+
+(with-eval-after-load 'transient
+  (setq transient-display-buffer-action
+        '(yeah-mobile--sheet-display . nil)))
+
+;; The mode stays off on a desktop Emacs, where nothing loads this
+;; file; the phone loads it and holds the narrow-frame roads.
+(yeah-layout-compact-mode 1)
 
 
 (provide 'yeah-touch)

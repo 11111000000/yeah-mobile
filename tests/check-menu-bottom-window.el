@@ -7,13 +7,15 @@
 ;;; Commentary:
 ;;
 ;; The verifier of the claim `the-menu-is-a-bottom-scratch-window':
-;; the journal/app menu opens in a bottom side window and never
-;; replaces the screen that opened it; its header carries a single
-;; cross (no word Закрыть) bound to a plain window delete; the cross
-;; closes the menu and leaves the origin intact; the journal menu
-;; carries one «Написать» (not the twin «Спросить») and a «Новая
-;; сессия»; the session list creates a session from a body button,
-;; not a plus in the header line.
+;; on the compact layout the journal/app menu opens as the one sheet
+;; of the frame -- a band as wide as the frame, above the dock, never
+;; a column beside the composer -- and never replaces the screen that
+;; opened it; its header carries a single cross (no word Закрыть)
+;; bound to the sheet's close; the cross closes the menu and leaves
+;; the origin intact; the journal menu carries one «Написать» (not
+;; the twin «Спросить») and a «Новая сессия»; the session list
+;; creates a session from a body button, not a plus in the header
+;; line.
 ;;
 ;; The owner walk of 2026-12-29 found the recursive menu replaced the
 ;; whole screen and its two close buttons (Закрыть and the cross)
@@ -41,9 +43,12 @@
 
 (condition-case err
     (progn
-      ;; 1. The menu opens below the origin and never replaces it.
+      ;; 1. The menu opens as the one sheet of the compact layout: a
+      ;; band as wide as the frame, above the dock -- never a column
+      ;; beside the composer -- and the origin keeps its buffer.
       (let* ((origin (get-buffer-create "*check-menu-origin*"))
-             (origin-window (selected-window)))
+             (origin-window (selected-window))
+             (origin-lines (window-total-height origin-window)))
         (set-window-buffer origin-window origin)
         (yeah-touch--command-menu-open
          (yeah-tr "Menu")
@@ -55,14 +60,24 @@
           ;; the origin window keeps its buffer: no replacement
           (unless (eq (window-buffer origin-window) origin)
             (error "the menu replaced the origin window's buffer"))
-          ;; a bottom side window shows the menu
+          ;; a live window of the compact sheet shows the menu
           (let ((menu-window (get-buffer-window menu)))
             (unless (window-live-p menu-window)
               (error "the menu has no live window"))
-            (unless (eq (window-parameter menu-window 'window-side) 'bottom)
-              (error "the menu window is not a bottom side window"))
+            (unless (window-parameter menu-window 'yeah-layout-sheet)
+              (error "the menu window is not the compact sheet"))
+            (unless (= (window-total-width menu-window)
+                       (window-total-width (frame-root-window)))
+              (error "the menu window is not as wide as the frame"))
             (when (eq menu-window origin-window)
               (error "the menu rides the origin window itself"))
+            (dolist (window (window-list))
+              (unless (= (window-total-width window)
+                         (window-total-width (frame-root-window)))
+                (error "a column stands on the frame: %S" window)))
+            (unless (>= (window-total-height origin-window)
+                        yeah-layout-page-min-height)
+              (error "the page fell under its minimum"))
             ;; 2. a single cross, no word, bound to the window delete
             (let ((header (with-current-buffer menu
                             (check-menu--header-text header-line-format))))
@@ -95,7 +110,9 @@
             (when (get-buffer-window menu)
               (error "the cross did not close the menu window"))
             (unless (eq (window-buffer origin-window) origin)
-              (error "closing the menu disturbed the origin window"))))
+              (error "closing the menu disturbed the origin window"))
+            (unless (= (window-total-height origin-window) origin-lines)
+              (error "closing the menu did not give the page its lines back"))))
         (when (buffer-live-p origin) (kill-buffer origin))
         (when (get-buffer "*Yeah меню*") (kill-buffer "*Yeah меню*")))
 
