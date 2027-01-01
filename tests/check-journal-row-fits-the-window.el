@@ -144,9 +144,13 @@ the whole line is the width the window spends."
         (check-rfit--note (>= renders 1)
                           "a zoom in the journal scheduled no fresh render"))))
   (when check-rfit--failures
+    (dolist (failure (nreverse check-rfit--failures))
+      (message "row fit FAIL: %s" failure))
     (kill-buffer mirror) (kill-buffer narrow) (kill-buffer split)
-    (error "check-journal-row-fits-the-window: %d failures"
-           (length check-rfit--failures)))
+    ;; The method reads exit codes: 1 is the only word for a failed
+    ;; check, and an unhandled `error' would answer 255 -- a code the
+    ;; verdict map cannot tell from a broken tool.
+    (kill-emacs 1))
   (kill-buffer mirror) (kill-buffer narrow) (kill-buffer split)
   (message "check-journal-row-fits-the-window: the row reads the window"))
 
