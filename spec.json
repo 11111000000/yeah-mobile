@@ -67,7 +67,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.89-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.89'"
+          "spec": "sh -c 'python3 scripts/check-splash.py /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.90-arm64.apk v0.90'"
         }
       ],
       "falsifier": "the gate stays green on an apk whose logo.png asset has been dropped",
@@ -110,7 +110,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.89-arm64.apk scripts/current.apk; python3 scripts/check-splash.py scripts/current.apk v0.89'"
+          "spec": "sh -c 'python3 scripts/check-splash.py /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.90-arm64.apk v0.90'"
         }
       ],
       "falsifier": "the splash gate stays green on an apk whose version.el lost the agent version, or whose splash elisp does not render it",
@@ -156,7 +156,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.89-arm64.apk scripts/current.apk; python3 scripts/check-apk-assets.py scripts/current.apk'"
+          "spec": "sh -c 'python3 scripts/check-apk-assets.py /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.90-arm64.apk'"
         }
       ],
       "falsifier": "an APK whose asset differs from the payload of the repository by one byte, whose manifest does not answer its files, whose payload is nested inside a stale layer, or whose elisp does not parse",
@@ -623,7 +623,10 @@
       "archived": false,
       "risks": [],
       "requirements": [
-        { "kind": "verifier", "spec": "./scripts/check-child-package.sh" }
+        {
+          "kind": "verifier",
+          "spec": "YEAH_MOBILE_APK=/home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.90-arm64.apk ./scripts/check-child-package.sh"
+        }
       ],
       "falsifier": "the check stays green on an apk whose EmacsNoninteractive still passes org.gnu.emacs to ActivityThread.getPackageInfo, on a built tree that keeps a stock constant or loses the loadClass literal, or without any apk at hand",
       "register": "fact",
@@ -665,7 +668,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.84-arm64.apk scripts/current.apk; python3 scripts/check-generated-init.py --apk scripts/current.apk'"
+          "spec": "sh -c 'python3 scripts/check-generated-init.py --apk /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.90-arm64.apk'"
         }
       ],
       "falsifier": "the gate stays green on a bootstrap patch whose init writer emits an unbalanced init (a stray or a missing closing paren), or on an artifact whose classes.dex still carries a stale init writer the patch no longer names",
@@ -1033,7 +1036,7 @@
       "requirements": [
         {
           "kind": "verifier",
-          "spec": "sh -c 'test -f scripts/current.apk || cp /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.84-arm64.apk scripts/current.apk; python3 scripts/break-install-readiness-control.py scripts/current.apk'"
+          "spec": "sh -c 'python3 scripts/break-install-readiness-control.py /home/az/Projects/yeah-mobile/artifacts/yeah-mobile-v0.90-arm64.apk'"
         }
       ],
       "falsifier": "a mutated APK (compressed arsc, dropped arm64 libs, same versionCode, rotated certificate) passes the gate unnoticed, or the intact release APK is refused",
@@ -1814,5 +1817,8 @@
       "control_twin": null,
       "waiver": null
     }
+  ],
+  "copy_excludes": [
+    "artifacts", "build", "keystore", "scripts/current.apk"
   ]
 }
