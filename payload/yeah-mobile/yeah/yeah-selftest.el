@@ -162,6 +162,38 @@ package debuggable or exposing the file to other applications."
         (substring-no-properties glyph)
       (if (null glyph) :null glyph))))
 
+(defun yeah-selftest--frame-geometry ()
+  "Return the geometry the windows of the selected frame stand in.
+The columns and the lines of the root window, the frame's pixels, and
+one row per live window: its buffer, its side, its slot and its size.
+The keyboard's share is not measured here: the person runs the report
+twice, with the keyboard closed and with it open, and the two reports
+name the two states (stage 0 of the windows plan, 2027-01-01)."
+  (let ((root (frame-root-window)))
+    (list
+     (cons 'root_columns (window-total-width root))
+     (cons 'root_lines (window-total-height root))
+     (cons 'frame_columns (frame-width))
+     (cons 'frame_lines (frame-height))
+     (cons 'pixel_width (frame-pixel-width))
+     (cons 'pixel_height (frame-pixel-height))
+     (cons 'windows
+           (vconcat
+            (mapcar (lambda (window)
+                      (list
+                       (cons 'buffer
+                             (substring-no-properties
+                              (buffer-name (window-buffer window))))
+                       (cons 'side
+                             (or (window-parameter window 'window-side)
+                                 :null))
+                       (cons 'slot
+                             (or (window-parameter window 'window-slot)
+                                 :null))
+                       (cons 'columns (window-total-width window))
+                       (cons 'lines (window-total-height window))))
+                    (window-list)))))))
+
 (defun yeah-selftest--ui-diagnostics ()
   "Return the live UI's display, font, icon and renderer state as a plist."
   (require 'yeah-look nil t)
@@ -247,7 +279,8 @@ package debuggable or exposing the file to other applications."
            (if (and (boundp 'yeah-product-refresh-interval)
                     (numberp yeah-product-refresh-interval))
                yeah-product-refresh-interval
-             :null)))))
+             :null))
+     (cons 'frame_geometry (yeah-selftest--frame-geometry)))))
 
 (defun yeah-selftest-write-ui-diagnostics ()
   "Write the live UI's diagnostic report for the service/agent to read.

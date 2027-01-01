@@ -211,6 +211,30 @@
          "the external mirror was not written"
          (and (file-regular-p external-file)
               (equal (alist-get 'source external-parsed) "ui")))
+        ;; The geometry of stage 0 (2027-01-01): the report names the
+        ;; frame's columns and lines and the size of every live window,
+        ;; so the compact-layout thresholds are set from the device.
+        (let* ((geometry (alist-get 'frame_geometry parsed))
+               ;; a broken subject may name no list at all: the check
+               ;; answers by its assertions and never by a crash
+               (geometry (and (listp geometry) geometry)))
+          (check-ui-report--note
+           "the report misses the frame geometry"
+           (and (listp geometry)
+                (numberp (alist-get 'root_columns geometry))
+                (numberp (alist-get 'root_lines geometry))))
+          (check-ui-report--note
+           "the frame geometry names no live window"
+           (and (vectorp (alist-get 'windows geometry))
+                (> (length (alist-get 'windows geometry)) 0)))
+          (check-ui-report--note
+           "a window row misses its buffer or its size"
+           (cl-every
+            (lambda (row)
+              (and (alist-get 'buffer row)
+                   (numberp (alist-get 'columns row))
+                   (numberp (alist-get 'lines row))))
+            (alist-get 'windows geometry))))
         ;; Both menus carry the writer: the app menu and the journal menu.
         (check-ui-report--note
          "the global menu misses UI report routed to the writer"
