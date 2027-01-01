@@ -107,7 +107,7 @@
            (when (and clock (not (string-empty-p clock)))
            (concat " " (yeah-faces-metadata clock)))))
  
-@@ -260,59 +306,284 @@
+@@ -260,59 +306,319 @@
        body)))
  
  (defun yeah-journal--turn-rule ()
@@ -162,6 +162,28 @@
 +(defvar yeah-journal--details-keymap
 +  (yeah-faces-press-keymap #'yeah-journal--toggle-details-at-point)
 +  "The shared keymap of a clickable journal block.")
++
++(defun yeah-journal--details-close (tool)
++  "Return the small road that folds the details of TOOL.
++The body of an unfolded row is text a finger scrolls, not a button:
++a screen-sized stage eats the scroll.  The control is the one small
++thing that answers a tap, and it carries the row's own block."
++  (yeah-faces-pressable
++   (if (fboundp 'yeah-tr) (yeah-tr "Close") "Close")
++   #'yeah-journal--toggle-details-at-point
++   'yeah-faces-press
++   'yeah-journal-block tool))
++
++(defun yeah-journal--details-press-properties (pressable name)
++  "Return the properties of a details press zone.
++PRESSABLE non-nil names the small road that opens or folds a row.
++Nil is the glass of the unfolded body: the finger scrolls it, so the
++zone carries neither a keymap, nor a mouse face, nor a click help.
++NAME is the tool the help names."
++  (when pressable
++    (list 'keymap yeah-journal--details-keymap
++          'mouse-face 'highlight
++          'help-echo (format "Details: %s" name))))
 +
 +(defvar-local yeah-journal--details-open-set nil
 +  "The rows of this journal a person unfolded, as a hash of ids.
@@ -281,6 +303,19 @@
           (result (plist-get tool :result))
           (duration (yeah-journal--duration (plist-get tool :duration-ms)))
           (prefix (make-string (1+ level) ?\s))
+-         (heading (concat
+-                   (yeah-journal--outline-stars
+-                    level 'yeah-faces-tool-name 'tool t)
+-                   " "
+-                   (yeah-faces-label 'tool name)
+-                   "  "
+-                   (yeah-faces-status state nil yeah-presentation-chips)
+-                   (when duration
+-                     (concat " " (yeah-faces-metadata duration)))
+-                   (let ((count (yeah-journal--result-count result)))
+-                     (when count
+-                       (concat " " (yeah-faces-metadata count))))))
+-         (details
 +         (outline-icon (yeah-journal--outline-icon
 +                        'tool 'yeah-faces-metadata))
 +         (unfolded (and (hash-table-p yeah-journal--details-open)
@@ -296,24 +331,7 @@
 +            (yeah-faces-status state nil yeah-presentation-chips)))
 +         (count (and (not compact)
 +                     (yeah-journal--result-count result)))
-          (heading (concat
-                    (yeah-journal--outline-stars
--                    level 'yeah-faces-tool-name 'tool t)
-+                    level 'yeah-faces-metadata 'tool t)
-                    " "
--                   (yeah-faces-label 'tool name)
-+                   name-text
-                    "  "
--                   (yeah-faces-status state nil yeah-presentation-chips)
-+                   status-text
-                    (when duration
-                      (concat " " (yeah-faces-metadata duration)))
--                   (let ((count (yeah-journal--result-count result)))
--                     (when count
--                       (concat " " (yeah-faces-metadata count))))))
-+                   (when count
-+                     (concat " " (yeah-faces-metadata count)))))
-          (details
++         (heading-core
            (concat
 -           (if args
 -               (format "\n%sArguments: %S" prefix args)
@@ -334,6 +352,22 @@
 -              (when yeah-presentation-blocks
 -                (add-face-text-property
 -                 0 (length details) 'yeah-faces-block t details))))))
++           (yeah-journal--outline-stars
++            level 'yeah-faces-metadata 'tool t)
++           " "
++           name-text
++           "  "
++           status-text
++           (when duration
++             (concat " " (yeah-faces-metadata duration)))
++           (when count
++             (concat " " (yeah-faces-metadata count)))))
++         (heading (concat heading-core
++                          (when unfolded
++                            (concat " "
++                                    (yeah-journal--details-close tool)))))
++         (body
++          (concat
 +           (unless compact
 +             (concat
 +              (if args
@@ -352,28 +386,36 @@
 +             (if (fboundp 'yeah-journal-details-inline)
 +                 (yeah-journal-details-inline tool prefix)
 +               "")))))
-+    (setq details (if (and details (not (string-empty-p details)))
-+                      details
++    (setq body (if (and body (not (string-empty-p body)))
++                      body
 +                    ""))
-+    (when (and (not compact) (not (string-empty-p details)))
++    (when (and (not compact) (not (string-empty-p body)))
 +      ;; The base faces ride ahead of the line faces the diff
 +      ;; painted: the block keeps its background, the output
 +      ;; keeps its pitch, and the added or removed line keeps
 +      ;; its color.  The unfolded inline text paints its own.
 +      (add-face-text-property
-+       0 (length details) 'yeah-faces-output t details)
++       0 (length body) 'yeah-faces-output t body)
 +      (when yeah-presentation-blocks
 +        (add-face-text-property
-+         0 (length details) 'yeah-faces-block t details)))
-+    (setq details (concat heading details))
-+    (add-text-properties
-+     0 (length details)
-+     (list 'keymap yeah-journal--details-keymap
-+           'yeah-journal-block tool
-+           'mouse-face 'highlight
-+           'help-echo (format "Details: %s" name))
-+     details)
-+    details))
++       0 (length body) 'yeah-faces-block t body)))
++    (let ((text (concat heading body)))
++      ;; Every character of the row knows its block, but only the
++      ;; compact row -- before it opened -- is a tap target of its own.
++      ;; The unfolded body stays glass: the finger scrolls it, and the
++      ;; small Close control carries the fold road.
++      (add-text-properties
++       0 (length text) (list 'yeah-journal-block tool) text)
++      (when (and compact (not unfolded))
++        (add-text-properties
++         0 (length heading-core)
++         (yeah-journal--details-press-properties t name)
++         text))
++      (add-text-properties
++       (length heading) (length text)
++       (yeah-journal--details-press-properties nil name)
++       text)
++      text)))
 +
 +(defun yeah-journal--row-budget (&optional level)
 +  "Return the columns a compact tool row at LEVEL may use.
@@ -427,7 +469,7 @@
  
  (defun yeah-journal--diff-p (text)
    "Return non-nil when TEXT carries the structure of a unified diff.
-@@ -388,6 +659,8 @@
+@@ -388,6 +694,8 @@
           (state (or (plist-get approval :state) "pending"))
           (args (plist-get approval :arguments))
           (prefix (make-string (1+ level) ?\s))
@@ -436,7 +478,7 @@
           (text (format "%s  %s\n%sResource: %s%s"
                         (yeah-faces-label 'approval action)
                         (yeah-faces-status state)
-@@ -397,25 +670,37 @@
+@@ -397,25 +705,37 @@
       (yeah-journal--outline-stars
        level 'yeah-faces-pending 'approval t)
       " "
@@ -488,7 +530,7 @@
  
  (defun yeah-journal--event-kind (event-type)
    "Return the semantic kind of the quiet line for EVENT-TYPE.
-@@ -452,7 +737,10 @@
+@@ -452,7 +772,10 @@
                                 'yeah-faces-metadata)))
      (when icon
        (put-text-property 0 2 'display
@@ -500,7 +542,7 @@
                           line))
      line))
  
-@@ -482,8 +770,9 @@
+@@ -482,8 +805,9 @@
           2 'yeah-faces-dimmed 'reasoning "Reasoning"
           (yeah-journal--clock (plist-get block :timestamp)))
          (yeah-journal--preview (plist-get block :text))
@@ -512,7 +554,7 @@
        (:activity (yeah-journal--render-activity block))
        (:tool (yeah-journal--render-tool block))
        (:approval (yeah-journal--render-approval block))
-@@ -589,33 +878,116 @@
+@@ -589,33 +913,116 @@
  
  (defun yeah-journal--view-level ()
    "Return the view level of the current buffer."
@@ -644,7 +686,7 @@
    (message "Yeah view: %s" (yeah-journal--view-level)))
  
  (defun yeah-journal--compact (text width face)
-@@ -656,12 +1028,25 @@
+@@ -656,12 +1063,25 @@
           (width (or width yeah-journal--default-header-width))
           (view-name (symbol-name (yeah-journal--view-level)))
           (full-hints "a ask · s steer · c stop · v view · w copy · ? menu")
@@ -672,7 +714,7 @@
           (title-budget (max 4 (min 36 (- width fixed))))
           (title-part (yeah-journal--compact title title-budget 'bold))
           (title-help
-@@ -675,21 +1060,26 @@
+@@ -675,21 +1095,26 @@
                    (format "model: %s" model)))
             "\n"))
           (hints
@@ -708,7 +750,7 @@
  
  (defun yeah-journal--save-window-state (buffer)
    "Return a saved point/window state for BUFFER.
-@@ -713,7 +1103,7 @@
+@@ -713,7 +1138,7 @@
  row while the last row of the transcript stays on the screen (the
  walk of 2026-12-31).  The follow is remembered, not inferred: the
  journal's own pin arms it on the window, and a drag toward the
@@ -717,7 +759,7 @@
  a jump parked on the end reads as the end too -- the road of the
  keyboard and of the hint."
    (and (window-live-p window)
-@@ -734,16 +1124,16 @@
+@@ -734,16 +1159,16 @@
  (defun yeah-journal--scroll-window-to-end (window)
    "Show the end of WINDOW's buffer on the window's last row.
  The end counts the rows as they display, wraps included: the pin
@@ -744,7 +786,7 @@
    (when (window-live-p window)
      (with-selected-window window
        (set-window-point window (point-max))
-@@ -776,11 +1166,11 @@
+@@ -776,11 +1201,11 @@
  FOLLOWING means output was at the end and should remain there.  When
  it is nil the saved state still decides, place by place: the buffer
  point returns to its saved spot unless it stood at the saved tail,
@@ -761,7 +803,7 @@
    (when state
      (with-current-buffer buffer
        (let ((tail (plist-get state :tail)))
-@@ -796,8 +1186,9 @@
+@@ -796,8 +1221,9 @@
                 ((nth 3 entry)
                  (yeah-journal--scroll-window-to-end window))
                 (t
@@ -773,7 +815,7 @@
  
  (defun yeah-journal--fold-machinery (start end)
    "Fold the machinery entries between START and END.
-@@ -891,9 +1282,9 @@
+@@ -891,9 +1317,9 @@
                (when fold
                  (yeah-journal--fold-machinery start (point)))
                ;; The entry carries the text the buffer holds now: the
@@ -786,7 +828,7 @@
                (setcar entry text)
                (set-marker start-marker start)
                (set-marker end-marker (point)))
-@@ -949,16 +1340,26 @@
+@@ -949,16 +1375,26 @@
  report of 2026-12-22 04:41)."
    (if (not (buffer-live-p (yeah-journal-buffer journal)))
        journal
@@ -817,7 +859,7 @@
                      ;; A block whose source and place are unchanged already
                      ;; stands rendered in the buffer: skip the render whole.
                      ;; The prose typography of a message is the expensive part
-@@ -970,7 +1371,8 @@
+@@ -970,7 +1406,8 @@
                      ;; test is cheap and never guesses by hash.
                      (unless (and entry cached
                                   (= (car cached) index)
@@ -827,7 +869,7 @@
                        (let* (;; The chat view types the prose of a message;
                               ;; the journal view is the audit and types
                               ;; nothing.
-@@ -982,6 +1384,7 @@
+@@ -982,6 +1419,7 @@
                                             view-chat
                                             (eq kind :assistant)))
                               (fold (and view-chat
@@ -835,7 +877,7 @@
                                          (memq kind '(:tool :approval :activity
                                                       :reasoning :nudge
                                                       :compaction :pruning
-@@ -998,7 +1401,8 @@
+@@ -998,7 +1436,8 @@
                            (unless entry
                              (yeah-journal--append-block
                               journal id text fontify fold buttonize)))
@@ -845,7 +887,7 @@
        (cl-loop for block in blocks
                 for index from 0
                 do (apply-block block index)))
-@@ -1008,6 +1412,10 @@
+@@ -1008,6 +1447,10 @@
              '(:eval (yeah-journal--header
                       (yeah-journal-view (yeah-journal--current))
                       (yeah-journal--header-width))))
@@ -856,7 +898,7 @@
        (force-mode-line-update))
      (yeah-journal--spinner-sync journal)
      (yeah-journal--pin-following-windows journal)
-@@ -1292,7 +1700,7 @@
+@@ -1292,7 +1735,7 @@
      (yeah-compose-open
       (lambda (text context)
         (yeah-journal-submit journal text context))
@@ -865,7 +907,7 @@
  
  (defun yeah-journal-steer-command ()
    "Compose steering for the current journal.
-@@ -1305,13 +1713,19 @@
+@@ -1305,13 +1748,19 @@
      (yeah-compose-open
       (lambda (text context)
         (yeah-journal-submit-steering journal text context))
@@ -890,7 +932,7 @@
    (interactive)
    (if (yeah-layout-hide-composer)
        nil
-@@ -1366,7 +1780,10 @@
+@@ -1366,7 +1815,10 @@
      (with-current-buffer buffer
        (yeah-journal-mode)
        (setq yeah-journal--current journal)
@@ -902,7 +944,7 @@
        (setq buffer-read-only nil))
      (when view
        (setf (yeah-journal-view journal) view)
-@@ -1451,7 +1868,111 @@
+@@ -1451,7 +1903,111 @@
  (defun yeah-journal-refresh ()
    "Render the current journal again from its view."
    (interactive)
@@ -1015,7 +1057,7 @@
  
  (defun yeah-journal-bury ()
    "Bury the current journal buffer."
-@@ -1578,7 +2099,7 @@
+@@ -1578,7 +2134,7 @@
    "Transient menu for a Yeah journal."
    [["Session"]
     ("Ask" yeah-journal-ask-command :transient t)
@@ -1024,7 +1066,7 @@
     ("Steer" yeah-journal-steer-command :transient t)
     ("Cancel" yeah-journal-cancel-command :transient t)]
    [["View"]
-@@ -1595,7 +2116,7 @@
+@@ -1595,7 +2151,7 @@
  (defvar yeah-journal-mode-map
    (let ((map (make-sparse-keymap)))
      (define-key map (kbd "a") #'yeah-journal-ask-command)
@@ -1033,7 +1075,7 @@
      (define-key map (kbd "s") #'yeah-journal-steer-command)
      (define-key map (kbd "c") #'yeah-journal-cancel-command)
      (define-key map (kbd "d") #'yeah-journal-diff)
-@@ -1617,7 +2138,7 @@
+@@ -1617,7 +2173,7 @@
    "Menu for the Yeah journal."
    '("Yeah"
      ["Ask" yeah-journal-ask-command]
@@ -1042,7 +1084,7 @@
      ["Steer" yeah-journal-steer-command]
      ["Cancel" yeah-journal-cancel-command]
      "-"
-@@ -1655,9 +2176,9 @@
+@@ -1655,9 +2211,9 @@
    ;; The journal never asks redisplay to center the reading place: a
    ;; point the display engine would center is the end of the journal
    ;; in the middle of the window, the bottom half blank (the walk of
@@ -1055,7 +1097,7 @@
    (setq-local scroll-conservatively 101)
    (setq-local outline-regexp "^\\*+ ")
    (outline-minor-mode 1)
-@@ -1678,5 +2199,35 @@
+@@ -1678,5 +2234,35 @@
                  (yeah-journal-close yeah-journal--current)))
              nil t))
  
