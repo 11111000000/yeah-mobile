@@ -12,7 +12,8 @@
 ;; result formatted for reading, information and not the structure
 ;; of the raw page -- and a second tap folds it back; the unfold
 ;; survives the updates of a live run.  The raw page moved to the
-;; header's record button, and it opens in a window of its own below
+;; header's record button, and it opens as the one sheet of the
+;; compact layout -- as wide as the frame, above the dock
 ;; the journal, never instead of it.
 ;;
 ;;   emacs -Q --batch -L payload/yeah-mobile/yeah \
@@ -151,33 +152,49 @@
       (with-current-buffer journal-buffer
         (goto-char (point-min))
         (search-forward "bash"))
-      (let ((captured nil)
-            (buffer-before (window-buffer (selected-window))))
-        (cl-letf (((symbol-function 'display-buffer)
-                   (lambda (buffer alist)
-                     (push (cons buffer alist) captured)
-                     buffer)))
-          (yeah-journal-details-open-at-point))
-        (let ((entry (car captured)))
-          (check-inline--note entry "the record button opened no page")
-          (when entry
-            (check-inline--note
-             (buffer-live-p (car entry))
-             "the record page is not a live buffer")
-            (check-inline--note
-             (equal (cdr entry)
-                    '(display-buffer-in-side-window
-                      (side . bottom) (slot . 1) (window-height . 0.45)))
-             (format "the record page did not ask for a bottom side window: %S"
-                     (cdr entry))))
+      ;; The record page is the one sheet of the compact layout: as
+      ;; wide as the frame, above the dock, and the journal keeps its
+      ;; screen.  The close is the sheet's own road, and the page's
+      ;; buffer dies with it.
+      (let ((buffer-before (window-buffer (selected-window)))
+            (sheet-window nil))
+        (yeah-journal-details-open-at-point)
+        (setq sheet-window (cl-find-if
+                            (lambda (w)
+                              (window-parameter w 'yeah-layout-sheet))
+                            (window-list)))
+        (check-inline--note
+         (window-live-p sheet-window)
+         "the record button opened no sheet")
+        (when (window-live-p sheet-window)
+          (check-inline--note
+           (buffer-live-p (window-buffer sheet-window))
+           "the record page is not a live buffer")
+          (check-inline--note
+           (= (window-total-width sheet-window)
+              (window-total-width (frame-root-window)))
+           "the record page is not as wide as the frame")
           (check-inline--note
            (eq (window-buffer (selected-window)) buffer-before)
            "the record page replaced the journal on the screen")
-          (let ((page (and entry (buffer-live-p (car entry))
-                           (check-inline--buffer-text (car entry)))))
+          (let ((page (check-inline--buffer-text
+                       (window-buffer sheet-window))))
             (check-inline--note
              (and page (string-match-p "tool-request" page))
-             "the record page does not carry the raw records")))))
+             "the record page does not carry the raw records")))
+        ;; the close: the sheet's own road; the page's buffer with it
+        (let ((page-buffer (and (window-live-p sheet-window)
+                                (window-buffer sheet-window))))
+          (when (window-live-p sheet-window)
+            (with-selected-window sheet-window
+              (yeah-journal-details-close)))
+          (check-inline--note
+           (or (not (window-live-p sheet-window))
+               (not (eq (window-buffer sheet-window) page-buffer)))
+           "the record sheet survived its close")
+          (check-inline--note
+           (eq (window-buffer (selected-window)) buffer-before)
+           "the close replaced the journal on the screen"))))
     ;; The strip carries the record button.
     (with-current-buffer journal-buffer
       (let* ((strip (yeah-touch--header-strip))

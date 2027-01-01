@@ -970,7 +970,7 @@
     },
     {
       "id": "the-menu-is-a-bottom-scratch-window",
-      "text": "The journal/app menu opens in a bottom side window and never replaces the screen that opened it; its header carries a single cross (no word Закрыть) bound to a plain window delete; the cross closes the menu leaving the origin intact; the journal menu carries one Написать (not the twin Спросить) and a Новая сессия; the session list creates a session from a body button, not a plus in the header line.",
+      "text": "on the compact layout the journal/app menu opens as the one sheet of the frame -- a band as wide as the frame, above the dock, never a column beside the composer -- and never replaces the screen that opened it; its header carries a single cross (no word Закрыть) bound to the sheet's close; the cross closes the menu leaving the origin intact; the journal menu carries one Написать (not the twin Спросить) and a Новая сессия; the session list creates a session from a body button, not a plus in the header line",
       "scope": [ "payload/yeah-mobile/yeah/" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
@@ -986,7 +986,7 @@
       ],
       "falsifier": "the menu replaces the origin screen, or its header carries the word Закрыть or a cross not bound to the menu close, or the cross leaves the menu open or disturbs the origin, or the journal menu keeps the twin Спросить or misses Новая сессия, or the session list creates a session from a header plus instead of a body button",
       "register": "fact",
-      "control": "sed -i 's/(yeah-touch--menu-show buffer)/(switch-to-buffer buffer)/' payload/yeah-mobile/yeah/yeah-touch.el",
+      "control": "sed -i s/(yeah-layout-show-sheet.buffer.t)/(ignore)/ payload/yeah-mobile/yeah/yeah-touch.el",
       "catches": null,
       "control_twin": null,
       "waiver": null
@@ -1701,7 +1701,7 @@
     },
     {
       "id": "the-journal-tap-unfolds-its-row",
-      "text": "a tap on a journal row unfolds the row in place -- the record's arguments one per line with a command in the pitch of code, the measured exit and the size of the result, and the body of the result within the display bound, information and not the structure of the raw page -- and a second tap folds it back; the unfold survives the updates of a live run and the unfolded body answers the tap that folds it; the raw record page moved to the header's record button and opens in a bottom side window without replacing the journal, answering for the row the finger tapped or, without one, the row unfolded last (the walk of 2026-12-31)",
+      "text": "a tap on a journal row unfolds the row in place -- the record's arguments one per line with a command in the pitch of code, the measured exit and the size of the result, and the body of the result within the display bound, information and not the structure of the raw page -- and a second tap folds it back; the unfold survives the updates of a live run and the unfolded body answers the tap that folds it; the raw record page moved to the header's record button and opens as the one sheet of the compact layout -- as wide as the frame, above the dock, never a column beside the composer -- without replacing the journal while the frame can spare the sheet's room, answering for the row the finger tapped or, without one, the row unfolded last; on a frame that cannot spare the sheet's room the page takes the screen and the close brings the journal back (the walk of 2026-12-31; the sheet decision of 2027-01-01)",
       "scope": [ "payload/yeah-mobile/yeah" ],
       "source": null,
       "owner": "p.b.kosov@yandex.ru",
@@ -1715,7 +1715,7 @@
           "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/nerd-icons -l tests/check-journal-inline-details.el"
         }
       ],
-      "falsifier": "the check passes a tap that opens a page instead of unfolding, an unfold that does not carry the record's information, a second tap that does not fold, an unfold that a live update loses, a page that replaces the journal on the screen, or a strip that carries no record button",
+      "falsifier": "the check passes a tap that opens a page instead of unfolding, an unfold that does not carry the record's information, a second tap that does not fold, an unfold that a live update loses, a page that replaces the journal on the screen while the frame can spare the sheet's room, or a strip that carries no record button",
       "register": "fact",
       "control": "sed -i \"s/(puthash id block yeah-journal--details-open-set)/(puthash id block (make-hash-table :test 'equal))/\" payload/yeah-mobile/yeah/yeah-journal.el",
       "catches": null,
