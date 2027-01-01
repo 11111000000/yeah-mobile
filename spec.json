@@ -1767,6 +1767,29 @@
       "catches": null,
       "control_twin": null,
       "waiver": null
+    },
+    {
+      "id": "the-journal-row-fits-the-window",
+      "text": "the compact tool row of the phone reads the window it shows in: the row takes the budget of the current window -- the titled command the ACP mirror carries whole takes it past the short cap of a name, the arguments of a named call take the rest after the name's cap -- a narrow window still fits its columns, and a zoom that changes the font changes the count of columns and schedules a fresh render of the journal, so the rows follow the zoom instead of holding a width some other display had (the walk of 2027-01-02: the right half of the phone's journal stood empty at a zoomed-out font)",
+      "scope": [ "payload/yeah-mobile/yeah" ],
+      "source": null,
+      "owner": "p.b.kosov@yandex.ru",
+      "risk": "medium",
+      "status": "active",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "emacs -Q --batch -L payload/yeah-mobile/yeah -L payload/yeah-mobile/compat -L payload/yeah-mobile/nerd-icons -l tests/check-journal-row-fits-the-window.el"
+        }
+      ],
+      "falsifier": "the check passes a row that holds a width the window does not have -- a titled command cut at twenty columns while the window reads more, a row that overflows a narrow window, one width for every window, a zoom in the journal that schedules no fresh render",
+      "register": "fact",
+      "control": "sed -i 's/(max 24 (- width (+ level 12)))/20/' payload/yeah-mobile/yeah/yeah-journal.el",
+      "catches": null,
+      "control_twin": null,
+      "waiver": null
     }
   ]
 }
