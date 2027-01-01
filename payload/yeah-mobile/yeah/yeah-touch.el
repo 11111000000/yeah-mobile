@@ -54,6 +54,7 @@
 ;; free function to the byte compiler.
 (require 'winner)
 (require 'yeah-scroll)
+(require 'yeah-scrollbar)
 (require 'subr-x)
 
 (declare-function yeah-journal-cancel-command "yeah-journal" ())
@@ -2194,7 +2195,17 @@ nothing on the screen named it."
        ;; `set-frame-buffer' inside `yeah-scroll' that read itself
        ;; as a refusal of the port.
        (when (and (featurep 'android) (display-graphic-p))
-         (yeah-scroll-hints-mode 1))))))
+         (yeah-scroll-hints-mode 1))))
+    (yeah-touch--safe
+     "scrollbar"
+     (lambda ()
+       ;; The thumb rides the activation the way the hints do: the
+       ;; mode is global and a positive arg re-asserts it
+       ;; idempotently, so the enablement restarts with the layer
+       ;; and with the first frame instead of being switched on
+       ;; once at require time.
+       (when (and (featurep 'android) (display-graphic-p))
+         (yeah-scrollbar-mode 1))))))
 
 (defun yeah-touch--style-tool-bar-after-theme (&optional _theme)
   "Re-assert the brand stage of the tool bar after a theme loads.
