@@ -223,7 +223,7 @@
      (when (null sessions)
        (goto-char (point-max))
        (insert (propertize
-@@ -152,14 +258,63 @@
+@@ -152,15 +258,63 @@
                         (file-truename yeah-session-list--root))
                 'face 'yeah-faces-metadata)))))
  
@@ -257,7 +257,8 @@
    (interactive)
 -  (unless (derived-mode-p 'yeah-session-list-mode)
 -    (user-error (yeah-tr "Not in a Yeah session list")))
--  (yeah-session-list--populate (yeah-sessions-index yeah-session-list--root)))
+-  (yeah-session-list--populate
+-   (yeah-sessions-index-light yeah-session-list--root)))
 +  ;; The tap on the header button reaches this command with the list
 +  ;; buffer current; a keyboard caller may stand in another buffer,
 +  ;; and the verb of the list refreshes the list, not the room.
@@ -290,14 +291,15 @@
  
  ;;;###autoload
  (defun yeah-session-list-open (root &optional on-open)
-@@ -169,7 +324,12 @@
+@@ -170,7 +324,12 @@
    (unless (stringp root)
      (signal 'user-error (list "yeah-session-list-open: ROOT must be a string")))
    (let* ((buffer (get-buffer-create "*Yeah Sessions*"))
+-         (sessions (yeah-sessions-index-light root)))
 +         (origin (unless (equal (buffer-name (current-buffer))
 +                                "*Yeah Sessions*")
 +                   (current-buffer)))
-          (sessions (yeah-sessions-index root)))
++         (sessions (yeah-sessions-index root)))
 +    (when origin
 +      (setq yeah-session-list--origin origin))
      (with-current-buffer buffer
