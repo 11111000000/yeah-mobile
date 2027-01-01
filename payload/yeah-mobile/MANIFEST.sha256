@@ -91,7 +91,7 @@ f3fad8c11e04f4a0015d23fa82c2b7bdc710ea80299eff293fadcd1aa749ea1e  ./yeah/yeah-di
 ff7d0edcbb511ae6f911b49f7baeffbb31e36ee636295cef3fdbcc38e58dca15  ./yeah/yeah-digest.el
 78c0c9c4814b2983a18426b3780d85956b603178d730dc24aff00522f8c55cfb  ./yeah/yeah-disciplines.el
 84f3c5c0c38ece6e6d58eb51ce4943ec441e20d6c9f0db86f1753f11039f3fda  ./yeah/yeah-doctor-ui.el
-ffb44d94184cab44547deff51468d3f4a6f5ff657f7d7666caa717c6ff53fcbf  ./yeah/yeah-edit.el
+bc98f6e59d6887811ae6cc4c62a1070ccb5f691bd85c4be12e0bd5a7ba17fc02  ./yeah/yeah-edit.el
 c39e16892df64e20b8aa2eaf29616dee5b8f4c9ab424e1a0c815bd29c420bab7  ./yeah/yeah-emacs.el
 251c3b7a59afe342aa05294fbabba2d6cd970517507f278975bac071424d37b9  ./yeah/yeah-emcp.el
 ff61f388826aeab5d83e2aff4b1e4af6d0bb808fc9d587cdc72a79c33fb2b6d2  ./yeah/yeah-eval-child.el

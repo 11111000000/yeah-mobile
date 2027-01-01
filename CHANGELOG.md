@@ -9,6 +9,20 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.87 — 2027-01-01
+
+- The phone turns the compact layout on: the model picker, the app
+  menu, the journal menu and the record page open as the one sheet of
+  the frame — as wide as the screen, above the input field, never a
+  column beside it; when there is no room, the sheet temporarily takes
+  the screen and the close brings it back (stage 2 of the windows
+  plan — the «выбрать модель» column is gone).
+- The kernel rides the parent main at b8dfcc36 (waves i328, i330,
+  i331): a stale-edit refusal gets one safe retry instead of dying
+  mid-answer, the launch of a live task names its child, and the
+  journal gate stays green on the pinned 31.1 (the copy-key walker
+  reads both transient shapes).
+
 ## v0.86 — 2027-01-01
 
 - The UI report names the frame's geometry: the columns and the lines
