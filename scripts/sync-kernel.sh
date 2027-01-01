@@ -52,6 +52,7 @@ yeah-selftest.el
 yeah-journal-details.el
 yeah-settings.el
 yeah-scroll.el
+yeah-scrollbar.el
 yeah-splash.el
 yeah-touch.el
 yeah-update.el
