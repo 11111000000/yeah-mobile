@@ -46,7 +46,9 @@
       (insert (json-encode
                (list :type "tool-request" :id 1 :tool "bash"
                      :args "(\"ls -la /data\")"
-                     :named_args (list :command "ls -la /data")
+                     :named_args (list :command "ls -la /data"
+                                       :timeout 30 :directory "/tmp"
+                                       :idle 20)
                      :tool_call_id "call-1"))
               "\n"
               (json-encode
@@ -62,7 +64,9 @@
   (yeah-ui-view
    (append
     (list (list :type "tool-request" :id 10 :tool "bash"
-                :named_args (list :command "ls -la /data")
+                :named_args (list :command "ls -la /data"
+                                  :timeout 30 :directory "/tmp"
+                                  :idle 20)
                 :tool_call_id "call-1")
           (list :type "tool-end" :id 11 :tool "bash" :ok t
                 :payload "file1" :tool_call_id "call-1"))
@@ -122,6 +126,20 @@
            (and (string-match-p "command: ls -la /data" text)
                 (string-match-p "file1" text))
            "the unfolded row does not carry the record's information")
+          ;; The order is the word of 2027-01-01: the tool and the
+          ;; command first -- the heading scrolls off, so the words
+          ;; that name the call ride with the body -- then the
+          ;; service keys in human words.
+          (let ((at-tool (string-search "tool: bash" text))
+                (at-command (string-search "command: ls -la /data" text))
+                (at-wait (string-search "wait limit: 30" text))
+                (at-directory (string-search "working directory: /tmp" text))
+                (at-idle (string-search "idle reset: 20" text)))
+            (check-inline--note
+             (and at-tool at-command at-wait at-directory at-idle
+                  (< at-tool at-command at-wait at-directory at-idle))
+             (format "the unfold does not read tool, command, wait limit, working directory, idle reset in order (at %S %S %S %S %S)"
+                     at-tool at-command at-wait at-directory at-idle)))
           (check-inline--note
            (eq (window-buffer (selected-window)) journal-buffer)
            "the unfold moved the screen to another buffer")

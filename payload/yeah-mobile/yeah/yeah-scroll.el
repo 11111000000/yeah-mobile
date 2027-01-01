@@ -27,17 +27,23 @@
 ;; glass the gesture is not over, and rising mid-drag between the
 ;; finger's own events is the flicker.
 ;;
-;; The refinement of 2026-12-30: the hints ride the glass alone and
-;; carry the direction of the gesture.  A scroll the wheel or the
-;; keyboard drives never arms the reveal and takes standing arrows
-;; away -- the hints belong to the finger and the stylus, not to a
-;; view the keyboard moved.  The reveal rises the arrow of the side
-;; the finger moved toward: toward the beginning, only the arrow up;
-;; toward the end, only the arrow down; a gesture that moved the
-;; view nowhere keeps the screen quiet.  The direction is the net of
-;; the whole gesture -- a snapshot of the window start at the first
-;; event, read against the view at every event -- and a tap on an
-;; arrow re-aims it, so the arrow back the other way stands ready.
+;; The refinement of 2026-12-30: the hints ride the glass alone.
+;; A scroll the wheel or the keyboard drives never arms the reveal
+;; and takes standing arrows away -- the hints belong to the finger
+;; and the stylus, not to a view the keyboard moved.  The direction
+;; of the gesture is still measured: the net of the whole gesture --
+;; a snapshot of the window start at the first event, read against
+;; the view at every event -- and a tap on an arrow re-aims it.
+;;
+;; The word of 2027-01-01: at rest after a touch scroll, EVERY far
+;; edge rises -- the arrow up when the beginning of the buffer is
+;; far, the arrow down when its end is far -- so a scroll toward
+;; the beginning leaves the arrow down standing ready to return.
+;; The earlier rule rose the arrow of the gesture's direction only
+;; and left the other side quiet even when its edge stood far: the
+;; person who scrolled up stood before a screen whose only road
+;; back had never risen.  The direction names the last gesture
+;; still; the far edges alone decide what rises.
 ;; The truncation dollar the owner's crop caught beside the arrow is
 ;; gone with the frame's own `no-special-glyphs': a frame without
 ;; fringes draws its truncation glyph into the text, and this frame
@@ -202,12 +208,13 @@ the end.  A mid-gesture event keeps the snapshot, so the direction
 is the net of the whole gesture, not of its last pixel.")
 
 (defvar yeah-scroll-hints--direction nil
-  "The direction of the gesture the reveal belongs to.
+  "The direction of the last touch gesture, or nil.
 `up' names a view that walked toward the beginning of the buffer,
 `down' one that walked toward its end, nil a view that did not
-move.  Only the arrow of the direction rises -- the owner asked
-for the arrow of the scrolling side, and the other side stays
-quiet even when its edge stands far (2026-12-30).")
+move.  The direction names the gesture; it does not gate the
+reveal -- every far edge rises at rest (the owner's word of
+2027-01-01) -- and a tap on an arrow re-aims it for the next
+gesture.")
 
 (defvar yeah-scroll-hints--gate-buffer nil
   "The buffer the cached journal verdict of `yeah-scroll-hints--journal-p' reads.")
@@ -717,17 +724,18 @@ the arrows stand hidden -- which is most of a gesture."
   (yeah-scroll-hints--arm-timer))
 
 (defun yeah-scroll-hints--reveal ()
-  "Show the arrow of the direction the finger moved toward, at rest.
+  "Show every far edge of the scrolling window, once, at rest.
 The single show of a gesture.  The reveal cannot raise: a dead
 window or a switched buffer leaves the screen quiet, and an error
 would read as a broken app (the phone run of 2026-12-27 taught
 the same lesson to the mode line).  The shown flag records what
 actually stands on the screen, so the next gesture knows whether
-there is anything to take away.  The direction carries the arrow:
-scroll toward the beginning rises the arrow up alone, toward the
-end the arrow down alone, and a view that did not move rises
-nothing even when both edges stand far (the owner's word of
-2026-12-30)."
+there is anything to take away.  The far edges carry the arrows:
+the arrow up rises when the beginning stands far, the arrow down
+when the end stands far, so after a scroll toward the beginning
+the arrow down is already there to return (the owner's word of
+2027-01-01).  `yeah-scroll-hints--direction' still names the last
+gesture; it gates nothing here."
   (setq yeah-scroll-hints--timer nil)
   ;; The finger still on the glass means the gesture is not over: wait
   ;; for the lift instead of rising mid-drag, which blinked the arrows
@@ -743,12 +751,10 @@ nothing even when both edges stand far (the owner's word of
                (yeah-scroll-hints--journal-p window))
       (condition-case err
           (with-current-buffer (window-buffer window)
-            (when (and (eq yeah-scroll-hints--direction 'up)
-                       (yeah-scroll-hints--far-p (point-min) window))
+            (when (yeah-scroll-hints--far-p (point-min) window)
               (when (yeah-scroll-hints--ensure 'up)
                 (setq showed t)))
-            (when (and (eq yeah-scroll-hints--direction 'down)
-                       (yeah-scroll-hints--far-p (point-max) window))
+            (when (yeah-scroll-hints--far-p (point-max) window)
               (when (yeah-scroll-hints--ensure 'down)
                 (setq showed t)))
             (unless showed

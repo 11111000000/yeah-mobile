@@ -23,9 +23,10 @@
 ;; all) stays silent -- the arrows exist only on the screen.  The
 ;; refinement of 2026-12-30 is guarded here too: only the glass arms
 ;; the reveal -- a scroll the wheel or the keyboard drives hides and
-;; leaves them away -- and the reveal rises the arrow of the
-;; gesture's direction alone, nothing for a view that did not move,
-;; and a tap re-aims the direction for the arrow back.  The
+;; leaves them away -- and the word of 2027-01-01: at rest the
+;; reveal rises EVERY far edge, the arrow up when the beginning is
+;; far, the arrow down when the end is far, while the direction
+;; still names the last gesture and a tap re-aims it.  The
 ;; older roads stay guarded: `yeah-touch' wires the enablement,
 ;; `set-frame-buffer' is a name no Emacs ever defined (the v0.69
 ;; journal), and Emacs 31.1 obsoleted the plain `if-let'.
@@ -232,8 +233,13 @@
                   (frame-visible-p yeah-scroll-hints--down)))
        "a scroll left the arrow down visible"))
     ;; the reveal of a buffer whose ends stand near keeps the
-    ;; arrows at rest and quiets its waiting timer
-    (yeah-scroll-hints--reveal)
+    ;; arrows at rest and quiets its waiting timer.  The near-ends
+    ;; verdict is named here, not measured: a batch session has no
+    ;; display, and its `pos-visible-in-window-p' answers nil for
+    ;; every position, which would read every edge as far and send
+    ;; the reveal after frames no batch session can have.
+    (cl-letf (((symbol-function 'yeah-scroll-hints--far-p) #'ignore))
+      (yeah-scroll-hints--reveal))
     (yeah-check--assert (null yeah-scroll-hints--timer)
                         "the reveal left its timer waiting")
     (yeah-check--assert
@@ -314,7 +320,10 @@
       (yeah-check--assert (memq armed timer-list)
                           "10b: the armed timer left the timer list -- a slide that cancelled it would never reveal"))
     ;; the reveal clears the slot so the next gesture arms a new one
-    (yeah-scroll-hints--reveal)
+    ;; (the far edges are named near here: no display exists to
+    ;; measure them, and the batch reveal must stay frameless)
+    (cl-letf (((symbol-function 'yeah-scroll-hints--far-p) #'ignore))
+      (yeah-scroll-hints--reveal))
     (yeah-check--assert (null yeah-scroll-hints--timer)
                         "10b: the reveal left a dead timer in the slot")
     (let ((this-command 'touch-screen-scroll))
@@ -344,8 +353,11 @@
       (yeah-check--assert (timerp yeah-scroll-hints--timer)
                           "10c: the reveal rose mid-gesture instead of waiting for the finger to lift"))
     ;; once the finger lifts the reveal proceeds and clears the slot
+    ;; (the far edges are named near here: no display exists to
+    ;; measure them, and the batch reveal must stay frameless)
     (cl-letf (((symbol-function 'yeah-scroll-hints--finger-down-p)
-               (lambda () nil)))
+               (lambda () nil))
+              ((symbol-function 'yeah-scroll-hints--far-p) #'ignore))
       (yeah-scroll-hints--reveal))
     (yeah-check--assert (null yeah-scroll-hints--timer)
                         "10c: the reveal after the lift left its timer waiting")
@@ -421,15 +433,22 @@
   (with-current-buffer buffer
     (setq major-mode 'fundamental-mode)))
 
-;; 14. the direction: the reveal rises the arrow of the side the
-;; finger moved toward, alone -- a view that walked toward the end
-;; rises the arrow down, one that walked toward the beginning the
-;; arrow up, one that moved nowhere rises nothing -- and a tap on an
-;; arrow re-aims the direction so the arrow back the other way
-;; stands ready at rest (the owner's word of 2026-12-30).
+;; 14. the direction and the far edges: the direction still names
+;; the last gesture -- toward the end reads down, toward the
+;; beginning reads up, a gesture that moved nowhere reads nil --
+;; but it gates nothing since the word of 2027-01-01: at rest the
+;; reveal rises EVERY far edge, the arrow up when the beginning is
+;; far and the arrow down when the end is far, so after a scroll
+;; toward the beginning the arrow down stands ready to return.  A
+;; tap on an arrow still re-aims the direction for the next gesture.
+;; Which edge is far is NAMED here, not measured: a batch session
+;; has no display, and its `pos-visible-in-window-p' answers nil
+;; for every position, which would read every edge as far.
 (let ((inhibit-message t)
       (buffer (window-buffer (selected-window)))
-      (ensured nil))
+      (ensured nil)
+      (beginning-far t)
+      (end-far t))
   (unwind-protect
       (progn
         (with-current-buffer buffer
@@ -441,20 +460,25 @@
                    (lambda (which) (push which ensured) 'fake-frame))
                   ((symbol-function 'yeah-scroll-hints--finger-down-p)
                    (lambda () nil))
+                  ((symbol-function 'yeah-scroll-hints--far-p)
+                   (lambda (position window)
+                     (if (= position (point-min)) beginning-far end-far)))
                   ((symbol-function 'select-frame-set-input-focus) #'ignore))
-          ;; the walk toward the end: the view moved from the head
-          ;; into the middle, the arrow down rises alone
+          ;; the walk toward the end: the direction reads down, and
+          ;; both far edges rise -- the arrow up beside the arrow down
           (let ((this-command 'touch-screen-scroll))
             (yeah-scroll-hints--pre-command)
-            (set-window-start (selected-window) 15000)
+            (set-window-start (selected-window) 10000)
             (yeah-scroll-hints--post-command))
           (yeah-check--assert (eq yeah-scroll-hints--direction 'down)
                               "14: a walk toward the end did not read as down")
           (yeah-scroll-hints--reveal)
-          (yeah-check--assert (equal ensured '(down))
-                              (format "14: the down gesture rose %S" ensured))
-          ;; the walk toward the beginning: the arrow up rises alone
-          (setq ensured nil)
+          (yeah-check--assert (and (memq 'up ensured) (memq 'down ensured))
+                              (format "14: the down gesture rose %S -- every far edge must rise" ensured))
+          ;; the walk toward the beginning: the beginning is in sight
+          ;; now, so the arrow up stays away while the arrow down
+          ;; stands ready to return (the owner's word of 2027-01-01)
+          (setq ensured nil beginning-far nil)
           (yeah-scroll-hints--hide)
           (let ((this-command 'touch-screen-scroll))
             (yeah-scroll-hints--pre-command)
@@ -463,11 +487,11 @@
           (yeah-check--assert (eq yeah-scroll-hints--direction 'up)
                               "14: a walk toward the beginning did not read as up")
           (yeah-scroll-hints--reveal)
-          (yeah-check--assert (equal ensured '(up))
-                              (format "14: the up gesture rose %S" ensured))
-          ;; a gesture that moved the view nowhere keeps the screen
-          ;; quiet, whatever edges stand far
-          (setq ensured nil)
+          (yeah-check--assert (and (memq 'down ensured) (null (memq 'up ensured)))
+                              (format "14: the beginning in sight rose %S" ensured))
+          ;; a gesture that moved the view nowhere still names no
+          ;; direction, yet the far edges rise just the same
+          (setq ensured nil beginning-far t)
           (yeah-scroll-hints--hide)
           (let ((this-command 'touch-screen-scroll))
             (yeah-scroll-hints--pre-command)
@@ -475,7 +499,7 @@
           (yeah-check--assert (null yeah-scroll-hints--direction)
                               "14: a still gesture read a direction")
           (yeah-scroll-hints--reveal)
-          (yeah-check--assert (null ensured)
+          (yeah-check--assert (and (memq 'up ensured) (memq 'down ensured))
                               (format "14: a still gesture rose %S" ensured))
           ;; the tap: the up arrow jumps to the beginning and re-aims
           ;; the direction, so the arrow down stands ready at rest
