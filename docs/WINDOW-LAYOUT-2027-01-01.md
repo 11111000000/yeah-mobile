@@ -1,10 +1,11 @@
 # The windows of the phone: the report and the plan of the layout
 
-Date: 2027-01-01. Trees read: yeah `main` at `dbbb46`, yeah-mobile `main` at
+Date: 2027-01-01. Trees read: yeah `main` at `3d38c73`, and at `614e478`
+after the wave i327 merged during the reading; yeah-mobile `main` at
 `349bfe4` (the build v0.85). The payload projects the parent at `26fd03a`,
 the release of v0.24.0 (`KERNEL.sha`); `lib/yeah-layout.el` and
 `lib/yeah-sidebar.el` of the kernel are identical at `26fd03a` and at
-`main` (`git diff --stat 26fd03a main -- lib/yeah-layout.el
+`614e478` (`git diff --stat 26fd03a main -- lib/yeah-layout.el
 lib/yeah-sidebar.el` is empty), so what this report says about the roads of
 the kernel holds for the phone. The Emacs of every measurement is 31.1, the
 pinned toolchain of the parent (`nix develop --command emacs --batch`), the
@@ -75,9 +76,9 @@ of the calls.
 
 | # | Surface | The road | The shape it asks for | What the phone shows |
 |---|---|---|---|---|
-| 1 | The composer | `lib/yeah-layout.el:95-118`, the kernel's projection | bottom side window, slot 0, 5 lines | 56x5. The one resident of the bottom edge. |
+| 1 | The composer | `lib/yeah-layout.el:95-117`, the kernel's projection | bottom side window, slot 0, 5 lines | 56x5. The one resident of the bottom edge. |
 | 2 | The menu, the model picker | `yeah-touch.el:1115-1131` | bottom side window, slot 1, 12 lines | 28x5, a column beside the composer (case A56). The report of section 1. |
-| 3 | The approval question | `lib/yeah-layout.el:167-190`, the kernel | bottom side window, slot -1, the height of its text up to three fifths of the frame | 28x5, a column at the left of the composer (case B56') |
+| 3 | The approval question | `lib/yeah-layout.el:167-188`, the kernel | bottom side window, slot -1, the height of its text up to three fifths of the frame | 28x5, a column at the left of the composer (case B56') |
 | 4 | The list of approvals | `yeah-approval-ui.el:435-441` | the window of the question, retargeted | the column of row 3 |
 | 5 | The record page of a journal row | `yeah-journal-details.el:422-456` | bottom side window, slot 1, 45 % of the frame | 28x5 while the composer is open: the slot of row 2 (case A56') |
 | 6 | The sidebar of sessions | `yeah-sidebar.el:495-524` (the fork); `lib/yeah-sidebar.el:193-196` in the kernel asks the same | left side window, slot 0, 34 columns | the journal at 22x34 beside it (case I) |
@@ -281,14 +282,19 @@ nowhere else.
 ### 5.6 The close roads of the phone
 
 A sheet must answer to every road that closes a window on the phone today:
-the cross of its header (`yeah-touch--menu-close`, `yeah-touch.el:1091`),
-the system back and the edge swipe (`yeah-touch--close-window-at-event`,
-`:1456`), and the undo of `winner-mode`. The first two decide by
-`yeah-touch--window-closable-p` (`:1433`), which refuses a window whose
+the cross of the menu's own header (`yeah-touch--menu-close`,
+`yeah-touch.el:1091`, a plain `delete-window`); the cross of a header
+(`yeah-touch--close-window-at-event`, `:1456`), the system back
+(`yeah-touch--close-screen`, `:1462`) and the close of the logs and of the
+session list (`yeah-touch--close-window`, `:1449`), which all ask
+`yeah-touch--window-closable-p` (`:1433`) first; and the undo of
+`winner-mode` on the edge swipe. The question refuses a window whose
 deletion would leave no plain window on the frame: that is exactly the
-sheet that took the page's place. The road learns one clause: a window
-that carries `yeah-sheet` closes by `yeah-layout-hide-sheet`, which
-restores the page instead of deleting the window.
+sheet that took the page's place. The back still carries a clause for the
+recursive edit of the old menu (`:1470-1471`); nothing sets that flag
+today. The roads learn one clause: a window that carries `yeah-sheet`
+closes by `yeah-layout-hide-sheet`, which brings the page back or gives
+it its lines.
 
 ## 6. The spike
 
@@ -371,7 +377,7 @@ and 4 close the other ways to lose the screen; 5 refines the sheet.
 |---|---|---|---|---|
 | 0. Measure | yeah-mobile | The UI report writes the columns and the lines of the root window and the size of every live window, with the keyboard closed and open; the owner runs it on the phone and the numbers land here | `the-ui-writes-its-diagnostic-report` gains "or omits the geometry of the frame" | a `sed` that drops the geometry from the report |
 | 1. The compact layout | yeah | `yeah-layout-compact-mode`, off by default; the sheet API; the question under the mode; `yeah-layout--main-window` skips a sheet; a check on a frame of 56 columns, each case run with the mode off and on; the module's commentary and the documentation that changes | new claim `the-compact-layout-keeps-one-sheet`: no column, the dock keeps its lines, the page keeps its minimum or the sheet takes its place, a second visitor adds no window, the close returns the page; with the mode off, `check-the-layout-owns-the-windows` and the approval visitor answer as at `main` | a `sed` that returns the question to the side slot |
-| 2. The phone adopts the sheet | yeah-mobile, after `./scripts/sync-kernel.sh` | The menu and the picker, the record page and the transient action go through the sheet; the cross, the back and the swipe close a sheet by the layout; the mode is turned on where the layer installs itself; the three claims are amended with the decision of section 10 | `tests/check-menu-bottom-window.el` asserts the width (the gap of section 3) and the band above the dock; `check-journal-inline-details.el` and `scripts/check-mobile-windows.el` follow; a device smoke reads the flow of the screenshot, a question beside an open composer, the record page, the follow under a sheet and the undo of the edge swipe (section 7, items 4 and 7) | the controls of the three claims, re-aimed at the new roads |
+| 2. The phone adopts the sheet | yeah-mobile, after `./scripts/sync-kernel.sh` | The menu and the picker, the record page and the transient action go through the sheet; the cross, the back and the swipe close a sheet by the layout, and the back's clause of the recursive menu goes with it (section 5.6); the mode is turned on where the layer installs itself; the three claims are amended with the decision of section 10 | `tests/check-menu-bottom-window.el` asserts the width (the gap of section 3) and the band above the dock; `check-journal-inline-details.el` and `scripts/check-mobile-windows.el` follow; a device smoke reads the flow of the screenshot, a question beside an open composer, the record page, the follow under a sheet and the undo of the edge swipe (section 7, items 4 and 7) | the controls of the three claims, re-aimed at the new roads |
 | 3. The sidebar on a narrow frame | yeah, then the fork | `yeah-sidebar-show` asks the layout: a left window when the frame keeps `page-min-width` columns for the journal beside it, the page with a return when it does not | a check on 56 columns (the list is as wide as the frame; the cross brings the journal back) and on 120 (the side window of today) | a `sed` that returns the unconditional side window |
 | 4. The catch-all | yeah | The mode installs the first entry of `display-buffer-alist`: a road that names its role passes, every other buffer becomes the sheet or the page; `yeah-debrief.el:401` and `yeah-shell.el:73` are named and decided | a check that displays ten foreign buffers with no action and finds every window as wide as the frame and at most one sheet | a `sed` that removes the entry |
 | 5. The sheet in a child frame (optional) | yeah-mobile | Decided after a walk: the page keeps its lines under the sheet | the claims of the tap, the focus and the keyboard on the device | by the design of that stage |
