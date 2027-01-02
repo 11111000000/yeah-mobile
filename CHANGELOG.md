@@ -9,12 +9,23 @@ fact is said once at the source and copied elsewhere.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## v0.90 — 2027-01-01
+## v0.90 — 2027-01-02
 
 - The unfolded details of a tool call scroll with the finger again:
   their arguments and result are reading text, not one screen-sized
   button.  The compact row still opens them, and a small Close control
   folds them back.
+- The journal carries a scroll thumb on its right edge; the far edges
+  of the frame rise at rest, and the unfolded block names the tool
+  and the command first.
+- The sessions sidebar opens fast — it reads the header and the tail
+  of each journal on the light index — and opens a session where its
+  journal lives; a session whose journal is gone, or whose project
+  cannot be named, says so instead of opening into nothing.
+- The kernel follow fix rides the mobile fork, and the payload kernel
+  rides the parent main at 422cec6 (v0.25.0, waves i327–i355).
+- Installs as a regular update over v0.70+ — the key and the sessions
+  stay.
 
 ## v0.89 — 2027-01-01
 
