@@ -356,6 +356,28 @@ compact tool row must never turn a missing glyph into a tofu box."
   (yeah-faces-press-keymap #'yeah-journal--toggle-details-at-point)
   "The shared keymap of a clickable journal block.")
 
+(defun yeah-journal--details-close (tool)
+  "Return the small road that folds the details of TOOL.
+The body of an unfolded row is text a finger scrolls, not a button:
+a screen-sized stage eats the scroll.  The control is the one small
+thing that answers a tap, and it carries the row's own block."
+  (yeah-faces-pressable
+   (if (fboundp 'yeah-tr) (yeah-tr "Close") "Close")
+   #'yeah-journal--toggle-details-at-point
+   'yeah-faces-press
+   'yeah-journal-block tool))
+
+(defun yeah-journal--details-press-properties (pressable name)
+  "Return the properties of a details press zone.
+PRESSABLE non-nil names the small road that opens or folds a row.
+Nil is the glass of the unfolded body: the finger scrolls it, so the
+zone carries neither a keymap, nor a mouse face, nor a click help.
+NAME is the tool the help names."
+  (when pressable
+    (list 'keymap yeah-journal--details-keymap
+          'mouse-face 'highlight
+          'help-echo (format "Details: %s" name))))
+
 (defvar-local yeah-journal--details-open-set nil
   "The rows of this journal a person unfolded, as a hash of ids.
 The key is the row's block id and the value the block plist it came
@@ -481,18 +503,23 @@ its own."
             (yeah-faces-status state nil yeah-presentation-chips)))
          (count (and (not compact)
                      (yeah-journal--result-count result)))
-         (heading (concat
-                   (yeah-journal--outline-stars
-                    level 'yeah-faces-metadata 'tool t)
-                   " "
-                   name-text
-                   "  "
-                   status-text
-                   (when duration
-                     (concat " " (yeah-faces-metadata duration)))
-                   (when count
-                     (concat " " (yeah-faces-metadata count)))))
-         (details
+         (heading-core
+          (concat
+           (yeah-journal--outline-stars
+            level 'yeah-faces-metadata 'tool t)
+           " "
+           name-text
+           "  "
+           status-text
+           (when duration
+             (concat " " (yeah-faces-metadata duration)))
+           (when count
+             (concat " " (yeah-faces-metadata count)))))
+         (heading (concat heading-core
+                          (when unfolded
+                            (concat " "
+                                    (yeah-journal--details-close tool)))))
+         (body
           (concat
            (unless compact
              (concat
@@ -512,28 +539,36 @@ its own."
              (if (fboundp 'yeah-journal-details-inline)
                  (yeah-journal-details-inline tool prefix)
                "")))))
-    (setq details (if (and details (not (string-empty-p details)))
-                      details
+    (setq body (if (and body (not (string-empty-p body)))
+                      body
                     ""))
-    (when (and (not compact) (not (string-empty-p details)))
+    (when (and (not compact) (not (string-empty-p body)))
       ;; The base faces ride ahead of the line faces the diff
       ;; painted: the block keeps its background, the output
       ;; keeps its pitch, and the added or removed line keeps
       ;; its color.  The unfolded inline text paints its own.
       (add-face-text-property
-       0 (length details) 'yeah-faces-output t details)
+       0 (length body) 'yeah-faces-output t body)
       (when yeah-presentation-blocks
         (add-face-text-property
-         0 (length details) 'yeah-faces-block t details)))
-    (setq details (concat heading details))
-    (add-text-properties
-     0 (length details)
-     (list 'keymap yeah-journal--details-keymap
-           'yeah-journal-block tool
-           'mouse-face 'highlight
-           'help-echo (format "Details: %s" name))
-     details)
-    details))
+       0 (length body) 'yeah-faces-block t body)))
+    (let ((text (concat heading body)))
+      ;; Every character of the row knows its block, but only the
+      ;; compact row -- before it opened -- is a tap target of its own.
+      ;; The unfolded body stays glass: the finger scrolls it, and the
+      ;; small Close control carries the fold road.
+      (add-text-properties
+       0 (length text) (list 'yeah-journal-block tool) text)
+      (when (and compact (not unfolded))
+        (add-text-properties
+         0 (length heading-core)
+         (yeah-journal--details-press-properties t name)
+         text))
+      (add-text-properties
+       (length heading) (length text)
+       (yeah-journal--details-press-properties nil name)
+       text)
+      text)))
 
 (defun yeah-journal--row-budget (&optional level)
   "Return the columns a compact tool row at LEVEL may use.

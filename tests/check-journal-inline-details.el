@@ -10,10 +10,13 @@
 ;; page that replaced the journal.  The tap now unfolds the row in
 ;; place -- the arguments, the measured state and the body of the
 ;; result formatted for reading, information and not the structure
-;; of the raw page -- and a second tap folds it back; the unfold
-;; survives the updates of a live run.  The raw page moved to the
-;; header's record button, and it opens as the one sheet of the
-;; compact layout -- as wide as the frame, above the dock
+;; of the raw page -- and the compact row folds it back; the unfold
+;; survives the updates of a live run.  The unfolded body is text a
+;; finger scrolls: it carries no keymap, no mouse face and no click
+;; help, because a body that answers a tap is a screen-sized button
+;; that eats the scroll (the walk of 2027-01-02).  The raw page moved
+;; to the header's record button, and it opens as the one sheet of
+;; the compact layout -- as wide as the frame, above the dock
 ;; the journal, never instead of it.
 ;;
 ;;   emacs -Q --batch -L payload/yeah-mobile/yeah \
@@ -118,6 +121,10 @@
         (with-current-buffer journal-buffer
           (goto-char (point-min))
           (search-forward "bash")
+          (beginning-of-line)
+          (check-inline--note
+           (get-text-property (point) 'keymap)
+           "the compact row does not answer the tap that unfolds it")
           (setq block (get-text-property (point) 'yeah-journal-block)))
         (with-current-buffer journal-buffer
           (yeah-journal--toggle-details block))
@@ -145,10 +152,27 @@
            "the unfold moved the screen to another buffer")
           (check-inline--note
            (with-current-buffer journal-buffer
-             (progn (goto-char (point-min))
-                    (search-forward "command:" nil t)
-                    (get-text-property (1- (point)) 'keymap)))
-           "the unfolded body does not answer the tap that folds it back")
+             (let ((body (progn (goto-char (point-min))
+                                (search-forward "command:" nil t)
+                                (match-beginning 0))))
+               (and (not (get-text-property body 'keymap))
+                    (not (get-text-property body 'mouse-face))
+                    (not (get-text-property body 'help-echo)))))
+           "the unfolded body is a button instead of scrollable text")
+          (check-inline--note
+           (with-current-buffer journal-buffer
+             (let ((found nil))
+               (goto-char (point-min))
+               (while (and (not found)
+                           (search-forward "Close" nil t))
+                 (let* ((start (match-beginning 0))
+                        (map (get-text-property start 'keymap)))
+                   (when (and map
+                              (eq (lookup-key map [mouse-1])
+                                  #'yeah-journal--toggle-details-at-point))
+                     (setq found t))))
+               found))
+           "the unfolded row carries no small control that folds it back")
           ;; A second tap folds it back.
           (with-current-buffer journal-buffer
             (yeah-journal--toggle-details block))
